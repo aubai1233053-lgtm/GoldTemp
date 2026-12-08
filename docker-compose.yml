@@ -1,0 +1,23 @@
+# Local PostgreSQL for development.
+# Usage: docker compose up -d   (reads POSTGRES_PASSWORD from .env)
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: khafaji-jewelry-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: khafaji
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: khafaji_jewelry
+    ports:
+      - "127.0.0.1:5442:5432"
+    volumes:
+      - khafaji-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U khafaji -d khafaji_jewelry"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  khafaji-pgdata:

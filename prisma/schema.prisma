@@ -1,0 +1,194 @@
+// Mohammed Al-Khafaji Jewelry — portfolio database schema.
+// Images are never stored in the database: only their storage URL/key and metadata.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Administration & authentication
+// ---------------------------------------------------------------------------
+
+model Admin {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String?
+  passwordHash String
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  sessions     Session[]
+}
+
+/// A server-side session. `id` is the SHA-256 hash of the random token stored
+/// in the admin's httpOnly cookie, so a database leak does not expose live tokens.
+model Session {
+  id        String   @id
+  adminId   String
+  admin     Admin    @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([adminId])
+  @@index([expiresAt])
+}
+
+/// Login attempts, used for brute-force throttling.
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  key       String // "email:<address>" or "ip:<address>"
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Catalogue
+// ---------------------------------------------------------------------------
+
+model Collection {
+  id            String        @id @default(cuid())
+  slug          String        @unique
+  nameAr        String
+  nameEn        String
+  descriptionAr String        @default("")
+  descriptionEn String        @default("")
+  /// StoredImage JSON: { url, key, width, height }
+  coverImage    Json?
+  sortOrder     Int           @default(0)
+  isFeatured    Boolean       @default(false)
+  isPublished   Boolean       @default(true)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  items         JewelryItem[]
+
+  @@index([isPublished, sortOrder])
+}
+
+model JewelryItem {
+  id              String         @id @default(cuid())
+  slug            String         @unique
+  titleAr         String
+  titleEn         String
+  descriptionAr   String         @default("")
+  descriptionEn   String         @default("")
+  collectionId    String?
+  collection      Collection?    @relation(fields: [collectionId], references: [id], onDelete: Restrict)
+  referenceNumber String?        @unique
+  /// Optional gold karat (e.g. 18, 21, 22, 24). Only shown when provided by the store.
+  goldKarat       Int?
+  /// Optional weight in grams. Only shown when provided by the store.
+  weightGrams     Decimal?       @db.Decimal(8, 2)
+  isFeatured      Boolean        @default(false)
+  isPublished     Boolean        @default(false)
+  sortOrder       Int            @default(0)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  images          JewelryImage[]
+
+  @@index([collectionId, isPublished, sortOrder])
+  @@index([isPublished, isFeatured, sortOrder])
+  @@index([createdAt])
+}
+
+model JewelryImage {
+  id            String      @id @default(cuid())
+  jewelryItemId String
+  jewelryItem   JewelryItem @relation(fields: [jewelryItemId], references: [id], onDelete: Cascade)
+  /// Public URL (local /media/..., Vercel Blob URL, or bundled /samples/... placeholder)
+  url           String
+  /// Storage key used to delete the file; null for bundled sample images.
+  storageKey    String?
+  width         Int
+  height        Int
+  altAr         String      @default("")
+  altEn         String      @default("")
+  captionAr     String      @default("")
+  captionEn     String      @default("")
+  sortOrder     Int         @default(0)
+  isPrimary     Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+
+  @@index([jewelryItemId, sortOrder])
+}
+
+// ---------------------------------------------------------------------------
+// Site content & business settings (single row, id = "site")
+// ---------------------------------------------------------------------------
+
+model SiteSettings {
+  id String @id @default("site")
+
+  // Announcement bar
+  announcementAr   String  @default("")
+  announcementEn   String  @default("")
+  showAnnouncement Boolean @default(true)
+
+  // Hero
+  heroTitleAr       String @default("")
+  heroTitleEn       String @default("")
+  heroDescriptionAr String @default("")
+  heroDescriptionEn String @default("")
+  /// StoredImage JSON
+  heroImage         Json?
+
+  // Brand introduction ("The Art of Elegance")
+  introTitleAr String @default("")
+  introTitleEn String @default("")
+  introTextAr  String @default("")
+  introTextEn  String @default("")
+  introImage   Json?
+
+  // Editorial ("Beauty Beyond Time")
+  editorialTitleAr String @default("")
+  editorialTitleEn String @default("")
+  editorialTextAr  String @default("")
+  editorialTextEn  String @default("")
+  editorialImage   Json?
+
+  // Store introduction
+  storeTitleAr String @default("")
+  storeTitleEn String @default("")
+  storeTextAr  String @default("")
+  storeTextEn  String @default("")
+  storeImage   Json?
+
+  // About page
+  aboutTitleAr   String @default("")
+  aboutTitleEn   String @default("")
+  aboutTextAr    String @default("")
+  aboutTextEn    String @default("")
+  /// Array of { titleAr, titleEn, textAr, textEn }
+  aboutValues    Json?
+  aboutClosingAr String @default("")
+  aboutClosingEn String @default("")
+  aboutImage     Json?
+  aboutImage2    Json?
+
+  // Business details
+  phone         String  @default("")
+  /// International format digits only, e.g. 9647903840444
+  whatsapp      String  @default("")
+  email         String  @default("")
+  addressAr     String  @default("")
+  addressEn     String  @default("")
+  googleMapsUrl String  @default("")
+  /// Optional Google Maps embed URL (the src of the "Embed a map" iframe)
+  mapEmbedUrl   String  @default("")
+  /// Array of { day: 0-6 (0 = Sunday), open: "HH:MM", close: "HH:MM", closed: boolean }
+  openingHours  Json?
+  /// { instagram?, facebook?, tiktok?, snapchat?, youtube?, x? }
+  socialLinks   Json?
+
+  /// Shows a discreet notice that photographs are illustrative samples.
+  showSampleNotice Boolean @default(true)
+
+  updatedAt DateTime @updatedAt
+}

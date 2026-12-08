@@ -1,0 +1,562 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   Mohammed Al-Khafaji Jewelry — Black & Gold design system
+   ========================================================================== */
+
+@theme {
+  /* Palette */
+  --color-ink: #0b0b0b; /* main background */
+  --color-ink-2: #141414; /* secondary background */
+  --color-ink-3: #1b1b1b; /* card background */
+  --color-gold: #c6a15b; /* primary gold */
+  --color-gold-light: #e4c989;
+  --color-gold-dark: #8c6b37;
+  --color-ivory: #f5f0e6; /* main text */
+  --color-mist: #a7a7a7; /* secondary text */
+  --color-line: #302719; /* borders */
+  --color-danger: #d9786a;
+  --color-success: #8fbf8a;
+
+  /* Typography — the font variables are provided by next/font on <html>.
+     Latin glyphs use Cormorant/Inter; Arabic glyphs fall through to IBM Plex Sans Arabic. */
+  --font-display: var(--font-cormorant), var(--font-plex-arabic), "Times New Roman", serif;
+  --font-sans: var(--font-inter), var(--font-plex-arabic), ui-sans-serif, system-ui, sans-serif;
+  --font-arabic: var(--font-plex-arabic), ui-sans-serif, system-ui, sans-serif;
+
+  --ease-luxe: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-soft: cubic-bezier(0.4, 0, 0.2, 1);
+
+  --breakpoint-xs: 26rem;
+  --breakpoint-3xl: 112rem;
+
+  --animate-scroll-dot: scroll-dot 2.4s var(--ease-soft) infinite;
+  --animate-fade-in: fade-in 0.8s var(--ease-luxe) both;
+  --animate-shimmer: shimmer 1.8s linear infinite;
+  --animate-rise: rise 1.3s var(--ease-luxe) both;
+  --animate-fade-up: fade-up 1.4s var(--ease-luxe) both;
+  --animate-hero-zoom: hero-zoom 3.2s var(--ease-luxe) both;
+  --animate-draw: draw 1.6s var(--ease-luxe) both;
+
+  @keyframes rise {
+    from {
+      transform: translateY(108%);
+    }
+    to {
+      transform: translateY(0);
+    }
+  }
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes hero-zoom {
+    from {
+      transform: scale(1.14);
+    }
+    to {
+      transform: scale(1);
+    }
+  }
+  @keyframes draw {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  @keyframes scroll-dot {
+    0% {
+      transform: translateY(0);
+      opacity: 0;
+    }
+    25% {
+      opacity: 1;
+    }
+    80% {
+      transform: translateY(2.75rem);
+      opacity: 0;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes shimmer {
+    from {
+      background-position: -200% 0;
+    }
+    to {
+      background-position: 200% 0;
+    }
+  }
+}
+
+/* Arabic: headlines use Amiri (classical Naskh), body text IBM Plex Sans Arabic. */
+:root:lang(ar) {
+  --font-display: var(--font-amiri), var(--font-plex-arabic), var(--font-cormorant), serif;
+  --font-sans: var(--font-plex-arabic), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background-color: var(--color-ink);
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--color-ink);
+    color: var(--color-ivory);
+    font-family: var(--font-sans);
+    font-feature-settings: "kern", "liga";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    min-height: 100dvh;
+    overflow-x: clip;
+  }
+
+  :lang(ar) body {
+    line-height: 1.8;
+  }
+
+  ::selection {
+    background-color: var(--color-gold);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 1px solid var(--color-gold-light);
+    outline-offset: 3px;
+  }
+
+  img {
+    -webkit-user-drag: none;
+  }
+
+  /* Thin, discreet scrollbar */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #3a3122 transparent;
+  }
+
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+
+  /* Number inputs: hide spinners for a cleaner look */
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+}
+
+@layer components {
+  /* Page container */
+  .shell {
+    width: 100%;
+    max-width: 92rem;
+    margin-inline: auto;
+    padding-inline: 1.25rem;
+  }
+  @media (min-width: 40rem) {
+    .shell {
+      padding-inline: 2rem;
+    }
+  }
+  @media (min-width: 64rem) {
+    .shell {
+      padding-inline: 3.5rem;
+    }
+  }
+
+  /* Small, widely tracked caps used for labels. Arabic must never be letter-spaced. */
+  .eyebrow {
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: var(--color-gold);
+  }
+  :lang(ar) .eyebrow {
+    letter-spacing: 0;
+    font-size: 0.8125rem;
+    text-transform: none;
+  }
+
+  .display {
+    font-family: var(--font-display);
+    font-weight: 300;
+    line-height: 1.02;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  :lang(ar) .display {
+    font-weight: 400;
+    line-height: 1.5;
+    letter-spacing: 0;
+  }
+
+  /* Gold hairline separator */
+  .hairline {
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklab, var(--color-gold) 70%, transparent) 20%,
+      color-mix(in oklab, var(--color-gold) 70%, transparent) 80%,
+      transparent
+    );
+  }
+
+  /* Text with a soft metallic gold gradient */
+  .text-gilded {
+    background: linear-gradient(
+      100deg,
+      var(--color-gold-dark) 0%,
+      var(--color-gold-light) 38%,
+      var(--color-gold) 62%,
+      var(--color-gold-dark) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Buttons */
+  .btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    min-height: 3rem;
+    padding: 0.875rem 1.75rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    transition:
+      color 0.5s var(--ease-luxe),
+      background-color 0.5s var(--ease-luxe),
+      border-color 0.5s var(--ease-luxe);
+    isolation: isolate;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  :lang(ar) .btn {
+    letter-spacing: 0;
+    font-size: 0.9375rem;
+    text-transform: none;
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  /* Brushed metal rather than a flat fill */
+  .btn-gold {
+    color: var(--color-ink);
+    background-image: linear-gradient(135deg, #a8843f 0%, var(--color-gold) 28%, var(--color-gold-light) 52%, var(--color-gold) 76%, #a8843f 100%);
+    border: 1px solid color-mix(in oklab, var(--color-gold-light) 70%, transparent);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 244, 214, 0.45),
+      0 10px 30px -12px rgba(198, 161, 91, 0.55);
+  }
+  .btn-gold::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-color: var(--color-gold-light);
+    transform: scaleX(0);
+    transform-origin: right;
+    transition: transform 0.6s var(--ease-luxe);
+  }
+  .btn-gold:hover::before {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+
+  .btn-outline {
+    color: var(--color-ivory);
+    border: 1px solid color-mix(in oklab, var(--color-gold) 55%, transparent);
+    background-color: color-mix(in oklab, var(--color-ink) 30%, transparent);
+  }
+  .btn-outline::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background-color: var(--color-gold);
+    transform: scaleX(0);
+    transform-origin: right;
+    transition: transform 0.6s var(--ease-luxe);
+  }
+  .btn-outline:hover {
+    color: var(--color-ink);
+    border-color: var(--color-gold);
+  }
+  .btn-outline:hover::before {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+
+  /* Underlined text link that draws in on hover */
+  .link-line {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding-block: 0.25rem;
+  }
+  .link-line::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 1px;
+    background-color: currentColor;
+    transform: scaleX(0.35);
+    transform-origin: left;
+    transition: transform 0.6s var(--ease-luxe);
+  }
+  [dir="rtl"] .link-line::after {
+    transform-origin: right;
+  }
+  .link-line:hover::after,
+  .link-line:focus-visible::after {
+    transform: scaleX(1);
+  }
+
+  /* Image frame used across the site */
+  .frame {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--color-ink-2);
+  }
+  .frame::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-gold) 0%, transparent);
+    transition: box-shadow 0.8s var(--ease-luxe);
+  }
+  .group:hover .frame::after,
+  .frame:hover::after {
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-gold) 45%, transparent);
+  }
+
+  /* Form fields (public + admin) */
+  .field {
+    width: 100%;
+    background-color: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--color-line);
+    padding: 0.85rem 0;
+    color: var(--color-ivory);
+    transition: border-color 0.4s var(--ease-luxe);
+  }
+  .field::placeholder {
+    color: #6e6a63;
+  }
+  .field:focus {
+    outline: none;
+    border-color: var(--color-gold);
+  }
+  .field[aria-invalid="true"] {
+    border-color: var(--color-danger);
+  }
+
+  /* Admin dashboard */
+  .admin-input {
+    width: 100%;
+    border-radius: 2px;
+    border: 1px solid #2a251d;
+    background-color: var(--color-ink);
+    padding: 0.6rem 0.75rem;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    color: var(--color-ivory);
+    transition:
+      border-color 0.2s var(--ease-soft),
+      box-shadow 0.2s var(--ease-soft);
+  }
+  .admin-input::placeholder {
+    color: #67625a;
+  }
+  .admin-input:focus {
+    outline: none;
+    border-color: var(--color-gold);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-gold) 16%, transparent);
+  }
+  .admin-input[aria-invalid="true"] {
+    border-color: var(--color-danger);
+  }
+  .admin-input:disabled {
+    opacity: 0.45;
+  }
+  textarea.admin-input {
+    min-height: 7.5rem;
+    resize: vertical;
+    line-height: 1.75;
+  }
+  select.admin-input {
+    appearance: none;
+    padding-inline-end: 2.25rem;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23c6a15b' stroke-width='2'><path d='m6 9 6 6 6-6'/></svg>");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+  }
+  [dir="rtl"] select.admin-input {
+    background-position: left 0.75rem center;
+  }
+  .admin-card {
+    border: 1px solid #241f18;
+    background-color: var(--color-ink-2);
+  }
+  .admin-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid #3a3226;
+    border-radius: 2px;
+    font-size: 0.875rem;
+    color: var(--color-ivory);
+    background-color: transparent;
+    white-space: nowrap;
+    transition:
+      background-color 0.2s var(--ease-soft),
+      border-color 0.2s var(--ease-soft),
+      color 0.2s var(--ease-soft);
+  }
+  .admin-btn:hover {
+    border-color: var(--color-gold);
+    color: var(--color-gold-light);
+  }
+  .admin-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .admin-btn-primary {
+    border-color: var(--color-gold);
+    background-color: var(--color-gold);
+    color: var(--color-ink);
+    font-weight: 500;
+  }
+  .admin-btn-primary:hover {
+    background-color: var(--color-gold-light);
+    border-color: var(--color-gold-light);
+    color: var(--color-ink);
+  }
+  .admin-btn-danger {
+    border-color: color-mix(in oklab, var(--color-danger) 45%, transparent);
+    color: var(--color-danger);
+  }
+  .admin-btn-danger:hover {
+    border-color: var(--color-danger);
+    background-color: color-mix(in oklab, var(--color-danger) 12%, transparent);
+    color: var(--color-danger);
+  }
+  .admin-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 1px solid #2a251d;
+    border-radius: 2px;
+    color: var(--color-mist);
+    transition:
+      border-color 0.2s,
+      color 0.2s;
+  }
+  .admin-icon-btn:hover:not(:disabled) {
+    border-color: var(--color-gold);
+    color: var(--color-gold-light);
+  }
+  .admin-icon-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+
+  .skeleton {
+    background: linear-gradient(90deg, #151515 0%, #1e1c18 50%, #151515 100%);
+    background-size: 200% 100%;
+    animation: var(--animate-shimmer);
+  }
+
+  /* Warm light falling into a dark section, like a lit vitrine */
+  .vitrine {
+    background-image:
+      radial-gradient(56rem 30rem at 82% -6%, rgba(198, 161, 91, 0.11), transparent 70%),
+      radial-gradient(40rem 26rem at 8% 108%, rgba(140, 107, 55, 0.09), transparent 70%);
+  }
+  [dir="rtl"] .vitrine {
+    background-image:
+      radial-gradient(56rem 30rem at 18% -6%, rgba(198, 161, 91, 0.11), transparent 70%),
+      radial-gradient(40rem 26rem at 92% 108%, rgba(140, 107, 55, 0.09), transparent 70%);
+  }
+
+  /* Film grain used over dark photography */
+  .grain::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    opacity: 0.07;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+}
+
+@layer utilities {
+  .flip-rtl:where([dir="rtl"] *) {
+    transform: scaleX(-1);
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
