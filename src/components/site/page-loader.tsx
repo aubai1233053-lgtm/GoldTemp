@@ -4,69 +4,74 @@ import { useEffect, useState } from "react";
 import { BrandMark } from "@/components/brand/logo";
 import { cn } from "@/lib/utils";
 
-const SESSION_KEY = "khafaji-loader-seen";
+import { LOADER_SEEN_ATTR as SEEN_ATTR, LOADER_SESSION_KEY as SESSION_KEY } from "./page-loader-boot";
+
+/** Shortest time the loader stays up, measured from the start of the page load. */
+const MIN_MS = 1400;
+/** Longest the loader waits for the page after hydration before opening anyway. */
+const MAX_WAIT_MS = 2500;
+const EXIT_MS = 620;
 
 /**
  * First-visit session loader: reveals the brand mark, then clips away.
+ *
+ * It is part of the server-rendered HTML so it covers the page from the very first paint; the page
+ * is never visible before it. Returning visitors are marked by PageLoaderBoot and
+ * the loader is hidden by CSS before anything is painted.
  */
 export function PageLoader() {
-  const [phase, setPhase] = useState<"boot" | "show" | "exit" | "done">("boot");
+  const [phase, setPhase] = useState<"show" | "exit" | "done">("show");
 
   useEffect(() => {
-    try {
-      if (sessionStorage.getItem(SESSION_KEY) === "1") {
-        setPhase("done");
-        return;
-      }
-    } catch {
-      /* private mode — still show once */
-    }
+    const root = document.documentElement;
+    // Already seen this session: CSS keeps it hidden, nothing to run.
+    if (root.hasAttribute(SEEN_ATTR)) return;
 
-    setPhase("show");
-    const started = performance.now();
-    const minMs = 1400;
-    const maxMs = 2200;
     let cancelled = false;
+    let finished = false;
+    const timers: number[] = [];
 
     const finish = () => {
-      if (cancelled) return;
+      if (cancelled || finished) return;
+      finished = true;
       setPhase("exit");
-      window.setTimeout(() => {
-        if (cancelled) return;
-        try {
-          sessionStorage.setItem(SESSION_KEY, "1");
-        } catch {
-          /* ignore */
-        }
-        setPhase("done");
-      }, 620);
+      timers.push(
+        window.setTimeout(() => {
+          if (cancelled) return;
+          try {
+            sessionStorage.setItem(SESSION_KEY, "1");
+          } catch {
+            /* private mode — ignore */
+          }
+          root.setAttribute(SEEN_ATTR, "");
+          setPhase("done");
+        }, EXIT_MS),
+      );
     };
 
-    const waitReady = async () => {
-      try {
-        await document.fonts.ready;
-      } catch {
-        /* ignore */
-      }
-      const elapsed = performance.now() - started;
-      const wait = Math.max(minMs - elapsed, 0);
-      window.setTimeout(finish, Math.min(wait, maxMs - elapsed));
-    };
-
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) {
-      window.setTimeout(finish, 280);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      timers.push(window.setTimeout(finish, 280));
     } else {
-      void waitReady();
-      window.setTimeout(finish, maxMs);
+      const pageLoaded =
+        document.readyState === "complete"
+          ? Promise.resolve()
+          : new Promise<void>((resolve) => window.addEventListener("load", () => resolve(), { once: true }));
+      const fontsReady = document.fonts.ready.catch(() => undefined);
+
+      void Promise.all([pageLoaded, fontsReady]).then(() => {
+        // performance.now() counts from the start of the navigation, when the loader first painted.
+        timers.push(window.setTimeout(finish, Math.max(MIN_MS - performance.now(), 0)));
+      });
+      timers.push(window.setTimeout(finish, MAX_WAIT_MS));
     }
 
     return () => {
       cancelled = true;
+      timers.forEach((id) => window.clearTimeout(id));
     };
   }, []);
 
-  if (phase === "boot" || phase === "done") return null;
+  if (phase === "done") return null;
 
   return (
     <div

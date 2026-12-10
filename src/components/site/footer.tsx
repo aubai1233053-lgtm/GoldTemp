@@ -99,6 +99,7 @@ export function Footer({
           <p>
             © <CopyrightYear /> {t.brand.name}. {t.footer.rights}
           </p>
+          <p dir="ltr">{t.footer.madeBy}</p>
           <div className="flex items-center gap-5">
             {showCredits && (
               <Link href={`${base}/credits`} className="transition-colors hover:text-gold">

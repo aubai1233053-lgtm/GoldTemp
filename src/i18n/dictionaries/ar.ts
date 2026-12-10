@@ -174,6 +174,7 @@ const ar: Dictionary = {
     rights: "جميع الحقوق محفوظة.",
     credits: "حقوق الصور",
     backToTop: "العودة إلى الأعلى",
+    madeBy: "Made by Aubai & Qura",
     sampleNotice: "الصور المعروضة حالياً صور توضيحية ولا تمثل قطع المتجر أو مخزونه الفعلي.",
   },
   credits: {

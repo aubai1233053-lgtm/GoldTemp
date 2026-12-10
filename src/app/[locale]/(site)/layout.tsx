@@ -1,6 +1,7 @@
 import { Footer } from "@/components/site/footer";
 import { Header } from "@/components/site/header";
 import { PageLoader } from "@/components/site/page-loader";
+import { PageLoaderBoot } from "@/components/site/page-loader-boot";
 import { SmoothScroll } from "@/components/site/smooth-scroll";
 import { getDictionary } from "@/i18n";
 import { isLocale } from "@/i18n/config";
@@ -19,6 +20,7 @@ export default async function SiteLayout({ children, params }: LayoutProps<"/[lo
   return (
     <SmoothScroll>
       <div className="flex min-h-dvh flex-col">
+        <PageLoaderBoot />
         <PageLoader />
         <a
           href="#main"

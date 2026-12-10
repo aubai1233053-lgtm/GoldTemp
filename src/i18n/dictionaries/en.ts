@@ -173,6 +173,7 @@ const en = {
     rights: "All rights reserved.",
     credits: "Photo credits",
     backToTop: "Back to top",
+    madeBy: "Made by Aubai & Qura",
     sampleNotice:
       "Photographs currently shown are illustrative images and do not represent the store's actual pieces or inventory.",
   },

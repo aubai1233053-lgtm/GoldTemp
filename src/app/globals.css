@@ -120,6 +120,11 @@
   }
 }
 
+/* Intro loader is server-rendered; PageLoaderBoot marks returning visitors so it never paints. */
+html[data-loader-seen] [data-page-loader] {
+  display: none;
+}
+
 :root:lang(ar) {
   --font-display: var(--font-amiri), var(--font-readex), var(--font-cormorant), serif;
   --font-sans: var(--font-readex), var(--font-urbanist), ui-sans-serif, system-ui, sans-serif;
