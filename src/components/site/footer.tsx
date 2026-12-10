@@ -49,12 +49,12 @@ export function Footer({
           </div>
 
           <nav aria-label={t.footer.explore}>
-            <ul className="flex flex-wrap gap-x-5 gap-y-2">
+            <ul className="-my-2 flex flex-wrap gap-x-6 sm:gap-x-5">
               {links.map((link) => (
                 <li key={link.href}>
                   <Link
                     href={link.href}
-                    className="text-sm text-ivory/70 transition-colors hover:text-gold"
+                    className="inline-flex min-h-11 items-center text-sm text-ivory/70 transition-colors hover:text-gold"
                   >
                     {link.label}
                   </Link>
@@ -66,7 +66,7 @@ export function Footer({
           <div className="flex flex-wrap items-center gap-3">
             <a
               href={telHref(settings.phone)}
-              className="text-sm text-ivory/80 transition-colors hover:text-gold"
+              className="inline-flex min-h-11 items-center text-sm text-ivory/80 transition-colors hover:text-gold"
               dir="ltr"
             >
               {settings.phone}
@@ -99,14 +99,14 @@ export function Footer({
           <p>
             © <CopyrightYear /> {t.brand.name}. {t.footer.rights}
           </p>
-          <p dir="ltr">{t.footer.madeBy}</p>
-          <div className="flex items-center gap-5">
+          <p><bdi>{t.footer.madeBy}</bdi></p>
+          <div className="-my-3 flex items-center gap-6 sm:gap-5">
             {showCredits && (
-              <Link href={`${base}/credits`} className="transition-colors hover:text-gold">
+              <Link href={`${base}/credits`} className="inline-flex min-h-11 items-center transition-colors hover:text-gold">
                 {t.footer.credits}
               </Link>
             )}
-            <a href="#top" className="transition-colors hover:text-gold">
+            <a href="#top" className="inline-flex min-h-11 items-center transition-colors hover:text-gold">
               {t.footer.backToTop}
             </a>
           </div>

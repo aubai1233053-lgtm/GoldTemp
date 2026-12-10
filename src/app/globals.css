@@ -4,6 +4,8 @@
 /* Class-based theme (html.light / html.dark) — not media-query only */
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant light (&:where(.light, .light *));
+/* Touch screens have no hover: show the details that desktop reveals on hover. */
+@custom-variant touch (@media (hover: none));
 
 /* ==========================================================================
    Mohammed Al-Khafaji — brand identity

@@ -154,7 +154,7 @@ async function PieceContent({ params }: Pick<PageProps<"/[locale]/jewelry/[slug]
               <li key={c.path} className="flex items-center gap-2">
                 {i > 0 && <span aria-hidden="true" className="text-gold/50">/</span>}
                 {i < crumbs.length - 1 ? (
-                  <Link href={c.path} className="transition-colors hover:text-gold-light">
+                  <Link href={c.path} className="-my-2 inline-block py-2 transition-colors hover:text-gold-light">
                     {c.name}
                   </Link>
                 ) : (

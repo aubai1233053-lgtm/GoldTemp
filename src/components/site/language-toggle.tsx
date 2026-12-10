@@ -22,7 +22,7 @@ export function LanguageToggle({ locale, switchHref, onSwitch, label, className 
       lang={nextLang}
       aria-label={label}
       className={cn(
-        "inline-flex h-9 min-w-9 items-center justify-center border border-gold/45 px-3 text-[0.68rem] font-medium tracking-[0.16em] text-gold uppercase transition-[color,background-color,border-color,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-gold hover:bg-gold hover:text-on-gold hover:shadow-[0_8px_20px_color-mix(in_oklab,var(--color-gold)_20%,transparent)]",
+        "inline-flex h-10 min-w-10 items-center justify-center border border-gold/45 px-3 text-[0.68rem] font-medium tracking-[0.16em] text-gold uppercase transition-[color,background-color,border-color,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-gold hover:bg-gold hover:text-on-gold hover:shadow-[0_8px_20px_color-mix(in_oklab,var(--color-gold)_20%,transparent)]",
         className,
       )}
     >

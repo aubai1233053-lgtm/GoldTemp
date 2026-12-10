@@ -50,7 +50,7 @@ export default async function ContactPage({ params }: PageProps<"/[locale]/conta
                   <a href={telHref(settings.phone)} className="group flex items-start gap-3">
                     <Phone className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden="true" />
                     <span>
-                      <span className="eyebrow block text-[0.62rem]">{t.contact.phone}</span>
+                      <span className="eyebrow block text-[0.62rem] [:lang(ar)_&]:text-xs">{t.contact.phone}</span>
                       <span className="mt-1 block text-ivory transition-colors group-hover:text-gold" dir="ltr">
                         {settings.phone}
                       </span>
@@ -66,7 +66,7 @@ export default async function ContactPage({ params }: PageProps<"/[locale]/conta
                   >
                     <MapPin className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden="true" />
                     <span>
-                      <span className="eyebrow block text-[0.62rem]">{t.contact.address}</span>
+                      <span className="eyebrow block text-[0.62rem] [:lang(ar)_&]:text-xs">{t.contact.address}</span>
                       <span className="mt-1 block leading-relaxed text-ivory transition-colors group-hover:text-gold">
                         {address}
                       </span>

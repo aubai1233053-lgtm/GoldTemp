@@ -56,11 +56,11 @@ export function CollectionTile({
 
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-ink/20 transition-colors duration-700 ease-out group-hover:bg-ink/65"
+        className="absolute inset-0 bg-ink/20 transition-colors duration-700 ease-out group-hover:bg-ink/65 touch:bg-ink/30"
       />
       <div
         aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-t from-[color-mix(in_oklab,var(--color-gold)_22%,var(--color-ink))] via-ink/25 to-transparent opacity-40 transition-opacity duration-700 group-hover:opacity-100"
+        className="absolute inset-0 bg-gradient-to-t from-[color-mix(in_oklab,var(--color-gold)_22%,var(--color-ink))] via-ink/25 to-transparent opacity-40 transition-opacity duration-700 group-hover:opacity-100 touch:opacity-100"
       />
       <div
         aria-hidden="true"
@@ -71,7 +71,7 @@ export function CollectionTile({
         <span className="inline-flex items-center font-sans text-[0.65rem] tracking-[0.16em] text-gold tabular-nums uppercase">
           {index + 1}
         </span>
-        <span className="inline-flex items-center text-[0.65rem] tracking-[0.16em] text-ivory/65 uppercase transition-colors duration-500 group-hover:text-ivory/90 [:lang(ar)_&]:text-xs [:lang(ar)_&]:tracking-normal">
+        <span className="inline-flex items-center text-[0.65rem] tracking-[0.16em] text-ivory/65 uppercase transition-colors duration-500 group-hover:text-ivory/90 touch:text-ivory/90 [:lang(ar)_&]:text-xs [:lang(ar)_&]:tracking-normal">
           {countLabel}
         </span>
       </div>
@@ -80,7 +80,7 @@ export function CollectionTile({
         <h3 className="display text-3xl text-ivory transition-colors duration-500 group-hover:text-gold-light sm:text-4xl lg:text-5xl [:lang(ar)_&]:text-3xl">
           {name}
         </h3>
-        <div className="translate-y-3 opacity-0 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] delay-75 group-hover:translate-y-0 group-hover:opacity-100 motion-reduce:translate-y-0 motion-reduce:opacity-100 motion-reduce:transition-none">
+        <div className="translate-y-3 opacity-0 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] delay-75 group-hover:translate-y-0 group-hover:opacity-100 touch:translate-y-0 touch:opacity-100 motion-reduce:translate-y-0 motion-reduce:opacity-100 motion-reduce:transition-none">
           {description && (
             <p className="mt-3 line-clamp-2 max-w-md text-sm leading-relaxed text-ivory/75">{description}</p>
           )}
@@ -88,7 +88,7 @@ export function CollectionTile({
             {exploreLabel}
             <span
               aria-hidden="true"
-              className="block h-px w-0 bg-gold transition-[width] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] delay-150 group-hover:w-8"
+              className="block h-px w-0 bg-gold transition-[width] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] delay-150 group-hover:w-8 touch:w-8"
             />
           </span>
         </div>

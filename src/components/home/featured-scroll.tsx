@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Eyebrow } from "@/components/ui/typography";
-import { pick, type Locale } from "@/i18n/config";
+import { dirOf, pick, type Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n";
 import type { PieceDTO } from "@/lib/types";
 
@@ -60,9 +60,11 @@ function FeaturedScrub({ locale, t, pieces }: FeaturedScrollProps) {
     };
   }, [pieces.length, travelMv]);
 
-  // Scroll down → strip moves left, ending exactly when the last card is in view.
+  // Scroll down → the strip slides toward its start edge (left in LTR, right in RTL, where the
+  // first card sits on the right), ending exactly when the last card is in view.
+  const direction = dirOf(locale) === "rtl" ? 1 : -1;
   const xPx = useTransform([scrollYProgress, travelMv], ([progress, travel]) => {
-    return -(progress as number) * (travel as number);
+    return direction * (progress as number) * (travel as number);
   });
   const progressWidth = useTransform(scrollYProgress, [0, 1], ["0%", "100%"]);
 
@@ -88,7 +90,6 @@ function FeaturedScrub({ locale, t, pieces }: FeaturedScrollProps) {
           <div className="flex h-full items-center">
             <motion.div
               ref={trackRef}
-              dir="ltr"
               style={{ x: xPx }}
               className="flex gap-4 ps-[max(1.25rem,calc((100vw-92rem)/2+1.25rem))] pe-[max(1.25rem,calc((100vw-92rem)/2+1.25rem))] sm:gap-5 sm:ps-[max(2rem,calc((100vw-92rem)/2+2rem))] sm:pe-[max(2rem,calc((100vw-92rem)/2+2rem))]"
             >
@@ -121,7 +122,7 @@ function FeaturedScrub({ locale, t, pieces }: FeaturedScrollProps) {
                       />
                       <div
                         aria-hidden="true"
-                        className="absolute inset-0 bg-gradient-to-t from-[color-mix(in_oklab,var(--color-gold)_22%,var(--color-ink))] via-ink/30 to-transparent opacity-70 transition-opacity duration-700 group-hover:opacity-100"
+                        className="absolute inset-0 bg-gradient-to-t from-[color-mix(in_oklab,var(--color-gold)_22%,var(--color-ink))] via-ink/30 to-transparent opacity-70 transition-opacity duration-700 group-hover:opacity-100 touch:opacity-100"
                       />
                       <span className="absolute top-5 start-5 z-[1] font-sans text-[0.65rem] tracking-[0.18em] text-ivory/70 tabular-nums uppercase transition-colors duration-500 group-hover:text-gold">
                         {i + 1}
@@ -129,7 +130,7 @@ function FeaturedScrub({ locale, t, pieces }: FeaturedScrollProps) {
                     </div>
                     <div className="absolute inset-x-0 bottom-0 z-[1] p-5 sm:p-6">
                       {category && (
-                        <p className="eyebrow translate-y-1 text-[0.62rem] text-gold-light/90 opacity-80 transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100 [:lang(ar)_&]:text-xs">
+                        <p className="eyebrow translate-y-1 text-[0.62rem] text-gold-light/90 opacity-80 transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100 touch:translate-y-0 touch:opacity-100 [:lang(ar)_&]:text-xs">
                           {category}
                         </p>
                       )}
@@ -138,7 +139,7 @@ function FeaturedScrub({ locale, t, pieces }: FeaturedScrollProps) {
                       </h3>
                       <span
                         aria-hidden="true"
-                        className="mt-3 block h-px w-0 bg-gold transition-[width] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:w-10"
+                        className="mt-3 block h-px w-0 bg-gold transition-[width] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:w-10 touch:w-10"
                       />
                     </div>
                   </Link>

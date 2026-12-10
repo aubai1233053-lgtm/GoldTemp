@@ -75,7 +75,7 @@ export function VisitStore({
                   href={settings.googleMapsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-2 inline-block text-sm text-gold-light transition-colors hover:text-gold"
+                  className="-mb-2 inline-block py-2 text-sm text-gold-light transition-colors hover:text-gold"
                 >
                   {t.contact.openInMaps}
                 </a>
@@ -87,7 +87,7 @@ export function VisitStore({
                 <span className="sr-only">{t.contact.phone}</span>
               </dt>
               <dd>
-                <a href={telHref(settings.phone)} className="text-lg text-ivory transition-colors hover:text-gold-light" dir="ltr">
+                <a href={telHref(settings.phone)} className="-my-2 inline-block py-2 text-lg text-ivory transition-colors hover:text-gold-light" dir="ltr">
                   {settings.phone}
                 </a>
               </dd>
@@ -102,7 +102,7 @@ export function VisitStore({
                   href={whatsappHref(settings.whatsapp, t.contact.defaultWhatsappMessage)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-lg text-ivory transition-colors hover:text-gold-light"
+                  className="-my-2 inline-block py-2 text-lg text-ivory transition-colors hover:text-gold-light"
                 >
                   {t.contact.whatsappCta}
                 </a>

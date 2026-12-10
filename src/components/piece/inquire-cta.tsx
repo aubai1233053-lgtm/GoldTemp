@@ -19,12 +19,32 @@ export function InquireCta({ href, note }: Props) {
     const node = anchorRef.current;
     if (!node) return;
 
+    // The bar stands in for the button while it is off screen, and steps aside at the footer so
+    // it never covers the last lines of the page.
+    const footer = document.querySelector("footer");
+    let anchorVisible = false;
+    let footerVisible = false;
+    const update = () => setShowBar(!anchorVisible && !footerVisible);
+
     const observer = new IntersectionObserver(
-      ([entry]) => setShowBar(!entry.isIntersecting),
+      ([entry]) => {
+        anchorVisible = entry.isIntersecting;
+        update();
+      },
       { rootMargin: "0px 0px -10% 0px", threshold: 0 },
     );
     observer.observe(node);
-    return () => observer.disconnect();
+
+    const footerObserver = new IntersectionObserver(([entry]) => {
+      footerVisible = entry.isIntersecting;
+      update();
+    });
+    if (footer) footerObserver.observe(footer);
+
+    return () => {
+      observer.disconnect();
+      footerObserver.disconnect();
+    };
   }, []);
 
   return (
