@@ -37,8 +37,8 @@ export function PieceCard({
   return (
     <article className={cn("group relative", className)}>
       <Link href={`/${locale}/jewelry/${piece.slug}`} className="block focus-visible:outline-offset-8" aria-label={title}>
-        <div className="frame">
-          {image && (
+        <div className="frame relative">
+          {image ? (
             <Image
               src={image.url}
               alt={alt}
@@ -47,24 +47,29 @@ export function PieceCard({
               sizes={sizes}
               quality={80}
               loading={eager ? "eager" : undefined}
-              className="h-auto w-full scale-[1.001] transition-transform duration-[1.6s] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.06]"
+              className="h-auto w-full scale-[1.001] transition-transform duration-[1.1s] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform group-hover:scale-[1.07] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
             />
+          ) : (
+            <div className="aspect-[4/5] w-full bg-ink-2" aria-hidden="true" />
           )}
-          {/* Settles bright studio backgrounds into the dark page */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(11,11,11,0.38))] mix-blend-multiply"
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink/60 via-transparent to-transparent opacity-0 transition-opacity duration-700 group-hover:opacity-100"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink/70 via-ink/10 to-transparent opacity-0 transition-opacity duration-700 group-hover:opacity-100"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-0 shadow-[inset_0_0_0_1px_transparent] transition-[opacity,box-shadow] duration-700 group-hover:opacity-100 group-hover:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--color-gold)_35%,transparent)]"
           />
           {typeof index === "number" && (
             <span
               aria-hidden="true"
-              className="absolute top-4 font-display text-sm text-ivory/80 start-4 [text-shadow:0_1px_10px_rgba(0,0,0,0.65)]"
+              className="absolute top-4 start-4 font-sans text-[0.65rem] tracking-[0.16em] text-ivory/80 tabular-nums uppercase [text-shadow:0_1px_10px_rgba(0,0,0,0.65)]"
             >
-              {String(index + 1).padStart(2, "0")}
+              {index + 1}
             </span>
           )}
         </div>
@@ -79,7 +84,7 @@ export function PieceCard({
             )}
           </div>
           {piece.referenceNumber && (
-            <p className="shrink-0 pt-0.5 text-[0.65rem] tracking-[0.2em] text-mist uppercase" title={referenceLabel}>
+            <p className="shrink-0 pt-0.5 text-[0.65rem] tracking-[0.2em] text-mist uppercase tabular-nums" title={referenceLabel}>
               <span className="sr-only">{referenceLabel}: </span>
               <span dir="ltr">{piece.referenceNumber}</span>
             </p>

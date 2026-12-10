@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { Amiri, Cormorant_Garamond, IBM_Plex_Sans_Arabic, Inter } from "next/font/google";
+import { Amiri, Cormorant_Garamond, Readex_Pro, Urbanist } from "next/font/google";
 import { notFound } from "next/navigation";
 import { Providers } from "@/components/providers";
+import { ThemeScript } from "@/components/theme/theme-script";
 import { getDictionary } from "@/i18n";
 import { dirOf, isLocale, locales, ogLocale } from "@/i18n/config";
 import { siteUrl } from "@/lib/utils";
@@ -15,24 +16,25 @@ const cormorant = Cormorant_Garamond({
   display: "swap",
 });
 
-const inter = Inter({
+const urbanist = Urbanist({
   subsets: ["latin"],
-  variable: "--font-inter",
+  weight: ["400", "500"],
+  variable: "--font-urbanist",
   display: "swap",
 });
 
-/** Classical Naskh for Arabic headlines, the counterpart of Cormorant. */
+/** Classical Naskh for Arabic headlines — counterpart to Cormorant. */
 const amiri = Amiri({
   subsets: ["arabic"],
-  weight: ["400", "700"],
+  weight: ["400"],
   variable: "--font-amiri",
   display: "swap",
 });
 
-const plexArabic = IBM_Plex_Sans_Arabic({
-  subsets: ["arabic"],
+const readex = Readex_Pro({
+  subsets: ["arabic", "latin"],
   weight: ["300", "400", "500"],
-  variable: "--font-plex-arabic",
+  variable: "--font-readex",
   display: "swap",
 });
 
@@ -41,8 +43,11 @@ export function generateStaticParams() {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#0B0B0B",
-  colorScheme: "dark",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#170D14" },
+    { media: "(prefers-color-scheme: light)", color: "#F7F3EB" },
+  ],
+  colorScheme: "dark light",
 };
 
 export async function generateMetadata({ params }: LayoutProps<"/[locale]">): Promise<Metadata> {
@@ -85,10 +90,11 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[lo
     <html
       lang={locale}
       dir={dirOf(locale)}
-      className={`${cormorant.variable} ${inter.variable} ${plexArabic.variable} ${amiri.variable}`}
+      className={`${cormorant.variable} ${urbanist.variable} ${amiri.variable} ${readex.variable}`}
       suppressHydrationWarning
     >
       <body id="top">
+        <ThemeScript />
         <Providers locale={locale} dictionary={dictionary}>
           {children}
         </Providers>

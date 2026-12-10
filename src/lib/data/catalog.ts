@@ -184,7 +184,7 @@ export async function getPiecesInCollection(collectionId: string): Promise<Piece
   return (await getPieces()).filter((p) => p.collection?.id === collectionId);
 }
 
-export async function getFeaturedPieces(limit = 9): Promise<PieceDTO[]> {
+export async function getFeaturedPieces(limit = 10): Promise<PieceDTO[]> {
   const pieces = await getPieces();
   const featured = pieces.filter((p) => p.isFeatured);
   return (featured.length > 0 ? featured : pieces).slice(0, limit);

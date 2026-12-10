@@ -23,6 +23,8 @@ const ar: Dictionary = {
     switchLanguageLabel: "التبديل إلى الإنجليزية",
     whatsapp: "تواصل عبر واتساب",
     skipToContent: "الانتقال إلى المحتوى",
+    themeLight: "التبديل إلى الوضع الفاتح",
+    themeDark: "التبديل إلى الوضع الداكن",
   },
   hero: {
     explore: "اكتشف مجموعتنا",
@@ -59,6 +61,8 @@ const ar: Dictionary = {
     resetFilters: "عرض جميع القطع",
     emptyTitle: "لا توجد نتائج",
     emptyText: "لا توجد قطع مطابقة لبحثكم. جرّبوا اسماً آخر أو تصفّحوا جميع المجوهرات.",
+    emptyCatalogTitle: "المعرض قيد التحضير",
+    emptyCatalogText: "ستظهر القطع المنشورة هنا قريباً.",
     collectionEmpty: "ستُعرض قطع جديدة في هذه المجموعة قريباً.",
     otherCollections: "مجموعات أخرى",
     piecesInCollection: "قطع هذه المجموعة",

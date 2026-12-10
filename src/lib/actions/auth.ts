@@ -12,8 +12,16 @@ import { fail, guard, localeOf, ok, str, type ActionState } from "./shared";
 
 async function clientIp(): Promise<string> {
   const h = await headers();
-  // Vercel sets x-vercel-forwarded-for itself; a client cannot spoof it.
-  return (h.get("x-vercel-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0] ?? "unknown").trim().slice(0, 64);
+  // Prefer platform-owned IP headers (Netlify / Vercel) over client-spoofable X-Forwarded-For.
+  return (
+    h.get("x-nf-client-connection-ip") ??
+    h.get("x-vercel-forwarded-for")?.split(",")[0] ??
+    h.get("x-real-ip") ??
+    h.get("x-forwarded-for")?.split(",")[0] ??
+    "unknown"
+  )
+    .trim()
+    .slice(0, 64);
 }
 
 export async function loginAction(_prev: ActionState, formData: FormData): Promise<ActionState> {

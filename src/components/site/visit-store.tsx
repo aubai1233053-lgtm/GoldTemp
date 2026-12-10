@@ -1,7 +1,7 @@
-import { ArrowUpRight, MapPin, Navigation, Phone } from "lucide-react";
+import { MapPin, Navigation, Phone } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/brand-icons";
-import { Reveal } from "@/components/ui/reveal";
 import { Eyebrow } from "@/components/ui/typography";
+import { Reveal } from "@/components/ui/reveal";
 import { pick, type Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n";
 import { directionsHref, mapEmbedSrc, telHref, whatsappHref } from "@/lib/business";
@@ -36,32 +36,32 @@ export function StoreMap({ locale, t, settings, className }: { locale: Locale; t
   );
 }
 
-/** "Visit Our Store" — address, contact, hours and map. Shared by the homepage and contact page. */
+/** Final chapter — visit the store. */
 export function VisitStore({
   locale,
   t,
   settings,
   headingLevel = "h2",
-  index,
+  index = 6,
 }: {
   locale: Locale;
   t: Dictionary;
   settings: SiteSettingsDTO;
   headingLevel?: "h2" | "h1";
-  index?: string;
+  index?: string | number;
 }) {
   const Heading = headingLevel;
   const address = pick(locale, settings.addressAr, settings.addressEn);
 
   return (
-    <section aria-labelledby="visit-title" className="vitrine relative border-t border-line/60 bg-ink-2 py-28 sm:py-36">
-      <div className="shell grid gap-16 lg:grid-cols-12 lg:gap-12">
+    <section aria-labelledby="visit-title" className="vitrine relative overflow-hidden border-t border-line/50 bg-ink-2 py-24 sm:py-32">
+      <div className="shell relative grid gap-14 lg:grid-cols-12 lg:gap-12">
         <Reveal className="lg:col-span-5">
           <Eyebrow index={index}>{t.home.visitEyebrow}</Eyebrow>
-          <Heading id="visit-title" className="display mt-8 text-5xl text-ivory sm:text-6xl">
+          <Heading id="visit-title" className="display mt-6 text-4xl text-ivory sm:text-5xl lg:text-6xl">
             {t.home.visitTitle}
           </Heading>
-          <p className="mt-6 leading-relaxed text-mist [:lang(ar)_&]:text-lg">{t.home.visitText}</p>
+          <p className="mt-6 leading-[1.75] text-mist [:lang(ar)_&]:text-lg [:lang(ar)_&]:leading-[1.9]">{t.home.visitText}</p>
 
           <dl className="mt-12 space-y-7">
             <div className="flex gap-5">
@@ -75,10 +75,9 @@ export function VisitStore({
                   href={settings.googleMapsUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="link-line mt-2 text-sm text-gold-light"
+                  className="mt-2 inline-block text-sm text-gold-light transition-colors hover:text-gold"
                 >
                   {t.contact.openInMaps}
-                  <ArrowUpRight className="size-3.5 rtl:-scale-x-100" aria-hidden="true" />
                 </a>
               </dd>
             </div>
@@ -120,7 +119,7 @@ export function VisitStore({
             <p className="mt-3 text-xs text-mist">{t.hours.timezoneNote}</p>
           </div>
 
-          <div className="mt-12 flex flex-wrap gap-4">
+          <div className="mt-12 flex flex-wrap gap-3">
             <a href={directionsHref()} target="_blank" rel="noopener noreferrer" className="btn btn-gold">
               <Navigation className="size-4" aria-hidden="true" />
               {t.contact.directions}
@@ -132,7 +131,7 @@ export function VisitStore({
           </div>
         </Reveal>
 
-        <Reveal delay={0.15} className="lg:col-span-7">
+        <Reveal delay={0.12} className="lg:col-span-7">
           <StoreMap locale={locale} t={t} settings={settings} className="h-[26rem] sm:h-[34rem] lg:h-full lg:min-h-[40rem]" />
         </Reveal>
       </div>

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowUpRight } from "lucide-react";
 import { CollectionTile } from "@/components/catalog/collection-tile";
 import { PieceCard } from "@/components/catalog/piece-card";
 import { GemMark } from "@/components/brand/logo";
@@ -134,12 +133,8 @@ async function CollectionContent({ params }: Pick<PageProps<"/[locale]/collectio
                   {t.collections.otherCollections}
                 </h2>
               </div>
-              <Link
-                href={`/${locale}/collections`}
-                className="link-line hidden text-[0.72rem] tracking-[0.26em] text-gold-light uppercase sm:inline-flex [:lang(ar)_&]:text-base [:lang(ar)_&]:tracking-normal"
-              >
+              <Link href={`/${locale}/collections`} className="btn btn-outline hidden min-h-10 sm:inline-flex">
                 {t.collections.all}
-                <ArrowUpRight className="size-4 rtl:-scale-x-100" aria-hidden="true" />
               </Link>
             </div>
             <div className="no-scrollbar -mx-5 mt-12 flex snap-x snap-mandatory gap-5 overflow-x-auto px-5 pb-4 sm:-mx-8 sm:px-8 lg:-mx-14 lg:px-14">

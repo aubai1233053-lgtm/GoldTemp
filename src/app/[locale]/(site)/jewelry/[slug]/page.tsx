@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft, ArrowRight, Phone } from "lucide-react";
 import { PieceCard } from "@/components/catalog/piece-card";
-import { WhatsAppIcon } from "@/components/icons/brand-icons";
+import { InquireCta } from "@/components/piece/inquire-cta";
 import { PieceGallery } from "@/components/piece/piece-gallery";
 import { Reveal } from "@/components/ui/reveal";
 import { Eyebrow, Prose } from "@/components/ui/typography";
@@ -147,7 +147,7 @@ async function PieceContent({ params }: Pick<PageProps<"/[locale]/jewelry/[slug]
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbJsonLd(crumbs)) }} />
 
-      <article className="shell pt-32 pb-20 sm:pt-40">
+      <article className="shell pt-32 pb-28 sm:pt-40 lg:pb-20">
         <nav aria-label="Breadcrumb" className="mb-10 text-xs text-mist">
           <ol className="flex flex-wrap items-center gap-2">
             {crumbs.map((c, i) => (
@@ -184,7 +184,7 @@ async function PieceContent({ params }: Pick<PageProps<"/[locale]/jewelry/[slug]
                 )}
                 <h1 className="display mt-7 text-5xl text-ivory sm:text-6xl">{title}</h1>
                 {otherTitle && otherTitle !== title && (
-                  <p lang={locale === "ar" ? "en" : "ar"} className="mt-4 font-display text-xl text-gold-light/80 [:lang(ar)&]:font-arabic">
+                  <p lang={locale === "ar" ? "en" : "ar"} className="mt-4 font-display text-xl text-gold-light/80">
                     <span className="sr-only">{t.piece.alsoKnownAs}: </span>
                     {otherTitle}
                   </p>
@@ -208,17 +208,11 @@ async function PieceContent({ params }: Pick<PageProps<"/[locale]/jewelry/[slug]
                 </dl>
               )}
 
-              <div className="mt-10">
-                <a href={inquiryHref} target="_blank" rel="noopener noreferrer" className="btn btn-gold w-full sm:w-auto">
-                  <WhatsAppIcon size={16} />
-                  {t.piece.inquire}
-                </a>
-                <p className="mt-3 text-xs text-mist">{t.piece.inquireNote}</p>
-                <a href={telHref(settings.phone)} className="link-line mt-6 text-sm text-ivory/80 hover:text-gold-light">
-                  <Phone className="size-4 text-gold" aria-hidden="true" />
-                  <span dir="ltr">{settings.phone}</span>
-                </a>
-              </div>
+              <InquireCta href={inquiryHref} note={t.piece.inquireNote} />
+              <a href={telHref(settings.phone)} className="link-line mt-6 text-sm text-ivory/80 hover:text-gold-light">
+                <Phone className="size-4 text-gold" aria-hidden="true" />
+                <span dir="ltr">{settings.phone}</span>
+              </a>
             </div>
           </div>
         </div>

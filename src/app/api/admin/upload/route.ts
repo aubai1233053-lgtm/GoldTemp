@@ -4,16 +4,20 @@ import { SESSION_COOKIE } from "@/lib/auth/constants";
 import { validateSessionToken } from "@/lib/auth/session";
 import { CATALOG_TAG } from "@/lib/data/catalog";
 import { db } from "@/lib/db";
-import { ImageUploadError, processAndStoreImage } from "@/lib/storage/images";
+import { ImageUploadError, MAX_UPLOAD_BYTES, processAndStoreImage } from "@/lib/storage/images";
 
 const FOLDERS = new Set(["pieces", "collections", "site"]);
+/** Multipart overhead allowance on top of the decoded image budget. */
+const MAX_CONTENT_LENGTH = MAX_UPLOAD_BYTES + 256 * 1024;
 
 function sameOrigin(request: Request): boolean {
   const origin = request.headers.get("origin");
   if (!origin) return false;
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  // Prefer Host; only fall back to X-Forwarded-Host when Host is absent.
+  const host = request.headers.get("host") ?? request.headers.get("x-forwarded-host");
+  if (!host) return false;
   try {
-    return new URL(origin).host === host;
+    return new URL(origin).host === host.split(",")[0]!.trim();
   } catch {
     return false;
   }
@@ -29,6 +33,11 @@ export async function POST(request: Request) {
   const admin = await validateSessionToken((await cookies()).get(SESSION_COOKIE)?.value);
   if (!admin) return Response.json({ error: "unauthorized" }, { status: 401 });
 
+  const contentLength = request.headers.get("content-length");
+  if (contentLength && Number(contentLength) > MAX_CONTENT_LENGTH) {
+    return Response.json({ error: "tooLarge" }, { status: 413 });
+  }
+
   let form: FormData;
   try {
     form = await request.formData();
@@ -39,6 +48,7 @@ export async function POST(request: Request) {
   const folder = String(form.get("folder") ?? "site");
   const pieceId = form.get("pieceId") ? String(form.get("pieceId")) : null;
   if (!(file instanceof File) || !FOLDERS.has(folder)) return Response.json({ error: "invalid" }, { status: 400 });
+  if (file.size > MAX_UPLOAD_BYTES) return Response.json({ error: "tooLarge" }, { status: 413 });
 
   if (pieceId) {
     const exists = await db.jewelryItem.findUnique({ where: { id: pieceId }, select: { id: true } });

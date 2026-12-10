@@ -49,7 +49,7 @@ export function PieceGallery({ items }: { items: LightboxItem[] }) {
             </motion.div>
           </AnimatePresence>
         </div>
-        <span className="absolute bottom-5 inline-flex items-center gap-2 bg-ink/70 px-4 py-2 text-[0.65rem] tracking-[0.22em] text-ivory/85 uppercase backdrop-blur transition-colors group-hover:text-gold-light end-5 [:lang(ar)_&]:text-xs [:lang(ar)_&]:tracking-normal">
+        <span className="absolute bottom-5 inline-flex items-center gap-2 bg-ink/80 px-4 py-2 text-[0.65rem] tracking-[0.18em] text-ivory/85 uppercase transition-colors group-hover:text-gold-light end-5 [:lang(ar)_&]:text-xs [:lang(ar)_&]:tracking-normal">
           <Expand className="size-3.5" aria-hidden="true" />
           {t.piece.viewFullscreen}
         </span>

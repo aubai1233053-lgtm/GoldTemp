@@ -81,7 +81,7 @@ export function ContactForm({ whatsapp }: { whatsapp: string }) {
           maxLength={80}
           aria-invalid={Boolean(errors.name)}
           aria-describedby={errors.name ? `${id}-name-error` : undefined}
-          className="field mt-2 text-lg"
+          className="field mt-2 min-h-11 text-lg"
         />,
       )}
       {field(
@@ -98,7 +98,7 @@ export function ContactForm({ whatsapp }: { whatsapp: string }) {
           placeholder="+964 7xx xxx xxxx"
           aria-invalid={Boolean(errors.phone)}
           aria-describedby={errors.phone ? `${id}-phone-error` : undefined}
-          className="field mt-2 text-lg [:lang(ar)_&]:text-end"
+          className="field mt-2 min-h-11 text-lg [:lang(ar)_&]:text-end"
         />,
       )}
       {field(
@@ -115,7 +115,7 @@ export function ContactForm({ whatsapp }: { whatsapp: string }) {
         />,
       )}
       <div className="flex flex-col gap-5 pt-2 sm:flex-row sm:items-center">
-        <button type="submit" className="btn btn-gold">
+        <button type="submit" className="btn btn-gold min-h-11">
           <WhatsAppIcon size={16} />
           {t.contact.submit}
         </button>

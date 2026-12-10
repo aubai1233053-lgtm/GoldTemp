@@ -6,13 +6,13 @@ import { GemMark } from "@/components/brand/logo";
 import { WhatsAppIcon } from "@/components/icons/brand-icons";
 import { PageHeader } from "@/components/site/page-header";
 import { ImageReveal, Reveal } from "@/components/ui/reveal";
-import { Emphasis, Eyebrow, Prose } from "@/components/ui/typography";
+import { Emphasis, Prose } from "@/components/ui/typography";
 import { getDictionary } from "@/i18n";
 import { isLocale, pick } from "@/i18n/config";
 import { whatsappHref } from "@/lib/business";
 import { getSettings } from "@/lib/data/catalog";
 import { pageMetadata } from "@/lib/seo";
-import { cn, stripEmphasis, truncate } from "@/lib/utils";
+import { stripEmphasis, truncate } from "@/lib/utils";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/about">): Promise<Metadata> {
   const { locale } = await params;
@@ -67,44 +67,6 @@ export default async function AboutPage({ params }: PageProps<"/[locale]/about">
           </Reveal>
         </div>
       </section>
-
-      {/* Philosophy */}
-      {settings.aboutValues.length > 0 && (
-        <section aria-labelledby="philosophy-title" className="relative overflow-hidden border-y border-line/60 bg-ink-2 py-24 sm:py-32">
-          <GemMark className="pointer-events-none absolute -top-20 size-[30rem] text-gold/[0.03] end-[-6rem]" strokeWidth={0.35} />
-          <div className="shell relative">
-            <Reveal>
-              <Eyebrow>{t.about.philosophyEyebrow}</Eyebrow>
-              <h2 id="philosophy-title" className="display mt-8 text-5xl text-ivory sm:text-6xl">
-                {t.about.philosophyTitle}
-              </h2>
-            </Reveal>
-            <ol className="mt-16 grid gap-px overflow-hidden border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
-              {settings.aboutValues.map((value, i) => (
-                <Reveal as="li" key={i} delay={(i % 3) * 0.1} className="group relative bg-ink-2 p-8 transition-colors duration-700 hover:bg-ink-3 sm:p-10">
-                  <span className="font-display text-sm text-gold/80">{String(i + 1).padStart(2, "0")}</span>
-                  <h3 className="mt-6 font-display text-3xl text-ivory transition-colors duration-500 group-hover:text-gold-light [:lang(ar)_&]:text-2xl">
-                    {pick(locale, value.titleAr, value.titleEn)}
-                  </h3>
-                  <p className="mt-4 leading-relaxed text-mist">{pick(locale, value.textAr, value.textEn)}</p>
-                </Reveal>
-              ))}
-              {/* Completes the last row of the grid so no empty cell shows the border colour */}
-              <li
-                aria-hidden="true"
-                className={cn(
-                  "relative hidden min-h-48 bg-ink-2",
-                  settings.aboutValues.length % 2 === 1 ? "sm:block" : "sm:hidden",
-                  settings.aboutValues.length % 3 === 0 ? "lg:hidden" : "lg:block",
-                  settings.aboutValues.length % 3 === 1 && "lg:col-span-2",
-                )}
-              >
-                <GemMark className="absolute inset-0 m-auto size-16 text-gold/15" strokeWidth={0.6} />
-              </li>
-            </ol>
-          </div>
-        </section>
-      )}
 
       {/* Photography */}
       {(settings.aboutImage2 || settings.introImage) && (

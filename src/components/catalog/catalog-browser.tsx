@@ -1,9 +1,9 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
-import { GemMark } from "@/components/brand/logo";
+import { BrandMark } from "@/components/brand/logo";
 import { PieceCard } from "@/components/catalog/piece-card";
 import { useI18n } from "@/components/providers";
 import { pick } from "@/i18n/config";
@@ -20,6 +20,7 @@ const ALL = "all";
 
 export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
   const { locale, t } = useI18n();
+  const reduceMotion = useReducedMotion();
   const [active, setActive] = useState<string>(ALL);
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
@@ -76,6 +77,9 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
       .filter((f) => f.count > 0 || f.slug === active),
   );
 
+  const catalogEmpty = pieces.length === 0;
+  const filtered = active !== ALL || deferredQuery.trim().length > 0;
+
   const reset = () => {
     setActive(ALL);
     setQuery("");
@@ -83,10 +87,14 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
 
   return (
     <div>
-      {/* Filter bar */}
-      <div className="sticky top-[4.25rem] z-30 -mx-5 border-y border-line/70 bg-ink/90 px-5 backdrop-blur-xl sm:-mx-8 sm:px-8 lg:-mx-14 lg:px-14">
-        <div className="flex flex-col gap-3 py-3 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
-          <div role="group" aria-label={t.collections.filterLabel} className="no-scrollbar -mx-1 flex min-w-0 gap-1 overflow-x-auto px-1 lg:flex-1 lg:flex-wrap lg:overflow-visible">
+      {/* Filter bar — large touch targets */}
+      <div className="-mx-5 border-y border-line/70 px-5 sm:-mx-8 sm:px-8 lg:-mx-14 lg:px-14">
+        <div className="flex min-h-[3.75rem] flex-col gap-3 py-3 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
+          <div
+            role="group"
+            aria-label={t.collections.filterLabel}
+            className="no-scrollbar -mx-1 flex min-w-0 gap-1 overflow-x-auto px-1 lg:flex-1 lg:flex-wrap lg:overflow-visible"
+          >
             {filters.map((f) => {
               const selected = active === f.slug;
               return (
@@ -96,18 +104,21 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
                   onClick={() => setActive(f.slug)}
                   aria-pressed={selected}
                   className={cn(
-                    "relative shrink-0 px-4 py-3 text-[0.68rem] tracking-[0.2em] lg:px-3 lg:tracking-[0.16em] whitespace-nowrap uppercase transition-colors duration-500 [:lang(ar)_&]:text-sm [:lang(ar)_&]:tracking-normal",
+                    "relative min-h-11 shrink-0 px-4 py-3 text-[0.68rem] tracking-[0.2em] lg:px-3 lg:tracking-[0.16em] whitespace-nowrap uppercase transition-colors duration-500 [:lang(ar)_&]:text-sm [:lang(ar)_&]:tracking-normal",
                     selected ? "text-gold-light" : "text-ivory/60 hover:text-ivory",
                   )}
                 >
                   {f.label}
-                  <sup className="ms-1 text-[0.6rem] text-mist">{f.count}</sup>
-                  {selected && (
+                  <sup className="ms-1 text-[0.6rem] text-mist tabular-nums">{f.count}</sup>
+                  {selected && !reduceMotion && (
                     <motion.span
                       layoutId="catalog-filter"
                       className="absolute inset-x-3 bottom-1 h-px bg-gold"
-                      transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+                      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
                     />
+                  )}
+                  {selected && reduceMotion && (
+                    <span className="absolute inset-x-3 bottom-1 h-px bg-gold" />
                   )}
                 </button>
               );
@@ -122,15 +133,16 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t.collections.searchPlaceholder}
-              className="field py-2.5 ps-7 pe-8 text-sm [&::-webkit-search-cancel-button]:hidden"
+              className="field min-h-11 py-2.5 ps-7 pe-10 text-sm [&::-webkit-search-cancel-button]:hidden"
               enterKeyHint="search"
+              autoComplete="off"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery("")}
                 aria-label={t.collections.clearSearch}
-                className="absolute inline-flex size-8 items-center justify-center text-mist hover:text-ivory end-0"
+                className="absolute inline-flex size-9 items-center justify-center text-mist hover:text-ivory end-0"
               >
                 <X className="size-4" aria-hidden="true" />
               </button>
@@ -139,7 +151,10 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
         </div>
       </div>
 
-      <p className="mt-10 text-xs tracking-[0.2em] text-mist uppercase [:lang(ar)_&]:text-sm [:lang(ar)_&]:tracking-normal" aria-live="polite">
+      <p
+        className="mt-10 text-xs tracking-[0.2em] text-mist uppercase tabular-nums [:lang(ar)_&]:text-sm [:lang(ar)_&]:tracking-normal"
+        aria-live="polite"
+      >
         {plural(locale, results.length, t.collections.count)}
       </p>
 
@@ -147,37 +162,49 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
         {results.length > 0 ? (
           <motion.div
             key={`${active}|${deferredQuery}`}
-            initial={{ opacity: 0, y: 24 }}
+            initial={reduceMotion ? false : { opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -12 }}
-            transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+            exit={reduceMotion ? undefined : { opacity: 0, y: -8 }}
+            transition={{ duration: reduceMotion ? 0 : 0.35, ease: [0.22, 1, 0.36, 1] }}
             className="mt-10 columns-1 gap-8 sm:columns-2 lg:columns-3 [&>*]:mb-16 [&>*]:break-inside-avoid"
           >
             {results.map((piece, i) => (
               <motion.div
                 key={piece.id}
-                initial={{ opacity: 0, y: 30 }}
+                initial={reduceMotion ? false : { opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.9, delay: Math.min(i, 8) * 0.06, ease: [0.22, 1, 0.36, 1] }}
+                transition={{
+                  duration: reduceMotion ? 0 : 0.4,
+                  delay: reduceMotion ? 0 : Math.min(i, 5) * 0.04,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
               >
-                <PieceCard piece={piece} locale={locale} referenceLabel={t.piece.reference} eager={i < 3} />
+                <PieceCard piece={piece} locale={locale} referenceLabel={t.piece.reference} eager={i < 3} index={i} />
               </motion.div>
             ))}
           </motion.div>
         ) : (
           <motion.div
             key="empty"
-            initial={{ opacity: 0 }}
+            initial={reduceMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="flex flex-col items-center py-28 text-center"
+            exit={reduceMotion ? undefined : { opacity: 0 }}
+            className="flex min-h-[40vh] flex-col items-center justify-center py-28 text-center"
           >
-            <GemMark className="size-12 text-gold/60" strokeWidth={0.8} />
-            <h2 className="display mt-8 text-4xl text-ivory">{t.collections.emptyTitle}</h2>
-            <p className="mt-4 max-w-md text-mist">{t.collections.emptyText}</p>
-            <button type="button" onClick={reset} className="btn btn-outline mt-10">
-              {t.collections.resetFilters}
-            </button>
+            <span className="size-14">
+              <BrandMark />
+            </span>
+            <h2 className="display mt-8 text-4xl text-ivory">
+              {catalogEmpty ? t.collections.emptyCatalogTitle : t.collections.emptyTitle}
+            </h2>
+            <p className="mt-4 max-w-md text-mist">
+              {catalogEmpty ? t.collections.emptyCatalogText : t.collections.emptyText}
+            </p>
+            {filtered && !catalogEmpty ? (
+              <button type="button" onClick={reset} className="btn btn-outline mt-10 min-h-11">
+                {t.collections.resetFilters}
+              </button>
+            ) : null}
           </motion.div>
         )}
       </AnimatePresence>

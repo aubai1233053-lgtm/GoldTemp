@@ -21,6 +21,8 @@ const en = {
     switchLanguageLabel: "Switch to Arabic",
     whatsapp: "Chat on WhatsApp",
     skipToContent: "Skip to content",
+    themeLight: "Switch to light mode",
+    themeDark: "Switch to dark mode",
   },
   hero: {
     explore: "Explore Collections",
@@ -57,6 +59,8 @@ const en = {
     resetFilters: "Show all pieces",
     emptyTitle: "No pieces found",
     emptyText: "Nothing matches your search yet. Try another name or browse all jewelry.",
+    emptyCatalogTitle: "The gallery is being prepared",
+    emptyCatalogText: "Published pieces will appear here soon.",
     collectionEmpty: "New pieces will be presented in this collection soon.",
     otherCollections: "Other collections",
     piecesInCollection: "Pieces in this collection",

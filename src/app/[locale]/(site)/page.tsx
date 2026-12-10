@@ -32,7 +32,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
   const [settings, collections, featured, pieces] = await Promise.all([
     getSettings(),
     getFeaturedCollections(),
-    getFeaturedPieces(9),
+    getFeaturedPieces(10),
     getPieces(),
   ]);
 
@@ -62,7 +62,8 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
       <CollectionsShowcase locale={locale} t={t} collections={collections} pieces={pieces} />
       <FeaturedPieces locale={locale} t={t} pieces={featured} />
       <Editorial
-        eyebrow={`04 — ${t.home.editorialEyebrow}`}
+        chapter={4}
+        eyebrow={t.home.editorialEyebrow}
         title={editorialTitle}
         text={pick(locale, settings.editorialTextAr, settings.editorialTextEn)}
         image={settings.editorialImage}
@@ -79,7 +80,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
         text={pick(locale, settings.storeTextAr, settings.storeTextEn)}
         image={settings.storeImage}
       />
-      <VisitStore locale={locale} t={t} settings={settings} index="06" />
+      <VisitStore locale={locale} t={t} settings={settings} index={6} />
     </>
   );
 }

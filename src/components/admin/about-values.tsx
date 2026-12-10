@@ -29,7 +29,7 @@ export function AboutValuesEditor({ initial, t, common }: { initial: AboutValue[
         {rows.map((row, index) => (
           <li key={row.key} className="border border-[#241f18] bg-ink p-4 sm:p-5">
             <div className="mb-4 flex items-center justify-between gap-3">
-              <span className="font-display text-lg tabular-nums text-gold">{String(index + 1).padStart(2, "0")}</span>
+              <span className="font-display text-lg tabular-nums text-gold">{index + 1}</span>
               <div className="flex items-center gap-1.5">
                 <button type="button" className="admin-icon-btn" onClick={() => move(index, -1)} disabled={index === 0} aria-label={common.moveUp} title={common.moveUp}>
                   <ArrowUp className="size-4" aria-hidden />

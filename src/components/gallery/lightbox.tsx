@@ -12,7 +12,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUpRight, ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useI18n } from "@/components/providers";
 import { format } from "@/i18n/format";
 import { cn } from "@/lib/utils";
@@ -196,7 +196,7 @@ function LightboxDialog({
       {/* Top bar */}
       <div className="relative z-20 flex items-center justify-between gap-4 px-4 py-4 sm:px-8">
         <p className="font-display text-lg tabular-nums text-ivory/80" aria-live="polite">
-          {format(t.lightbox.counter, { n: String(index + 1).padStart(2, "0"), total: String(count).padStart(2, "0") })}
+          {format(t.lightbox.counter, { n: String(index + 1), total: String(count) })}
         </p>
         <div className="flex items-center gap-2">
           <button
@@ -338,9 +338,8 @@ function LightboxDialog({
               </div>
             )}
             {item.href && (
-              <Link href={item.href} onClick={onClose} className="link-line text-[0.7rem] tracking-[0.24em] text-gold-light uppercase [:lang(ar)_&]:text-sm [:lang(ar)_&]:tracking-normal">
+              <Link href={item.href} onClick={onClose} className="btn btn-outline min-h-10 px-4 text-[0.7rem]">
                 {t.lightbox.viewPiece}
-                <ArrowUpRight className="size-4 rtl:-scale-x-100" aria-hidden="true" />
               </Link>
             )}
             <p className="hidden text-xs text-mist/70 lg:block">{t.lightbox.hint}</p>
