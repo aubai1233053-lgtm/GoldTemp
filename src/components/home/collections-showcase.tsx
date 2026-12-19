@@ -83,7 +83,7 @@ export function CollectionsShowcase({
         </div>
       </div>
 
-      <div className="mt-12 sm:mt-14 lg:mt-20">
+      <div className="mt-12 sm:mt-14">
         <ColonnadeArcade items={items} exploreLabel={t.home.exploreCollection} cursorLabel={local.cursor} hintLabel={local.hint} />
       </div>
 

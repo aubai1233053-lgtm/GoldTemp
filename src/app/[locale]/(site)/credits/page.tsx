@@ -39,7 +39,7 @@ export default async function CreditsPage({ params }: PageProps<"/[locale]/credi
                   <div className="credit-thumb row-span-3 aspect-square w-full self-start sm:row-span-1 sm:self-center">
                     <Image src={c.file} alt="" fill sizes="80px" quality={70} className="object-cover" />
                   </div>
-                  <p className="font-[family-name:var(--font-bodoni)] text-lg leading-snug text-ivory sm:text-xl" lang="en" dir="ltr">
+                  <p className="credit-title font-[family-name:var(--font-bodoni)] text-lg leading-snug text-ivory sm:text-xl" lang="en" dir="ltr">
                     {c.sourceUrl ? (
                       <a href={c.sourceUrl} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-gold-light">
                         {c.title || c.file}

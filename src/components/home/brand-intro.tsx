@@ -34,7 +34,7 @@ export function BrandIntro({
   detailImage: StoredImage | null;
 }) {
   return (
-    <section id="intro" aria-labelledby="intro-title" className="story-intro vitrine relative scroll-mt-24 overflow-hidden py-24 sm:py-32 lg:py-44">
+    <section id="intro" aria-labelledby="intro-title" className="story-intro vitrine relative scroll-mt-24 overflow-clip py-24 sm:py-32 lg:pb-28 lg:pt-44">
       <div className="shell grid gap-y-16 sm:gap-y-20 lg:grid-cols-12 lg:gap-x-12">
         {/* Photographs: the big arch at the reading start, the detail arch overlapping its lower inner corner. */}
         <div className="relative pb-[16%] pe-[14%] sm:pe-[22%] lg:col-span-6 lg:pe-[13%] xl:col-span-6">

@@ -5,7 +5,8 @@ import { useLayoutEffect, useRef, useState, ViewTransition } from "react";
 import { BrandMark } from "@/components/brand/logo";
 import { ArchFrame, archPath, archSpring } from "@/components/motion/arch";
 import { Sheen } from "@/components/motion/sheen";
-import { isLoaderGone, useLoaderGate } from "@/components/site/loader-gate";
+import { useLoaderGate } from "@/components/site/loader-gate";
+import { cn } from "@/lib/utils";
 
 /**
  * The two halves of an arch filling a w × h box, each running from its bottom corner up to the apex, in
@@ -30,7 +31,7 @@ function archHalves(w: number, h: number): [string, string] {
  * both halves draw from the base corners up to the apex, where the brand's rhombus settles like a
  * keystone (CSS in catalog.css). Measured in px so the stroke stays a true hairline at any size.
  */
-function HoverLine() {
+function HoverLine({ gild = false }: { gild?: boolean }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const leftRef = useRef<SVGPathElement>(null);
   const rightRef = useRef<SVGPathElement>(null);
@@ -57,7 +58,7 @@ function HoverLine() {
   }, []);
 
   return (
-    <span aria-hidden="true" className="pc-line">
+    <span aria-hidden="true" className="pc-line" data-gild={gild || undefined}>
       <svg ref={svgRef} className="pc-line-svg" focusable="false" preserveAspectRatio="none">
         <path ref={leftRef} pathLength={1} />
         <path ref={rightRef} pathLength={1} />
@@ -75,6 +76,19 @@ type PieceCardArchProps = {
   eager?: boolean;
   /** Seconds before the arch draws and opens (staggers a row of cards). */
   delay?: number;
+  /**
+   * "reveal" (default): the arch draws and opens when it scrolls into view. "arrive": the piece is
+   * landing in a filtered result in front of the visitor — no wait for the scroll reveal or the photo:
+   * the arch is simply there, the photo fades up as it loads and one band of light runs round the
+   * outer line. A card that has already opened keeps its state either way.
+   */
+  entrance?: "reveal" | "arrive";
+  /**
+   * While set, one band of light runs round the outer line — again each time the value changes (the
+   * catalogue bumps it once per settled filter / search result, so the pieces in front catch the light
+   * once, not on every keystroke).
+   */
+  gildKey?: number;
 };
 
 /**
@@ -83,32 +97,49 @@ type PieceCardArchProps = {
  * hover. Wrapped in the shared view transition `piece-${slug}` so it morphs into the piece page photo.
  * Tells its card (`.piece-card`) when it opens, so the caption settles after the photo.
  */
-export function PieceCardArch({ slug, src, alt, sizes, eager = false, delay = 0 }: PieceCardArchProps) {
+export function PieceCardArch({
+  slug,
+  src,
+  alt,
+  sizes,
+  eager = false,
+  delay = 0,
+  entrance = "reveal",
+  gildKey,
+}: PieceCardArchProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [loaded, setLoaded] = useState(!src);
-  // Landing on the catalogue on a first visit, the intro loader covers the page: hold the entrance
-  // until it opens, and replay it from the start then (the first mount may have run behind the loader).
+  // First visit: the intro loader covers the page — hold the entrance (a real hold) until it opens.
   const gate = useLoaderGate();
-  const [covered] = useState(() => typeof document !== "undefined" && !isLoaderGone());
-  const frameKey = covered && gate ? "open" : "wait";
+  const [revealed, setRevealed] = useState(false);
+  // Latched: once a card has arrived it stays put (switching back would replay an entrance).
+  const [instant, setInstant] = useState(entrance === "arrive");
+  if (!instant && !revealed && entrance === "arrive") setInstant(true);
 
   const markShown = () => {
-    // The entrance that ran behind the loader does not count: the caption waits for the replay.
-    if (covered && !gate) return;
+    setRevealed(true);
     rootRef.current?.closest(".piece-card")?.setAttribute("data-shown", "");
   };
+
+  useLayoutEffect(() => {
+    if (!instant) return;
+    const card = rootRef.current?.closest(".piece-card");
+    card?.setAttribute("data-arrive", "");
+    card?.setAttribute("data-shown", "");
+  }, [instant]);
 
   return (
     <ViewTransition name={`piece-${slug}`} share="morph" default="none">
       <div ref={rootRef} className="pc-arch">
         <ArchFrame
-          key={frameKey}
+          key={instant ? "instant" : "reveal"}
           className="arch-hover-zoom aspect-[3/4] w-full"
-          reveal="view"
+          reveal={instant ? "none" : "view"}
           delay={delay}
           parallax={0.05}
           amount={0.12}
-          ready={loaded && (gate || !covered)}
+          ready={gate}
+          loaded={loaded}
           onReveal={markShown}
           windowClassName="pc-window"
           overlay={
@@ -128,7 +159,7 @@ export function PieceCardArch({ slug, src, alt, sizes, eager = false, delay = 0 
               quality={80}
               loading={eager ? "eager" : undefined}
               fetchPriority={eager ? "high" : undefined}
-              className="object-cover"
+              className={cn("object-cover", instant && "pc-img", instant && !loaded && "pc-img-pending")}
               onLoad={() => setLoaded(true)}
               onError={() => setLoaded(true)}
             />
@@ -138,9 +169,8 @@ export function PieceCardArch({ slug, src, alt, sizes, eager = false, delay = 0 
             </span>
           )}
         </ArchFrame>
-        <HoverLine />
+        <HoverLine key={gildKey ?? "rest"} gild={gildKey !== undefined} />
       </div>
     </ViewTransition>
   );
 }
-

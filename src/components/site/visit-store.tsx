@@ -14,7 +14,7 @@ import { formatTime, sortedHours, weekdayName } from "@/lib/hours";
 import type { SiteSettingsDTO } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { HoursTable, type HoursRow } from "./hours-table";
-import { BaghdadClock, OpenStatus } from "./open-status";
+import { BaghdadClock, OpenStatus, StoreMapFrame } from "./open-status";
 
 export function hoursRows(locale: Locale, t: Dictionary, settings: SiteSettingsDTO): HoursRow[] {
   return sortedHours(settings.openingHours).map((h) => ({
@@ -28,10 +28,12 @@ export function hoursRows(locale: Locale, t: Dictionary, settings: SiteSettingsD
 }
 
 /**
- * The Google map in a pointed arch with a gold mihrab outline. The map sits on a plum ground carrying
- * the house's emblem and is blended onto it (screen), so while the frame loads — or if the map cannot
- * load — the niche still reads as designed. A caption plate (pointer-transparent) names the place.
- * Always dark, in both themes (like a photograph).
+ * The Google map in a pointed arch with a gold mihrab outline, and a caption plaque at its threshold.
+ * The map is blended onto a ground carrying the house's emblem (screen on plum in the dark theme,
+ * multiply on parchment in the light theme), so while the frame loads — or if it cannot load — the
+ * niche still reads as designed; once the map arrives the emblem fades and the map pours in. The
+ * frame is lifted so Google's place card sits above the arch, and nothing covers its controls or
+ * attribution at the bottom.
  */
 export function StoreMap({
   locale,
@@ -47,42 +49,37 @@ export function StoreMap({
   delay?: number;
 }) {
   return (
-    <ArchFrame
-      className={cn("store-map", className)}
-      gap={14}
-      delay={delay}
-      amount={0.2}
-      windowClassName="store-map-window"
-      outlineClassName="store-map-outline"
-      overlay={
-        <div className="store-map-plate">
-          <span className="store-map-plate-mark" aria-hidden="true">
-            <BrandMark />
-          </span>
-          <span className="min-w-0">
-            <span className="block font-display text-base leading-tight text-pearl sm:text-lg [:lang(ar)_&]:text-lg sm:[:lang(ar)_&]:text-xl">{t.brand.name}</span>
-            <span className="mt-0.5 block text-xs text-pearl/60 [:lang(ar)_&]:text-sm">{t.brand.location}</span>
-          </span>
+    <figure className={cn("store-map-figure", className)}>
+      <ArchFrame
+        className="store-map"
+        gap={14}
+        delay={delay}
+        amount={0.2}
+        windowClassName="store-map-window"
+        outlineClassName="store-map-outline"
+      >
+        <div className="store-map-canvas">
+          <div className="store-map-ground" aria-hidden="true">
+            <span className="store-map-emblem">
+              <BrandMark />
+            </span>
+          </div>
+          <StoreMapFrame title={t.contact.mapTitle} src={mapEmbedSrc(settings.mapEmbedUrl, locale)} className="store-map-iframe" />
+          <div className="store-map-tint" aria-hidden="true" />
         </div>
-      }
-    >
-      <div className="store-map-canvas">
-        <div className="store-map-ground" aria-hidden="true">
-          <span className="store-map-emblem">
-            <BrandMark />
+      </ArchFrame>
+      <figcaption className="store-map-caption">
+        <span className="store-map-caption-mark" aria-hidden="true">
+          <BrandMark />
+        </span>
+        <span className="min-w-0 text-start">
+          <span className="block font-display text-base leading-tight text-ivory sm:text-lg [:lang(ar)_&]:text-lg [:lang(ar)_&]:leading-snug sm:[:lang(ar)_&]:text-xl">
+            {t.brand.name}
           </span>
-        </div>
-        <iframe
-          title={t.contact.mapTitle}
-          src={mapEmbedSrc(settings.mapEmbedUrl, locale)}
-          className="store-map-iframe"
-          loading="lazy"
-          referrerPolicy="no-referrer-when-downgrade"
-          allowFullScreen
-        />
-        <div className="store-map-tint" aria-hidden="true" />
-      </div>
-    </ArchFrame>
+          <span className="mt-1 block text-xs text-mist [:lang(ar)_&]:text-sm">{t.brand.location}</span>
+        </span>
+      </figcaption>
+    </figure>
   );
 }
 
@@ -90,11 +87,11 @@ export function StoreMap({
 export function StoreDetails({ locale, t, settings, className }: { locale: Locale; t: Dictionary; settings: SiteSettingsDTO; className?: string }) {
   const address = pick(locale, settings.addressAr, settings.addressEn);
   return (
-    <dl className={cn("grid gap-x-10 gap-y-8 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]", className)}>
+    <dl className={cn("grid gap-x-10 gap-y-8 sm:grid-cols-[minmax(0,1fr)_auto]", className)}>
       <div>
         <dt className="visit-label">{t.contact.address}</dt>
         <dd className="mt-2.5">
-          <p className="text-lg leading-snug text-ivory sm:text-xl [:lang(ar)_&]:leading-relaxed">{address}</p>
+          <p className="text-pretty text-lg leading-snug text-ivory sm:text-xl [:lang(ar)_&]:leading-relaxed">{address}</p>
           <a href={settings.googleMapsUrl} target="_blank" rel="noopener noreferrer" className="link-line mt-2 text-sm text-gold-light hover:text-gold">
             {t.contact.openInMaps}
           </a>
@@ -105,7 +102,7 @@ export function StoreDetails({ locale, t, settings, className }: { locale: Local
         <dd className="mt-2.5">
           <a
             href={telHref(settings.phone)}
-            className="visit-phone -my-1 inline-block py-1 text-lg tabular-nums text-ivory transition-colors hover:text-gold-light sm:text-xl"
+            className="visit-phone -my-1 inline-block whitespace-nowrap py-1 text-lg tabular-nums text-ivory transition-colors hover:text-gold-light sm:text-xl"
             dir="ltr"
           >
             {settings.phone}
@@ -212,7 +209,7 @@ export function VisitStore({
             text={t.home.visitTitle}
             className="display mt-6 text-[2.75rem] text-ivory sm:text-6xl lg:text-7xl xl:text-[5.25rem] [:lang(ar)_&]:text-5xl sm:[:lang(ar)_&]:text-6xl lg:[:lang(ar)_&]:text-7xl"
           />
-          <p className="mt-7 max-w-md leading-[1.75] text-mist sm:text-lg [:lang(ar)_&]:text-lg [:lang(ar)_&]:leading-[1.9]">{t.home.visitText}</p>
+          <p className="mt-7 max-w-md text-balance leading-[1.75] text-mist sm:text-lg [:lang(ar)_&]:text-lg [:lang(ar)_&]:leading-[1.9]">{t.home.visitText}</p>
         </div>
 
         <div className="lg:col-span-6 lg:col-start-7 lg:row-span-2 lg:row-start-1">

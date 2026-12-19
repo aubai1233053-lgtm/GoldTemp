@@ -8,7 +8,6 @@ import { PieceCard } from "@/components/catalog/piece-card";
 import { SplitReveal } from "@/components/motion/split-reveal";
 import { InquireCta } from "@/components/piece/inquire-cta";
 import { PieceGallery } from "@/components/piece/piece-gallery";
-import { PieceReveal, PieceTitle } from "@/components/piece/piece-motion";
 import { Eyebrow, Prose } from "@/components/ui/typography";
 import { format, getDictionary } from "@/i18n";
 import { isLocale, pick, type Locale } from "@/i18n/config";
@@ -78,8 +77,8 @@ function NeighbourLink({ piece, locale, label, direction }: { piece: PieceDTO; l
 /** Mirrors the piece layout while the slug-specific content streams in during client navigation. */
 function PieceSkeleton() {
   return (
-    <div className="shell pt-32 pb-20 sm:pt-40" aria-hidden="true">
-      <div className="skeleton mb-10 h-3 w-56" />
+    <div className="shell pt-28 pb-20 sm:pt-36 lg:pt-32" aria-hidden="true">
+      <div className="skeleton mb-8 h-4 w-56 sm:mb-10 lg:mb-8" />
       <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
         <div className="lg:col-span-7">
           <div className="piece-stage">
@@ -147,8 +146,15 @@ async function PieceContent({ params }: Pick<PageProps<"/[locale]/jewelry/[slug]
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbJsonLd(crumbs)) }} />
 
-      <article className="shell overflow-x-clip pt-28 pb-28 sm:pt-36 lg:pb-24">
-        <nav aria-label="Breadcrumb" className="mb-8 text-xs text-mist sm:mb-10">
+      {/* Without JavaScript the first-screen keyframes (held until the loader opens) never start: show the end state. */}
+      <noscript>
+        <style>{`.pf *,.pf ::before,.pf ::after{animation:none!important}`}</style>
+      </noscript>
+
+      {/* .pf: the first screen's entrance is CSS keyframes (piece.css), so it plays as soon as the intro
+          loader opens (or at first paint), never waiting for hydration. */}
+      <article className="pf shell overflow-x-clip pt-28 pb-28 sm:pt-36 lg:pt-32 lg:pb-24">
+        <nav aria-label="Breadcrumb" className="mb-8 text-xs text-mist sm:mb-10 lg:mb-8">
           <ol className="flex flex-wrap items-center gap-2">
             {crumbs.map((c, i) => (
               <li key={c.path} className="flex items-center gap-2">
@@ -173,71 +179,81 @@ async function PieceContent({ params }: Pick<PageProps<"/[locale]/jewelry/[slug]
           </div>
 
           <div className="lg:col-span-5">
-            <div className="lg:sticky lg:top-28">
-              <PieceReveal trigger="load">
-                <div data-pv="rise" data-reveal="" style={{ "--pv-d": "0.05s" } as CSSProperties}>
-                  {piece.collection && collectionName ? (
-                    <Link href={`/${locale}/collections/${piece.collection.slug}`} className="inline-block transition-opacity hover:opacity-80">
-                      <Eyebrow>{collectionName}</Eyebrow>
-                    </Link>
-                  ) : (
-                    <Eyebrow>{t.collections.title}</Eyebrow>
-                  )}
+            <div className="lg:sticky lg:top-28" style={{ "--pf-cta": `${1.15 + details.length * 0.1}s` } as CSSProperties}>
+              <div data-pf="rise" data-reveal="" style={{ "--pf-d": "0.1s" } as CSSProperties}>
+                {piece.collection && collectionName ? (
+                  <Link href={`/${locale}/collections/${piece.collection.slug}`} className="inline-block transition-opacity hover:opacity-80">
+                    <Eyebrow>{collectionName}</Eyebrow>
+                  </Link>
+                ) : (
+                  <Eyebrow>{t.collections.title}</Eyebrow>
+                )}
+              </div>
+              {/* SplitReveal's markup and Ruqaa-safe masks; the rise itself is the CSS keyframe in piece.css. */}
+              <SplitReveal
+                as="h1"
+                text={title}
+                trigger="load"
+                delay={0.22}
+                stagger={0.085}
+                duration={1.15}
+                className="piece-title display mt-6 text-[2.9rem] text-ivory sm:text-6xl xl:text-7xl [:lang(ar)_&]:text-[2.6rem] sm:[:lang(ar)_&]:text-[3.4rem] xl:[:lang(ar)_&]:text-6xl"
+              />
+              {otherTitle && otherTitle !== title && (
+                <p
+                  lang={locale === "ar" ? "en" : "ar"}
+                  data-pf="ink"
+                  data-ink={locale === "ar" ? "ltr" : "rtl"}
+                  data-reveal=""
+                  style={{ "--pf-d": "0.7s" } as CSSProperties}
+                  className={
+                    locale === "ar"
+                      ? "text-gilded mt-4 w-fit font-[family-name:var(--font-bodoni)] text-2xl italic sm:text-[1.7rem]"
+                      : "text-gilded mt-3 w-fit font-[family-name:var(--font-ruqaa)] text-[1.7rem] leading-[1.5] sm:text-[2rem]"
+                  }
+                >
+                  <span className="sr-only">{t.piece.alsoKnownAs}: </span>
+                  <span dir={locale === "ar" ? "ltr" : "rtl"}>{otherTitle}</span>
+                </p>
+              )}
+              <div data-pf="line" data-reveal="" className="hairline my-10" style={{ "--pf-d": "0.85s" } as CSSProperties} />
+              {description && (
+                <div data-pf="rise" data-reveal="" style={{ "--pf-d": "0.95s" } as CSSProperties}>
+                  <Prose text={description} className="max-w-xl" />
                 </div>
-                <PieceTitle
-                  text={title}
-                  className="display mt-6 text-[2.9rem] text-ivory sm:text-6xl xl:text-7xl [:lang(ar)_&]:text-[2.6rem] sm:[:lang(ar)_&]:text-[3.4rem] xl:[:lang(ar)_&]:text-6xl"
-                />
-                {otherTitle && otherTitle !== title && (
-                  <p
-                    lang={locale === "ar" ? "en" : "ar"}
-                    data-pv="ink"
-                    data-ink={locale === "ar" ? "ltr" : "rtl"}
-                    data-reveal=""
-                    style={{ "--pv-d": "0.55s" } as CSSProperties}
-                    className={
-                      locale === "ar"
-                        ? "text-gilded mt-4 w-fit font-[family-name:var(--font-bodoni)] text-2xl italic sm:text-[1.7rem]"
-                        : "text-gilded mt-3 w-fit font-[family-name:var(--font-ruqaa)] text-[1.7rem] leading-[1.5] sm:text-[2rem]"
-                    }
-                  >
-                    <span className="sr-only">{t.piece.alsoKnownAs}: </span>
-                    <span dir={locale === "ar" ? "ltr" : "rtl"}>{otherTitle}</span>
-                  </p>
-                )}
-                <div data-pv="line" data-reveal="" className="hairline my-10" style={{ "--pv-d": "0.75s" } as CSSProperties} />
-                {description && (
-                  <div data-pv="rise" data-reveal="" style={{ "--pv-d": "0.9s" } as CSSProperties}>
-                    <Prose text={description} className="max-w-xl" />
-                  </div>
-                )}
-              </PieceReveal>
+              )}
 
               {details.length > 0 && (
-                <PieceReveal as="dl" className="mt-10">
+                <dl className="mt-10">
                   {details.map((d, i) => (
                     <div
                       key={d.label}
                       className="piece-detail flex items-baseline justify-between gap-6 py-[1.1rem]"
-                      style={{ "--pv-d": `${0.2 + i * 0.12}s` } as CSSProperties}
+                      style={{ "--pf-d": `${1.05 + i * 0.1}s` } as CSSProperties}
                     >
-                      <dt data-pv="fade" data-reveal="" className="text-sm text-mist [:lang(ar)_&]:text-[0.9375rem]">
+                      <dt data-pf="fade" data-reveal="" className="text-sm text-mist [:lang(ar)_&]:text-[0.9375rem]">
                         {d.label}
                       </dt>
                       <dd className="text-end font-display text-xl leading-tight text-ivory [:lang(ar)_&]:text-2xl [:lang(ar)_&]:leading-normal" dir={d.ltr ? "ltr" : undefined}>
-                        <span data-pv="fade" data-reveal="">
+                        <span data-pf="fade" data-reveal="">
                           {d.value}
                         </span>
-                        {i === 0 && <span aria-hidden="true" data-pv="line" data-reveal="" className="piece-rule top-0" />}
-                        <span aria-hidden="true" data-pv="line" data-reveal="" className="piece-rule bottom-0" />
+                        {i === 0 && <span aria-hidden="true" data-pf="line" data-reveal="" className="piece-rule top-0" />}
+                        <span aria-hidden="true" data-pf="line" data-reveal="" className="piece-rule bottom-0" />
                       </dd>
                     </div>
                   ))}
-                </PieceReveal>
+                </dl>
               )}
 
               <InquireCta href={inquiryHref} note={t.piece.inquireNote} />
-              <a href={telHref(settings.phone)} className="link-line mt-5 text-sm text-ivory/80 hover:text-gold-light">
+              <a
+                href={telHref(settings.phone)}
+                data-pf="fade"
+                data-reveal=""
+                style={{ "--pf-d": `${1.3 + details.length * 0.1}s` } as CSSProperties}
+                className="link-line mt-5 text-sm text-ivory/80 hover:text-gold-light"
+              >
                 <Phone className="size-4 text-gold" strokeWidth={1.5} aria-hidden="true" />
                 <span dir="ltr">{settings.phone}</span>
               </a>

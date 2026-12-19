@@ -3,19 +3,28 @@
 
 /* ---------------------------------------------------------------------------------------------
    MoltenGold: the canvas fades in over the server-rendered gradient once its first frame is drawn.
+   In the components layer so a consumer's partial or utilities can restyle it.
    --------------------------------------------------------------------------------------------- */
-.molten-gold__canvas {
-  opacity: 0;
-  transition: opacity 1.4s var(--ease-luxe);
-}
-
-.molten-gold__canvas[data-ready] {
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
+@layer components {
+  /* Created by each engine (not by React); fills the MoltenGold box. */
   .molten-gold__canvas {
-    transition-duration: 0.2s;
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    transition: opacity 1.4s var(--ease-luxe);
+  }
+
+  .molten-gold__canvas[data-ready] {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .molten-gold__canvas {
+      transition-duration: 0.2s;
+    }
   }
 }
 

@@ -8,7 +8,8 @@
      Phone: one column, the arches alternating between the start and the end edge.
      Tablet: two columns, the second set lower. Desktop: three columns stepping down and back
      (the middle one lowest), like pieces hung at different heights in a vitrine.
-     Column offsets come from data-c2 / data-c3 (the item's index in the list, set in JS), not
+     Slots come from data-alt / data-c2 / data-c3 (wall.ts: an incomplete last row is composed —
+     centred under the pair above, or as a pendant / a flanking pair in three columns), not
      :nth-child, so a filtered list re-flows with layout animation instead of jumping.
      ========================================================================================== */
 
@@ -31,7 +32,7 @@
     width: 84%;
     min-width: 0;
   }
-  .catalog-grid > [data-c2="1"] {
+  .catalog-grid > [data-alt="1"] {
     justify-self: end;
   }
 
@@ -42,16 +43,23 @@
       --cg-drop-2: calc(var(--cg-col) * 0.42);
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .catalog-grid > * {
+    .catalog-grid > *,
+    .catalog-grid > [data-alt] {
       width: auto;
+      justify-self: stretch;
     }
     .catalog-grid > [data-c2="1"] {
-      justify-self: stretch;
+      translate: 0 var(--cg-drop-2);
+    }
+    /* The odd piece out, centred under the pair above and hung as low as the second column. */
+    .catalog-grid > [data-c2="m"] {
+      grid-column: 1 / -1;
+      justify-self: center;
+      width: var(--cg-col);
       translate: 0 var(--cg-drop-2);
     }
   }
-  /* Room below the grid only when its last row holds a lowered card (data-tail2/3: the last item's
-     column, set in JS). */
+  /* Room below the grid only when its last row holds a lowered card (data-tail2/3, wall.ts). */
   @media (min-width: 40rem) and (max-width: 63.999rem) {
     .catalog-grid[data-tail2="1"] {
       padding-bottom: var(--cg-drop-2);
@@ -64,20 +72,36 @@
       --cg-gap-x: clamp(2.25rem, 3.4vw, 4rem);
       --cg-gap-y: 5.5rem;
       --cg-drop-3: calc(var(--cg-col) * 0.5);
+      --cg-drop-3b: calc(var(--cg-col) * 0.18);
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-    .catalog-grid > [data-c2="1"] {
+    .catalog-grid > [data-c2] {
+      width: auto;
+      justify-self: stretch;
       translate: none;
     }
+    .catalog-grid > [data-c3="0"] {
+      grid-column: 1;
+    }
     .catalog-grid > [data-c3="1"] {
+      grid-column: 2;
       translate: 0 var(--cg-drop-3);
     }
     .catalog-grid > [data-c3="2"] {
-      translate: 0 calc(var(--cg-col) * 0.18);
+      grid-column: 3;
+      translate: 0 var(--cg-drop-3b);
     }
-    .catalog-grid[data-tail3="1"],
-    .catalog-grid[data-tail3="2"] {
+    .catalog-grid[data-tail3="1"] {
       padding-bottom: var(--cg-drop-3);
+    }
+    .catalog-grid[data-tail3="2"] {
+      padding-bottom: var(--cg-drop-3b);
+    }
+  }
+  /* A single piece: centred at the top of the wall, nothing above it to step away from. */
+  @media (min-width: 40rem) {
+    .catalog-grid[data-solo] > * {
+      translate: none;
     }
   }
 
@@ -199,6 +223,29 @@
     }
   }
 
+  /* ---- Arrival: a piece landing in a filtered result (PieceCardArch entrance="arrive") ---------
+     The arch is simply there; the photo fades up as it loads, and one band of light runs round the
+     outer line from the base corners to the keystone, then cools — gild, not a second unveil. Pieces
+     that stay but move to a new place in the result catch the light too (data-gild, re-keyed). */
+
+  .pc-img {
+    transition: opacity 0.7s var(--ease-luxe);
+  }
+  .pc-img-pending {
+    opacity: 0;
+  }
+  .piece-card[data-arrive] .pc-caption {
+    transition-delay: 0.12s, 0.08s;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .pc-line[data-gild] path {
+      animation: pc-arrive-line 1.5s var(--ease-luxe) calc(var(--pc-delay, 0s) + 0.08s) backwards;
+    }
+    .pc-line[data-gild] .pc-keystone {
+      animation: pc-arrive-key 1.5s var(--ease-luxe) calc(var(--pc-delay, 0s) + 0.08s) backwards;
+    }
+  }
+
   /* ---- Caption: an exhibition label -------------------------------------------------------- */
 
   .pc-caption {
@@ -236,6 +283,10 @@
   }
   :lang(ar) .pc-collection {
     font-size: 0.875rem;
+  }
+  /* Small gold type on pearl needs the deeper gold to stay legible (4.5:1). */
+  html.light .pc-collection {
+    color: var(--color-gold-dark);
   }
   /* A hairline between collection and reference, as on a museum label; it warms on hover. */
   .pc-meta::after {
@@ -390,6 +441,9 @@
   .catalog-chip[aria-pressed="true"] .catalog-chip-count {
     color: var(--color-gold);
   }
+  html.light .catalog-chip[aria-pressed="true"] .catalog-chip-count {
+    color: var(--color-gold-dark);
+  }
 
   /* The molten indicator: a band of gold light caught on the edge of a pill, sliding between chips. */
   .catalog-chip-ind {
@@ -472,6 +526,9 @@
   .catalog-search:focus-within .catalog-search-icon {
     transform: scale(1.12) rotate(-8deg);
     color: var(--color-gold-light);
+  }
+  html.light .catalog-search-icon {
+    color: var(--color-gold-dark);
   }
   .catalog-search-input {
     width: 100%;
@@ -615,12 +672,14 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
+    /* Deep enough behind a two-line name over a bright gold photograph. */
     background: linear-gradient(
       to top,
-      rgb(14 7 12 / 0.88) 0%,
-      rgb(14 7 12 / 0.55) 26%,
-      rgb(14 7 12 / 0.12) 52%,
-      transparent 70%
+      rgb(14 7 12 / 0.92) 0%,
+      rgb(14 7 12 / 0.74) 24%,
+      rgb(14 7 12 / 0.4) 44%,
+      rgb(14 7 12 / 0.12) 60%,
+      transparent 74%
     );
     transition: opacity 0.8s var(--ease-luxe);
   }
@@ -651,6 +710,7 @@
     font-size: 0.8125rem;
     font-weight: 500;
     color: color-mix(in oklab, var(--color-molten) 88%, var(--color-pearl));
+    text-shadow: 0 1px 10px rgb(14 7 12 / 0.7);
   }
   :lang(ar) .ct-count {
     font-size: 0.875rem;
@@ -672,6 +732,7 @@
     letter-spacing: -0.02em;
     text-wrap: balance;
     color: var(--color-pearl);
+    text-shadow: 0 1px 18px rgb(14 7 12 / 0.55);
   }
   :lang(ar) .ct-name {
     font-size: clamp(1.75rem, 1.35rem + 1.1vw, 2.3rem);
@@ -717,9 +778,14 @@
     background: currentColor;
     transition: width 0.8s var(--ease-luxe) 0.15s;
   }
+  /* Touch: the description is always open, so the caption stands taller in the photo — deepen the
+     veil behind it from the start (on hover devices it deepens as the caption opens). */
   @media (hover: none) {
     .ct-more {
       grid-template-rows: 1fr;
+      opacity: 1;
+    }
+    .ct-veil-deep {
       opacity: 1;
     }
     .ct-explore::after {
@@ -744,6 +810,9 @@
   @media (prefers-reduced-motion: reduce) {
     .ct-more {
       grid-template-rows: 1fr;
+      opacity: 1;
+    }
+    .ct-veil-deep {
       opacity: 1;
     }
   }
@@ -792,6 +861,33 @@
   }
 }
 
+@keyframes pc-arrive-line {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  55% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+@keyframes pc-arrive-key {
+  0%,
+  40% {
+    transform: translate(-50%, -50%) rotate(45deg) scale(0);
+  }
+  60%,
+  75% {
+    transform: translate(-50%, -50%) rotate(45deg) scale(1);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(45deg) scale(0);
+  }
+}
 @keyframes catalog-glint {
   0% {
     opacity: 0;

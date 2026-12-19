@@ -9,9 +9,11 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { createPortal } from "react-dom";
+import { useLenis } from "lenis/react";
 import { ArrowLeft, ArrowRight, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useI18n } from "@/components/providers";
 import { format } from "@/i18n/format";
@@ -107,6 +109,14 @@ function LightboxDialog({
     [count, index, onIndexChange],
   );
 
+  // Smooth scrolling ignores body overflow: hold it while the viewer is open (the page behind would
+  // otherwise glide away under the wheel). data-lenis-prevent on the dialog keeps its own strip native.
+  const lenis = useLenis();
+  useEffect(() => {
+    lenis?.stop();
+    return () => lenis?.start();
+  }, [lenis]);
+
   // Keyboard controls, focus trap, scroll lock and focus restore
   useEffect(() => {
     const previouslyFocused = document.activeElement as HTMLElement | null;
@@ -189,6 +199,7 @@ function LightboxDialog({
       role="dialog"
       aria-modal="true"
       aria-label={t.lightbox.label}
+      data-lenis-prevent=""
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -261,7 +272,7 @@ function LightboxDialog({
             className="absolute inset-0 flex touch-pan-y items-center justify-center px-4 sm:px-20 lg:px-28"
           >
             <div
-              className={cn("relative size-full overflow-hidden", zoomed ? "cursor-zoom-out" : "cursor-zoom-in")}
+              className={cn("lb-stage relative size-full overflow-hidden", zoomed ? "cursor-zoom-out" : "cursor-zoom-in")}
               onPointerDown={(e) => {
                 pointerDown.current = true;
                 if (zoomed && e.pointerType !== "mouse") updateOrigin(e);
@@ -299,31 +310,34 @@ function LightboxDialog({
                 transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
                 style={{ transformOrigin: `${origin.x}% ${origin.y}%` }}
               >
-                {/* Soft preview from the thumbnail file (usually cached already) while the full photo loads. */}
-                <Image
-                  src={item.src}
-                  alt=""
-                  aria-hidden="true"
-                  fill
-                  sizes="64px"
-                  quality={70}
-                  className={cn(
-                    "pointer-events-none select-none object-contain blur-2xl transition-opacity duration-700",
-                    loaded.has(item.id) ? "opacity-0" : "opacity-80",
-                  )}
-                  draggable={false}
-                />
-                <Image
-                  src={item.src}
-                  alt={item.alt}
-                  fill
-                  sizes={zoomed ? "200vw" : "(min-width: 1024px) 85vw, 100vw"}
-                  quality={90}
-                  className="select-none object-contain"
-                  draggable={false}
-                  loading="eager"
-                  onLoad={() => setLoaded((set) => (set.has(item.id) ? set : new Set(set).add(item.id)))}
-                />
+                {/* A box the photo's own shape (piece.css: .lb-photo), so the soft preview stays inside it. */}
+                <div className="lb-photo" style={{ "--lb-r": item.width && item.height ? item.width / item.height : 1 } as CSSProperties}>
+                  {/* Soft preview from the thumbnail file (usually cached already) while the full photo loads. */}
+                  <Image
+                    src={item.src}
+                    alt=""
+                    aria-hidden="true"
+                    fill
+                    sizes="64px"
+                    quality={70}
+                    className={cn(
+                      "pointer-events-none scale-110 select-none object-contain blur-xl transition-opacity duration-700",
+                      loaded.has(item.id) ? "opacity-0" : "opacity-70",
+                    )}
+                    draggable={false}
+                  />
+                  <Image
+                    src={item.src}
+                    alt={item.alt}
+                    fill
+                    sizes={zoomed ? "200vw" : "(min-width: 1024px) 85vw, 100vw"}
+                    quality={90}
+                    className="select-none object-contain"
+                    draggable={false}
+                    loading="eager"
+                    onLoad={() => setLoaded((set) => (set.has(item.id) ? set : new Set(set).add(item.id)))}
+                  />
+                </div>
               </motion.div>
             </div>
           </motion.div>

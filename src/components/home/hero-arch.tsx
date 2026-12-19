@@ -26,7 +26,7 @@ type Rect = { x: number; y: number; w: number; h: number };
  * on it and the full-bleed crop keeps it as central as the frame allows. The house's hero photographs
  * (and the original layout, which cropped them at 70–72%) place the piece in the right third.
  */
-const FOCAL = { x: 0.77, y: 0.52 } as const;
+export const FOCAL = { x: 0.77, y: 0.52 } as const;
 
 const EASE_LUXE = [0.22, 1, 0.36, 1] as const;
 const DRAW_DURATION = 1.5;
@@ -125,9 +125,11 @@ export type HeroArchProps = {
   entrance: "ssr" | "wait" | "in";
   /** Seconds to wait before the entrance (lets the intro loader open first). */
   delay: number;
+  /** The server HTML's failsafe already showed the arch (slow hydration): stay drawn, no replay. */
+  instant?: boolean;
 };
 
-export function HeroArch({ image, alt, stageRef, progress, live, entrance, delay }: HeroArchProps) {
+export function HeroArch({ image, alt, stageRef, progress, live, entrance, delay, instant = false }: HeroArchProps) {
   const cellRef = useRef<HTMLDivElement>(null);
   const windowRef = useRef<HTMLDivElement>(null);
   const curtainRef = useRef<HTMLDivElement>(null);
@@ -145,12 +147,18 @@ export function HeroArch({ image, alt, stageRef, progress, live, entrance, delay
   const [lit, setLit] = useState(false);
 
   const ratio = image && image.width > 0 && image.height > 0 ? image.width / image.height : 16 / 9;
+  // The photo ends full-bleed (a little over "cover"): on screens taller than the photo, that is wider
+  // than the viewport (a 16:9 photo on a portrait phone is ~1.8 × its height wide).
+  const sizes =
+    image && image.width > 0 && image.height > 0
+      ? `(max-aspect-ratio: ${Math.round(image.width)}/${Math.round(image.height)}) ${Math.ceil(ratio * END_ZOOM * 100)}vh, ${Math.ceil(END_ZOOM * 100)}vw`
+      : "100vw";
 
   // Entrance progress. Hidden on the server and the first render (CSS hides the same parts until
   // hydration, and shows them without JavaScript).
-  const draw = useMotionValue(0);
-  const unveil = useMotionValue(0);
-  const zoom = useMotionValue(ZOOM_FROM);
+  const draw = useMotionValue(instant ? 1 : 0);
+  const unveil = useMotionValue(instant ? 1 : 0);
+  const zoom = useMotionValue(instant ? 1 : ZOOM_FROM);
 
   /** Paint one frame of the window from the scroll progress and the entrance values. */
   const render = useCallback(() => {
@@ -332,7 +340,7 @@ export function HeroArch({ image, alt, stageRef, progress, live, entrance, delay
   // Entrance: line first, then the photo rises out of the dark and settles from a slight zoom.
   useEffect(() => {
     if (entrance !== "in") return;
-    if (!live) {
+    if (!live || instant) {
       draw.set(1);
       unveil.set(1);
       zoom.set(1);
@@ -375,7 +383,7 @@ export function HeroArch({ image, alt, stageRef, progress, live, entrance, delay
   }, [entrance, live]);
 
   const mode = live ? "js" : "css";
-  const glintLit = lit || (entrance === "in" && !live);
+  const glintLit = lit || (entrance === "in" && (!live || instant));
   const photoVars = { "--hero-ratio": ratio, "--hero-fx": FOCAL.x, "--hero-fy": FOCAL.y } as CSSProperties;
 
   return (
@@ -389,7 +397,7 @@ export function HeroArch({ image, alt, stageRef, progress, live, entrance, delay
                 alt={alt}
                 fill
                 preload
-                sizes="100vw"
+                sizes={sizes}
                 quality={80}
                 className="object-cover"
                 onLoad={() => {

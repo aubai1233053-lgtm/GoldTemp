@@ -13,6 +13,15 @@ type Errors = Partial<Record<Field, string>>;
 /** How long the send button shows its confirmation (check mark, ring of light). */
 const CONFIRM_MS = 2600;
 
+/**
+ * Local copy (not yet in the dictionaries): the confirmation offers the composed message as a link
+ * right where the visitor is, in case the new tab was blocked (no WhatsApp button sits above the form).
+ */
+const copy = {
+  ar: { opened: "تم فتح واتساب مع رسالتكم. إذا لم يُفتح،", openLink: "افتحوه من هنا" },
+  en: { opened: "WhatsApp has been opened with your message. If it did not open,", openLink: "open it here" },
+} as const;
+
 function CheckMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" className={className}>
@@ -27,10 +36,13 @@ function CheckMark({ className }: { className?: string }) {
  * Fields are underlined; the line draws in gold from the reading start on focus and the label floats up.
  */
 export function ContactForm({ whatsapp }: { whatsapp: string }) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const c = copy[locale];
   const id = useId();
   const [errors, setErrors] = useState<Errors>({});
-  const [sent, setSent] = useState(false);
+  /** The WhatsApp link of the last message sent (null until one is sent). */
+  const [sentHref, setSentHref] = useState<string | null>(null);
+  const sent = sentHref !== null;
   /** Increments on every successful send: replays the confirmation. */
   const [burst, setBurst] = useState(0);
   const [confirming, setConfirming] = useState(false);
@@ -73,8 +85,9 @@ export function ContactForm({ whatsapp }: { whatsapp: string }) {
       "",
       String(data.get("message")).trim(),
     ].join("\n");
-    window.open(whatsappHref(whatsapp, text), "_blank", "noopener,noreferrer");
-    setSent(true);
+    const href = whatsappHref(whatsapp, text);
+    window.open(href, "_blank", "noopener,noreferrer");
+    setSentHref(href);
     setBurst((n) => n + 1);
     setConfirming(true);
   }
@@ -171,7 +184,17 @@ export function ContactForm({ whatsapp }: { whatsapp: string }) {
         <p className={cn("cf-status", sent && "cf-status--sent")} role="status">
           {sent && <CheckMark key={burst} className="cf-status-check" />}
           <span key={sent ? `sent-${burst}` : "idle"} className="cf-status-text">
-            {sent ? t.contact.opened : t.contact.formText}
+            {sentHref ? (
+              <>
+                {c.opened}{" "}
+                <a href={sentHref} target="_blank" rel="noopener noreferrer" className="cf-status-link">
+                  {c.openLink}
+                </a>
+                .
+              </>
+            ) : (
+              t.contact.formText
+            )}
           </span>
         </p>
       </div>

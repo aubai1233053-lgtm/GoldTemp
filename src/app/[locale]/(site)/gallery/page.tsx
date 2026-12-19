@@ -26,7 +26,7 @@ export default async function GalleryPage({ params }: PageProps<"/[locale]/galle
     <>
       <PageHeader eyebrow={t.gallery.eyebrow} title={t.gallery.title} intro={t.gallery.intro}>
         {items.length > 0 && (
-          <p className="gw-count animate-fade-up mt-8 text-sm text-gold-light [:lang(ar)_&]:text-[0.9375rem]" style={{ animationDelay: "0.6s" }}>
+          <p className="gw-count mt-8 text-sm text-gold-light [:lang(ar)_&]:text-[0.9375rem]" data-reveal="">
             {plural(locale, items.length, t.gallery.photographs)}
           </p>
         )}

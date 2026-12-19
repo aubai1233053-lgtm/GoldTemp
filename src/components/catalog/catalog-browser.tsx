@@ -1,10 +1,11 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Search, X } from "lucide-react";
 import { EmptyNiche } from "@/components/catalog/empty-niche";
 import { PieceCard } from "@/components/catalog/piece-card";
+import { wallAttrs, wallGridAttrs, wallSlots } from "@/components/catalog/wall";
 import { useI18n } from "@/components/providers";
 import { pick, type Locale } from "@/i18n/config";
 import { formatNumber, normalizeSearch, plural } from "@/i18n/format";
@@ -24,7 +25,31 @@ const CARD_TRANSITION = {
   opacity: { duration: 0.45, ease: "linear" },
   scale: { duration: 0.85, ease: LUXE },
 } as const;
-const CARD_EXIT = { duration: 0.5, ease: [0.4, 0, 0.2, 1] } as const;
+const CARD_EXIT = { duration: 0.4, ease: [0.4, 0, 0.2, 1] } as const;
+/**
+ * After the visitor filters or searches, the first two rows of results (the ones in front of them: the
+ * grid starts just under the filter bar) arrive at once instead of waiting to be scrolled into view; the
+ * rest keep the scroll reveal. One row is 1 / 2 / 3 pieces on phone / tablet / desktop.
+ */
+const ARRIVE_ROWS = 2;
+/** How long a result must hold still (typing pauses) before light runs round the pieces in front. */
+const GILD_SETTLE_MS = 240;
+
+const COLUMN_QUERIES = ["(min-width: 40rem)", "(min-width: 64rem)"] as const;
+function subscribeColumns(onChange: () => void) {
+  const lists = COLUMN_QUERIES.map((q) => window.matchMedia(q));
+  for (const l of lists) l.addEventListener("change", onChange);
+  return () => {
+    for (const l of lists) l.removeEventListener("change", onChange);
+  };
+}
+function readColumns() {
+  return 1 + COLUMN_QUERIES.filter((q) => window.matchMedia(q).matches).length;
+}
+/** Columns of the wall on this screen (catalog.css): 1 phone, 2 tablet, 3 desktop. */
+function useWallColumns() {
+  return useSyncExternalStore(subscribeColumns, readColumns, () => 3);
+}
 /** Reduced motion: no travel (MotionConfig drops transforms), only short fades. */
 const QUICK = { duration: 0.2, ease: "linear" } as const;
 
@@ -33,18 +58,30 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
   const reduce = useReducedMotion();
   const [active, setActive] = useState<string>(ALL);
   const [query, setQuery] = useState("");
+  /** True once the visitor has filtered or searched (not when the URL restored a filter on load). */
+  const [interacted, setInteracted] = useState(false);
+  /**
+   * Bumped when a shared link's filter is restored after hydration: the wall is rebuilt in its filtered
+   * state, so the pieces open in place as on any first visit instead of gliding up from where they
+   * hung in the full list (and the count does not roll from the full total).
+   */
+  const [epoch, setEpoch] = useState(0);
   const deferredQuery = useDeferredValue(query);
   const inputRef = useRef<HTMLInputElement>(null);
   const searchId = useId();
+  const arriveCount = useWallColumns() * ARRIVE_ROWS;
 
   // Restore filter/search from the URL (shareable links), then keep the URL in sync.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const c = params.get("collection");
     const q = params.get("q");
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time sync from the URL after hydration
-    if (c && collections.some((col) => col.slug === c)) setActive(c);
+    const restoreCollection = c && collections.some((col) => col.slug === c) ? c : null;
+    /* eslint-disable react-hooks/set-state-in-effect -- one-time sync from the URL after hydration */
+    if (restoreCollection) setActive(restoreCollection);
     if (q) setQuery(q);
+    if (restoreCollection || q) setEpoch((e) => e + 1);
+    /* eslint-enable react-hooks/set-state-in-effect */
   }, [collections]);
 
   useEffect(() => {
@@ -92,12 +129,31 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
   const catalogEmpty = pieces.length === 0;
   const filtered = active !== ALL || deferredQuery.trim().length > 0;
 
+  const slots = wallSlots(results.length);
+
+  /*
+   * Once a new result holds still (not on every keystroke while typing), one band of light runs round
+   * the pieces in front — each settled result is a new round, so every piece there catches the light
+   * once, whether it just arrived or glided to a new place.
+   */
+  const resultKey = results.map((p) => p.id).join(",");
+  const [settled, setSettled] = useState<{ round: number; key: string } | null>(null);
+  useEffect(() => {
+    // Every keystroke restarts the wait; nothing runs while the deferred result still lags the field.
+    if (!interacted || query !== deferredQuery) return;
+    const id = window.setTimeout(() => setSettled((s) => ({ round: (s?.round ?? 0) + 1, key: resultKey })), GILD_SETTLE_MS);
+    return () => window.clearTimeout(id);
+  }, [interacted, resultKey, query, deferredQuery]);
+  const gildRound = settled && settled.key === resultKey ? settled.round : undefined;
+
   const reset = () => {
+    setInteracted(true);
     setActive(ALL);
     setQuery("");
   };
 
   const choose = (slug: string, chip: HTMLElement) => {
+    setInteracted(true);
     setActive(slug);
     // Where the chips scroll sideways (phones, tablets), bring the chosen one fully into view —
     // moving only the row, never the page.
@@ -112,6 +168,7 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
   };
 
   const clearSearch = () => {
+    setInteracted(true);
     setQuery("");
     inputRef.current?.focus();
   };
@@ -142,7 +199,12 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
                     aria-hidden="true"
                     className="catalog-chip-ind"
                     style={{ borderRadius: 999 }}
-                    transition={{ type: "spring", stiffness: 380, damping: 34, mass: 0.9 }}
+                    transition={{
+                      type: "spring",
+                      stiffness: 380,
+                      damping: 34,
+                      mass: 0.9,
+                    }}
                   >
                     <span key={f.slug} className="catalog-chip-glint" />
                   </motion.span>
@@ -157,7 +219,7 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
 
       <div className="mt-9 flex flex-col gap-7 sm:mt-12 sm:flex-row sm:items-end sm:justify-between sm:gap-10">
         <div className="flex min-h-12 items-end justify-between gap-6 sm:justify-start sm:gap-8">
-          <ResultCount locale={locale} n={results.length} label={plural(locale, results.length, t.collections.count)} />
+          <ResultCount key={epoch} locale={locale} n={results.length} label={plural(locale, results.length, t.collections.count)} />
           <AnimatePresence initial={false}>
             {filtered && !catalogEmpty && results.length > 0 && (
               <motion.button
@@ -186,10 +248,14 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
             id={searchId}
             type="search"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setInteracted(true);
+              setQuery(e.target.value);
+            }}
             onKeyDown={(e) => {
               if (e.key === "Escape" && query) {
                 e.preventDefault();
+                setInteracted(true);
                 setQuery("");
               }
             }}
@@ -221,33 +287,33 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
       </div>
 
       <div className="catalog-wall mt-12 sm:mt-16">
-        <div
-          className="catalog-grid"
-          data-tail2={results.length > 0 ? (results.length - 1) % 2 : undefined}
-          data-tail3={results.length > 0 ? (results.length - 1) % 3 : undefined}
-        >
+        <div key={epoch} className="catalog-grid" {...wallGridAttrs(slots)}>
           <AnimatePresence mode="popLayout" initial={false}>
-            {results.map((piece, i) => (
-              <motion.div
-                key={piece.id}
-                layout="position"
-                data-c2={i % 2}
-                data-c3={i % 3}
-                initial={{ opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.94, transition: reduce ? QUICK : CARD_EXIT }}
-                transition={reduce ? QUICK : CARD_TRANSITION}
-              >
-                <PieceCard
-                  piece={piece}
-                  locale={locale}
-                  referenceLabel={t.piece.reference}
-                  viewLabel={t.ui.view}
-                  eager={i < 3}
-                  index={i}
-                />
-              </motion.div>
-            ))}
+            {results.map((piece, i) => {
+              const arrive = interacted && i < arriveCount;
+              return (
+                <motion.div
+                  key={piece.id}
+                  layout="position"
+                  {...wallAttrs(slots[i])}
+                  initial={{ opacity: 0, scale: 0.96 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.94, transition: reduce ? QUICK : CARD_EXIT }}
+                  transition={reduce ? QUICK : CARD_TRANSITION}
+                >
+                  <PieceCard
+                    piece={piece}
+                    locale={locale}
+                    referenceLabel={t.piece.reference}
+                    viewLabel={t.ui.view}
+                    eager={i < 3}
+                    index={i}
+                    entrance={arrive ? "arrive" : "reveal"}
+                    gild={arrive ? gildRound : undefined}
+                  />
+                </motion.div>
+              );
+            })}
           </AnimatePresence>
         </div>
 

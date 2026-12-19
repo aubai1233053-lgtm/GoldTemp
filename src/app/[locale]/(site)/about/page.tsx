@@ -152,12 +152,14 @@ export default async function AboutPage({ params }: PageProps<"/[locale]/about">
                     <span className="about-value-light" />
                   </ArchFrame>
                   <Reveal className="about-value-body" delay={0.35 + i * 0.14} y={14}>
-                    <span className="about-value-mark" aria-hidden="true" />
-                    {v.title && (
-                      <h3 className="display text-[1.65rem] leading-[1.1] text-ivory xl:text-[1.75rem] [:lang(ar)_&]:text-[1.65rem] [:lang(ar)_&]:leading-snug">
-                        {v.title}
-                      </h3>
-                    )}
+                    <div className="about-value-head">
+                      <span className="about-value-mark" aria-hidden="true" />
+                      {v.title && (
+                        <h3 className="display text-[1.65rem] leading-[1.1] text-ivory xl:text-[1.75rem] [:lang(ar)_&]:text-[1.65rem] [:lang(ar)_&]:leading-snug">
+                          {v.title}
+                        </h3>
+                      )}
+                    </div>
                     {v.text && <p className="mt-4 text-[0.9375rem] leading-[1.7] text-mist [:lang(ar)_&]:text-base [:lang(ar)_&]:leading-[1.85]">{v.text}</p>}
                   </Reveal>
                 </li>

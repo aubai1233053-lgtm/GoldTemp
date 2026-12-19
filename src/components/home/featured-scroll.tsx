@@ -6,7 +6,6 @@ import {
   motionValue,
   useMotionValue,
   useMotionValueEvent,
-  useReducedMotion,
   useScroll,
   useSpring,
   useTransform,
@@ -18,7 +17,7 @@ import { Eyebrow } from "@/components/ui/typography";
 import { dirOf, type Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n";
 import type { PieceDTO } from "@/lib/types";
-import { FeaturedCard, FeaturedStaticCard, type FeaturedCardMotion } from "./featured-card";
+import { FeaturedCard, type FeaturedCardMotion } from "./featured-card";
 import { FeaturedCounter } from "./featured-counter";
 
 type FeaturedScrollProps = {
@@ -29,6 +28,14 @@ type FeaturedScrollProps = {
 
 /** Desktop: the heading stays on the pinned screen. Below it, the heading scrolls away first. */
 const DESKTOP_QUERY = "(min-width: 64rem)";
+/**
+ * Reduced motion: the same markup stands still as a grid — switched by CSS (featured.css) so the server
+ * HTML and the first client render are identical (no hydration mismatch), and by this query in JS so
+ * the strip stops writing motion.
+ */
+const STILL_QUERY = "(prefers-reduced-motion: reduce)";
+/** Hairline brightness of every arch in the still grid (0 = resting gold, 1 = molten). */
+const STILL_LIT = 0.35;
 /** Lean of the arches per px/s of strip speed (degrees), and the most they lean. */
 const SKEW_PER_SPEED = 0.0016;
 const MAX_SKEW = 4.5;
@@ -39,13 +46,16 @@ const DRIFT = 0.07;
 
 /** Without JavaScript nothing can drive the strip: let it scroll natively instead. */
 const NOSCRIPT_CSS =
-  "[data-fs-section]{height:auto!important}" +
+  "[data-fs-runway]{display:none!important}" +
   "[data-fs-stage]{position:relative!important;top:auto!important;height:auto!important}" +
-  "[data-fs-body]{height:auto!important;flex:none!important;padding-block:2.5rem 4rem!important}" +
+  "[data-fs-body]{position:relative!important;top:auto!important;height:auto!important;flex:none!important;padding-block:2.5rem 4rem!important}" +
   "[data-fs-viewport]{overflow-x:auto!important;flex:none!important}" +
   "[data-fs-meter],[data-featured-counter],.fs-lamp{display:none!important}";
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+/** Ease in-out (cubic): the lamp lingers on each piece and crosses quickly between them. */
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 /**
  * "Selected pieces": a pinned stage where vertical scroll drives a row of arch cards sideways. The
@@ -53,16 +63,14 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
  * runway is exactly that travel (plus a short beat on the last piece) — no dead space.
  */
 export function FeaturedScroll({ locale, t, pieces }: FeaturedScrollProps) {
-  const reduce = useReducedMotion();
   if (pieces.length === 0) return null;
-  if (reduce) return <FeaturedFallback locale={locale} t={t} pieces={pieces} />;
   return <FeaturedScrub locale={locale} t={t} pieces={pieces} />;
 }
 
 type Geometry = {
   /** Strip travel, px. */
   travel: number;
-  /** Phones/tablets: heading height that scrolls out before the stage pins (0 on desktop). */
+  /** Phones/tablets: heading height that scrolls by before the body pins (0 on desktop). */
   headOut: number;
   /** Each card's centre at rest (strip not moved), px from the viewport's left edge. */
   centres: number[];
@@ -72,9 +80,8 @@ type Geometry = {
   width: number;
   /** Viewport width, px. */
   viewport: number;
-  /** Where the lamp stands at the start and at the end of the journey (px from the left). */
-  lampFrom: number;
-  lampTo: number;
+  /** Vertical centre of each arch, px from the strip viewport's top (every other piece sits lower). */
+  middles: number[];
 };
 
 function FeaturedScrub({ locale, t, pieces }: FeaturedScrollProps) {
@@ -94,14 +101,15 @@ function FeaturedScrub({ locale, t, pieces }: FeaturedScrollProps) {
     pitch: 1,
     width: 1,
     viewport: 1,
-    lampFrom: 0,
-    lampTo: 0,
+    middles: [],
   });
   const indexRef = useRef(0);
+  const stillRef = useRef(false);
   const [index, setIndex] = useState(0);
 
   const x = useMotionValue(0);
   const lampX = useMotionValue(0);
+  const lampY = useMotionValue(0);
   const lampOpacity = useMotionValue(0);
   const meterX = useMotionValue(`${direction * 100}%`);
   const cards = useMemo<FeaturedCardMotion[]>(
@@ -125,6 +133,7 @@ function FeaturedScrub({ locale, t, pieces }: FeaturedScrollProps) {
   const update = useCallback(() => {
     const section = sectionRef.current;
     if (!section) return;
+    if (stillRef.current) return;
     const g = geometry.current;
     const local = -section.getBoundingClientRect().top - g.headOut;
     const progress = g.travel > 0 ? clamp(local / g.travel, 0, 1) : 0;
@@ -144,11 +153,21 @@ function FeaturedScrub({ locale, t, pieces }: FeaturedScrollProps) {
       return;
     }
 
-    // The lamp walks from the first card's centre to the last card's final centre; the card under it
-    // is always the one whose number the counter shows (index = progress × (count − 1)).
-    const lamp = g.lampFrom + (g.lampTo - g.lampFrom) * progress;
+    // The lamp dwells on a piece while it passes, then glides to the next one: between pieces k and k+1
+    // it follows k, eases across, and settles on k+1 exactly when the strip has brought k+1 to where k
+    // was lit. The piece it rests on is the one whose number the counter shows.
+    const f = progress * (count - 1);
+    const k0 = Math.min(count - 2, Math.floor(f));
+    const t = f - k0;
+    // Where several pieces share the screen the lamp lingers; where one piece nearly fills it (phones)
+    // lingering would keep the light on a piece already sliding out, so it walks evenly instead.
+    const linger = clamp((0.6 - g.pitch / g.viewport) / 0.3, 0, 1);
+    const s = mix(t, ease(t), linger);
+    const lamp = mix((g.centres[k0] ?? 0) + offset, (g.centres[k0 + 1] ?? 0) + offset, s);
     lampX.set(lamp);
-    lampOpacity.set(1);
+    lampY.set(mix(g.middles[k0] ?? 0, g.middles[k0 + 1] ?? 0, s));
+    // A little dimmer while it travels, full when it rests on a piece.
+    lampOpacity.set(1 - 0.3 * Math.sin(Math.PI * s));
     const half = g.viewport / 2;
     for (let k = 0; k < cards.length; k++) {
       const centre = (g.centres[k] ?? 0) + offset;
@@ -168,7 +187,7 @@ function FeaturedScrub({ locale, t, pieces }: FeaturedScrollProps) {
       indexRef.current = next;
       setIndex(next);
     }
-  }, [cards, count, direction, lampOpacity, lampX, meterX, x]);
+  }, [cards, count, direction, lampOpacity, lampX, lampY, meterX, x]);
 
   // Measure the strip: exact travel, card centres, lamp path; then size the runway to match.
   const measure = useCallback(() => {
@@ -177,11 +196,31 @@ function FeaturedScrub({ locale, t, pieces }: FeaturedScrollProps) {
     const track = trackRef.current;
     const head = headRef.current;
     if (!section || !viewport || !track || !head) return;
+    stillRef.current = window.matchMedia(STILL_QUERY).matches;
+    if (stillRef.current) {
+      // The grid stands still: no travel, no lamp, every arch at rest (CSS overrides the layout).
+      geometry.current = { ...geometry.current, travel: 0, headOut: 0 };
+      section.style.setProperty("--fs-travel", "0px");
+      x.set(0);
+      lampOpacity.set(0);
+      cards.forEach((c) => {
+        c.lit.set(STILL_LIT);
+        c.veil.set(0);
+        c.caption.set(1);
+        c.shift.set(0);
+      });
+      return;
+    }
     const viewportWidth = viewport.clientWidth;
     const travel = Math.max(0, Math.round(track.offsetWidth - viewportWidth));
     const headOut = window.matchMedia(DESKTOP_QUERY).matches ? 0 : head.offsetHeight;
     const items = Array.from(track.children) as HTMLElement[];
     const centres = items.map((li) => track.offsetLeft + li.offsetLeft + li.offsetWidth / 2);
+    const viewportTop = viewport.getBoundingClientRect().top;
+    const middles = items.map((li) => {
+      const arch = (li.querySelector(".arch-frame") ?? li).getBoundingClientRect();
+      return arch.top - viewportTop + arch.height / 2;
+    });
     const width = items[0]?.offsetWidth || 1;
     const pitch = centres.length > 1 ? Math.abs(centres[1] - centres[0]) || width : width;
     geometry.current = {
@@ -191,13 +230,11 @@ function FeaturedScrub({ locale, t, pieces }: FeaturedScrollProps) {
       pitch,
       width,
       viewport: viewportWidth,
-      lampFrom: centres[0] ?? 0,
-      lampTo: (centres[centres.length - 1] ?? 0) + direction * travel,
+      middles,
     };
     section.style.setProperty("--fs-travel", `${travel}px`);
-    section.style.setProperty("--fs-head-out", `${headOut}px`);
     update();
-  }, [direction, update]);
+  }, [cards, lampOpacity, update, x]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -210,6 +247,9 @@ function FeaturedScrub({ locale, t, pieces }: FeaturedScrollProps) {
     ro.observe(track);
     ro.observe(head);
     window.addEventListener("resize", measure);
+    // The visitor can switch reduced motion (or cross the desktop breakpoint) while the page is open.
+    const queries = [STILL_QUERY, DESKTOP_QUERY].map((q) => window.matchMedia(q));
+    queries.forEach((q) => q.addEventListener("change", measure));
     let alive = true;
     void document.fonts?.ready.then(() => {
       if (alive) measure();
@@ -218,6 +258,7 @@ function FeaturedScrub({ locale, t, pieces }: FeaturedScrollProps) {
       alive = false;
       ro.disconnect();
       window.removeEventListener("resize", measure);
+      queries.forEach((q) => q.removeEventListener("change", measure));
     };
   }, [measure]);
 
@@ -293,7 +334,12 @@ function FeaturedScrub({ locale, t, pieces }: FeaturedScrollProps) {
 
         <div className="fs-body" data-fs-body="">
           <div ref={viewportRef} className="fs-viewport" data-fs-viewport="">
-            <motion.div aria-hidden="true" className="fs-lamp" style={{ x: lampX, opacity: lampOpacity }} />
+            <motion.div aria-hidden="true" className="fs-lamp" style={{ x: lampX, y: lampY, opacity: lampOpacity }}>
+              <span className="fs-lamp-wash" />
+              <span className="fs-lamp-halo">
+                <span className="arch-mask" />
+              </span>
+            </motion.div>
             <motion.ul ref={trackRef} role="list" className="fs-track" style={{ x }}>
               {pieces.map((piece, i) => (
                 <FeaturedCard
@@ -328,34 +374,12 @@ function FeaturedScrub({ locale, t, pieces }: FeaturedScrollProps) {
           </div>
         </div>
       </div>
+      {/* The scroll distance the screen stays pinned for (travel + a beat): plain flow, no measuring. */}
+      <div aria-hidden="true" className="fs-runway" data-fs-runway="" />
 
       <noscript>
         <style>{NOSCRIPT_CSS}</style>
       </noscript>
-    </section>
-  );
-}
-
-/** Reduced motion: the same arch cards standing still in a grid; nothing moves, nothing is hidden. */
-function FeaturedFallback({ locale, t, pieces }: FeaturedScrollProps) {
-  return (
-    <section aria-labelledby="pieces-title" className="relative bg-ink-2 py-24 sm:py-32">
-      <div className="shell relative">
-        <div className="max-w-2xl">
-          <Eyebrow>{t.home.piecesEyebrow}</Eyebrow>
-          <h2 id="pieces-title" className="display mt-4 text-[2.6rem] text-ivory sm:text-5xl xl:text-[4rem]">
-            {t.home.piecesTitle}
-          </h2>
-          <p className="mt-4 max-w-md text-[0.95rem] leading-[1.7] text-mist [:lang(ar)_&]:text-base [:lang(ar)_&]:leading-[1.85]">
-            {t.home.piecesText}
-          </p>
-        </div>
-        <ul role="list" className="mt-14 grid grid-cols-2 gap-x-4 gap-y-12 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-5 lg:gap-x-8 lg:gap-y-16">
-          {pieces.map((piece) => (
-            <FeaturedStaticCard key={piece.id} piece={piece} locale={locale} viewLabel={t.ui.view} />
-          ))}
-        </ul>
-      </div>
     </section>
   );
 }

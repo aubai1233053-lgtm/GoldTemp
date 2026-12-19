@@ -27,6 +27,8 @@ const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
  * A surface where a soft spot and a slanted band of light follow the pointer, like light catching
  * polished gold. The light is a clipped overlay (it never changes the wrapper's overflow) moved with
  * transforms through --sheen-x / --sheen-y, updated in requestAnimationFrame; no React state per move.
+ * It blends (screen) with whatever is behind the wrapper, so it works both wrapped around a surface and
+ * as an overlay above a photograph (`className="absolute inset-0"`, how the site uses it).
  * Nothing happens on touch / coarse pointers or with reduced motion (except the optional one-off sweep
  * on arrival, which also skips reduced motion).
  */
@@ -35,12 +37,19 @@ export function Sheen({ children, className, as: Tag = "div", intensity = 0.7, s
   const active = fine && !disabled;
   const rootRef = useRef<HTMLElement | null>(null);
   const lightRef = useRef<HTMLSpanElement>(null);
+  const dimRef = useRef<HTMLSpanElement>(null);
 
   // Pointer light.
   useEffect(() => {
     const root = rootRef.current;
     const light = lightRef.current;
-    if (!active || !root || !light) return;
+    const dim = dimRef.current;
+    if (!active || !root || !light || !dim) return;
+    /** The two layers that follow the pointer (the light, and the shade around it). */
+    const set = (name: string, value: string) => {
+      light.style.setProperty(name, value);
+      dim.style.setProperty(name, value);
+    };
 
     let targetX = 0;
     let targetY = 0;
@@ -59,8 +68,8 @@ export function Sheen({ children, className, as: Tag = "div", intensity = 0.7, s
       targetY = (clientY - r.top) / ky;
     };
     const write = () => {
-      light.style.setProperty("--sheen-x", `${x.toFixed(1)}px`);
-      light.style.setProperty("--sheen-y", `${y.toFixed(1)}px`);
+      set("--sheen-x", `${x.toFixed(1)}px`);
+      set("--sheen-y", `${y.toFixed(1)}px`);
     };
     const tick = () => {
       toLocal();
@@ -80,11 +89,14 @@ export function Sheen({ children, className, as: Tag = "div", intensity = 0.7, s
       // Size the light to the surface and slant the band with the reading direction.
       const w = root.offsetWidth;
       const h = root.offsetHeight;
-      const spot = Math.min(Math.max(Math.hypot(w, h) * 0.5, 160), 760);
-      light.style.setProperty("--sheen-size", `${Math.round(spot)}px`);
-      light.style.setProperty("--sheen-band-w", `${Math.round(Math.hypot(w, h) * 2.2)}px`);
-      light.style.setProperty("--sheen-band-h", `${Math.round(Math.min(Math.max(Math.min(w, h) * 0.32, 56), 200))}px`);
-      light.style.setProperty("--sheen-angle", getComputedStyle(root).direction === "rtl" ? "22deg" : "-22deg");
+      const diagonal = Math.hypot(w, h);
+      const spot = Math.min(Math.max(diagonal * 0.5, 160), 760);
+      set("--sheen-size", `${Math.round(spot)}px`);
+      // The shade is centred on the pointer and large enough that its edge never shows.
+      set("--sheen-dim-size", `${Math.round(diagonal * 2.4 + spot)}px`);
+      set("--sheen-band-w", `${Math.round(diagonal * 2.2)}px`);
+      set("--sheen-band-h", `${Math.round(Math.min(Math.max(Math.min(w, h) * 0.32, 56), 200))}px`);
+      set("--sheen-angle", getComputedStyle(root).direction === "rtl" ? "22deg" : "-22deg");
       toLocal();
       x = targetX;
       y = targetY;
@@ -137,6 +149,9 @@ export function Sheen({ children, className, as: Tag = "div", intensity = 0.7, s
       style={{ "--sheen-strength": Math.min(Math.max(intensity, 0), 1) } as CSSProperties}
     >
       {children}
+      {/* A faint warm shade around the lamp (multiplied): on a bright, nearly white photograph screened
+          light has no headroom left, and the lit spot reads by contrast instead. Invisible on dark metal. */}
+      <span ref={dimRef} className="sheen-dim" aria-hidden="true" />
       <span ref={lightRef} className="sheen-light" aria-hidden="true">
         <span className="sheen-spot" />
         <span className="sheen-band" />

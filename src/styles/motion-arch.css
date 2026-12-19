@@ -139,6 +139,14 @@
     }
   }
 
+  /* ---- Failsafe: scripts that never run (blocked, failed) must not leave arches closed. ArchFrame
+     drops data-arch-pending as soon as it hydrates; without JavaScript at all the layout's <noscript>
+     rule for [data-reveal] already wins. Animations override the inline (server-rendered) styles. */
+  .arch-frame[data-arch-pending] > :is(.arch-window, .arch-outline),
+  .arch-frame[data-arch-pending] .arch-layer {
+    animation: arch-failsafe 0.01s linear 5s forwards;
+  }
+
   /* ---- Reduced motion: the final state, even before JavaScript has run -------------------------- */
 
   @media (prefers-reduced-motion: reduce) {
@@ -159,5 +167,13 @@
       transition: none;
       scale: none !important;
     }
+  }
+}
+
+@keyframes arch-failsafe {
+  to {
+    opacity: 1;
+    transform: none;
+    clip-path: none;
   }
 }

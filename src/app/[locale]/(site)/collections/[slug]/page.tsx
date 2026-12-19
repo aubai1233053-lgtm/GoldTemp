@@ -6,6 +6,7 @@ import { CollectionRail } from "@/components/catalog/collection-rail";
 import { CollectionTile } from "@/components/catalog/collection-tile";
 import { EmptyNiche } from "@/components/catalog/empty-niche";
 import { PieceCard } from "@/components/catalog/piece-card";
+import { wallAttrs, wallGridAttrs, wallSlots } from "@/components/catalog/wall";
 import { PageHeader } from "@/components/site/page-header";
 import { Eyebrow } from "@/components/ui/typography";
 import { getDictionary, plural } from "@/i18n";
@@ -46,8 +47,8 @@ function CollectionSkeleton() {
       <div className="shell pt-16 pb-28 sm:pt-24">
         <div className="catalog-wall">
           <div className="catalog-grid">
-            {[0, 1, 2].map((i) => (
-              <div key={i} data-c2={i % 2} data-c3={i % 3} className="flex flex-col gap-4">
+            {wallSlots(3).map((slot, i) => (
+              <div key={i} {...wallAttrs(slot)} className="flex flex-col gap-4">
                 <div className="skeleton arch-mask aspect-[3/4]" />
                 <div className="skeleton mt-2 h-3 w-24" />
                 <div className="skeleton h-6 w-2/3" />
@@ -80,6 +81,7 @@ async function CollectionContent({ params }: Pick<PageProps<"/[locale]/collectio
   const others = collections.filter((c) => c.id !== collection.id);
   const name = pick(locale, collection.nameAr, collection.nameEn);
   const cover = coverFor(collection, allPieces);
+  const slots = wallSlots(pieces.length);
 
   return (
     <>
@@ -103,7 +105,7 @@ async function CollectionContent({ params }: Pick<PageProps<"/[locale]/collectio
         imageAlt={cover ? pick(locale, cover.altAr, cover.altEn) || name : ""}
       >
         <p
-          className="animate-fade-up mt-8 inline-flex items-center gap-3 text-sm text-gold-light [:lang(ar)_&]:text-base"
+          className="animate-fade-up mt-8 inline-flex items-center gap-3 text-sm text-gold-light light:text-gold-dark [:lang(ar)_&]:text-base"
           style={{ animationDelay: "0.6s" }}
         >
           <span aria-hidden="true" className="inline-block size-[0.4rem] rotate-45 bg-current" />
@@ -114,9 +116,9 @@ async function CollectionContent({ params }: Pick<PageProps<"/[locale]/collectio
       <section aria-label={t.collections.piecesInCollection} className="shell pt-16 pb-28 sm:pt-24 lg:pb-36">
         {pieces.length > 0 ? (
           <div className="catalog-wall">
-            <div className="catalog-grid" data-tail2={(pieces.length - 1) % 2} data-tail3={(pieces.length - 1) % 3}>
+            <div className="catalog-grid" {...wallGridAttrs(slots)}>
               {pieces.map((piece, i) => (
-                <div key={piece.id} data-c2={i % 2} data-c3={i % 3}>
+                <div key={piece.id} {...wallAttrs(slots[i])}>
                   <PieceCard
                     piece={piece}
                     locale={locale}

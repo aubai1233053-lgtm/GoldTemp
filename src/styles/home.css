@@ -79,7 +79,7 @@
     display: inline-flex;
     align-items: flex-start;
     gap: clamp(0.5rem, 0.3rem + 0.6vw, 1rem);
-    outline-offset: 0.35rem;
+    outline-offset: 0.6rem;
     border-radius: 0.25rem;
   }
 
@@ -247,6 +247,19 @@
      Brand intro — chapter one
      ========================================================================== */
 
+  /* The vitrine glow, kept inside the section: the global one is centred below the bottom edge and
+     was cut off in a hard line where the colonnade begins. The low glow now sits behind the arches. */
+  .story-intro.vitrine {
+    background-image:
+      radial-gradient(56rem 30rem at 82% -6%, rgb(198 161 91 / 0.09), transparent 70%),
+      radial-gradient(40rem 22rem at 12% 62%, rgb(140 107 55 / 0.07), transparent 70%);
+  }
+  [dir="rtl"] .story-intro.vitrine {
+    background-image:
+      radial-gradient(56rem 30rem at 18% -6%, rgb(198 161 91 / 0.09), transparent 70%),
+      radial-gradient(40rem 22rem at 88% 62%, rgb(140 107 55 / 0.07), transparent 70%);
+  }
+
   /* The small arch sits on a mat of the page colour, like a jewel set into its box. */
   .story-mat {
     padding: clamp(0.375rem, 0.25rem + 0.5vw, 0.75rem);
@@ -274,9 +287,33 @@
 
   .editorial-scrim {
     background:
-      radial-gradient(ellipse 62% 48% at 50% 54%, rgb(14 7 12 / 0.62), rgb(14 7 12 / 0.28) 58%, transparent 80%),
-      radial-gradient(ellipse at center, transparent 42%, rgb(14 7 12 / 0.72) 100%),
+      radial-gradient(ellipse at center, transparent 40%, rgb(14 7 12 / 0.7) 100%),
       linear-gradient(to bottom, rgb(14 7 12 / 0.55), transparent 22%, transparent 78%, rgb(14 7 12 / 0.6));
+  }
+
+  /* A soft shade that travels with the words (whatever their length), so the title and the text keep
+     their contrast where the light lands on bright metal. Under the text, over the photo and the light. */
+  .editorial-copy::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 2% -6%;
+    pointer-events: none;
+    background: radial-gradient(closest-side, rgb(14 7 12 / 0.68), rgb(14 7 12 / 0.58) 55%, rgb(14 7 12 / 0.28) 82%, transparent);
+  }
+
+  /* The small label sits at the thin edge of that shade, often right in the light (phones): the bright
+     molten tone and a dark halo keep it legible. Also outranks the light theme's deep gold label,
+     which is meant for pearl, not for this always-dark band. */
+  .editorial .eyebrow,
+  html.light .editorial .eyebrow {
+    color: var(--color-molten);
+    text-shadow:
+      0 0 0.75rem rgb(14 7 12 / 0.95),
+      0 0 0.25rem rgb(14 7 12 / 0.8);
+  }
+  .editorial .eyebrow > span:first-child {
+    box-shadow: 0 0 0.5rem rgb(14 7 12 / 0.9);
   }
 
   .editorial-rule {
@@ -285,16 +322,69 @@
     background: linear-gradient(90deg, transparent, var(--color-gold), transparent);
   }
 
-  /* Gold dust: tiny points of light rising slowly and breathing in and out. Transform + opacity only;
-     paused while the band is offscreen (data-awake). */
+  /* Window light. Two tall pointed arches of sunlight, slanted as if cast from a high window at the
+     reading start, fading towards the floor (SVG mask, same arch geometry as archMaskPath). The layer
+     moves by --lx % of the band; the room inside it moves back by the same amount, so the unveiled
+     photo stays aligned with the one under the veil. Transforms only. Mirrored in Arabic. */
+  .editorial-light {
+    --lx: -8;
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 260' width='200' height='260'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='.5' stop-color='%23fff' stop-opacity='.85'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'%3E%3CfeGaussianBlur stdDeviation='1.3'/%3E%3C/filter%3E%3C/defs%3E%3Cg transform='skewX(14)' filter='url(%23b)'%3E%3Cpath fill='url(%23g)' d='M18.00,246.00 L18.00,30.64 C18.00,25.41 20.16,20.41 23.98,16.84 C28.71,12.40 34.12,8.74 40.00,6.00 C45.88,8.74 51.29,12.40 56.02,16.84 C59.84,20.41 62.00,25.41 62.00,30.64 L62.00,246.00 Z M74.00,246.00 L74.00,30.64 C74.00,25.41 76.16,20.41 79.98,16.84 C84.71,12.40 90.12,8.74 96.00,6.00 C101.88,8.74 107.29,12.40 112.02,16.84 C115.84,20.41 118.00,25.41 118.00,30.64 L118.00,246.00 Z'/%3E%3C/g%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 260' width='200' height='260'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='.5' stop-color='%23fff' stop-opacity='.85'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'%3E%3CfeGaussianBlur stdDeviation='1.3'/%3E%3C/filter%3E%3C/defs%3E%3Cg transform='skewX(14)' filter='url(%23b)'%3E%3Cpath fill='url(%23g)' d='M18.00,246.00 L18.00,30.64 C18.00,25.41 20.16,20.41 23.98,16.84 C28.71,12.40 34.12,8.74 40.00,6.00 C45.88,8.74 51.29,12.40 56.02,16.84 C59.84,20.41 62.00,25.41 62.00,30.64 L62.00,246.00 Z M74.00,246.00 L74.00,30.64 C74.00,25.41 76.16,20.41 79.98,16.84 C84.71,12.40 90.12,8.74 96.00,6.00 C101.88,8.74 107.29,12.40 112.02,16.84 C115.84,20.41 118.00,25.41 118.00,30.64 L118.00,246.00 Z'/%3E%3C/g%3E%3C/svg%3E");
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-size: min(98vw, 62svh) auto;
+    mask-size: min(98vw, 62svh) auto;
+    -webkit-mask-position: left 0 top clamp(0.5rem, 4svh, 2.5rem);
+    mask-position: left 0 top clamp(0.5rem, 4svh, 2.5rem);
+    transform: translate3d(calc(var(--lx) * 1%), 0, 0);
+    will-change: transform, opacity;
+    pointer-events: none;
+  }
+  .editorial-room {
+    transform: translate3d(calc(var(--lx) * -1%), 0, 0);
+    will-change: transform;
+  }
+  [dir="rtl"] .editorial-light {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 260' width='200' height='260'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='.5' stop-color='%23fff' stop-opacity='.85'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'%3E%3CfeGaussianBlur stdDeviation='1.3'/%3E%3C/filter%3E%3C/defs%3E%3Cg transform='skewX(-14)' filter='url(%23b)'%3E%3Cpath fill='url(%23g)' d='M138.00,246.00 L138.00,30.64 C138.00,25.41 140.16,20.41 143.98,16.84 C148.71,12.40 154.12,8.74 160.00,6.00 C165.88,8.74 171.29,12.40 176.02,16.84 C179.84,20.41 182.00,25.41 182.00,30.64 L182.00,246.00 Z M82.00,246.00 L82.00,30.64 C82.00,25.41 84.16,20.41 87.98,16.84 C92.71,12.40 98.12,8.74 104.00,6.00 C109.88,8.74 115.29,12.40 120.02,16.84 C123.84,20.41 126.00,25.41 126.00,30.64 L126.00,246.00 Z'/%3E%3C/g%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 260' width='200' height='260'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='.5' stop-color='%23fff' stop-opacity='.85'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'%3E%3CfeGaussianBlur stdDeviation='1.3'/%3E%3C/filter%3E%3C/defs%3E%3Cg transform='skewX(-14)' filter='url(%23b)'%3E%3Cpath fill='url(%23g)' d='M138.00,246.00 L138.00,30.64 C138.00,25.41 140.16,20.41 143.98,16.84 C148.71,12.40 154.12,8.74 160.00,6.00 C165.88,8.74 171.29,12.40 176.02,16.84 C179.84,20.41 182.00,25.41 182.00,30.64 L182.00,246.00 Z M82.00,246.00 L82.00,30.64 C82.00,25.41 84.16,20.41 87.98,16.84 C92.71,12.40 98.12,8.74 104.00,6.00 C109.88,8.74 115.29,12.40 120.02,16.84 C123.84,20.41 126.00,25.41 126.00,30.64 L126.00,246.00 Z'/%3E%3C/g%3E%3C/svg%3E");
+    -webkit-mask-position: right 0 top clamp(0.5rem, 4svh, 2.5rem);
+    mask-position: right 0 top clamp(0.5rem, 4svh, 2.5rem);
+    transform: translate3d(calc(var(--lx) * -1%), 0, 0);
+  }
+  [dir="rtl"] .editorial-room {
+    transform: translate3d(calc(var(--lx) * 1%), 0, 0);
+  }
+  @media (min-width: 40rem) {
+    .editorial-light {
+      -webkit-mask-size: min(70vw, 74svh) auto;
+      mask-size: min(70vw, 74svh) auto;
+    }
+  }
+  @media (min-width: 64rem) {
+    .editorial-light {
+      -webkit-mask-size: min(52vw, 84svh) auto;
+      mask-size: min(52vw, 84svh) auto;
+    }
+  }
+  /* Where the light falls the gold is seen as it is, a little hotter. */
+  .editorial-lit {
+    filter: brightness(1.22) saturate(1.12);
+  }
+  .editorial-glow {
+    background: linear-gradient(to bottom, rgb(255 230 172 / 0.22), rgb(255 230 172 / 0.08) 55%, transparent);
+    mix-blend-mode: screen;
+  }
+
+  /* Gold dust: specks rising slowly and turning in the light (seen only inside it). Transform + opacity
+     only; paused while the band is offscreen (data-awake). */
   .editorial-mote {
     position: absolute;
-    left: var(--x);
+    inset-inline-start: var(--x);
     top: var(--y);
     width: var(--s);
     height: var(--s);
     border-radius: 50%;
-    background: radial-gradient(circle, rgb(255 246 220 / 0.95) 0%, color-mix(in oklab, var(--color-molten) 70%, transparent) 30%, transparent 70%);
+    background: radial-gradient(circle, rgb(255 248 228) 0%, rgb(255 236 190 / 0.85) 28%, color-mix(in oklab, var(--color-molten) 40%, transparent) 52%, transparent 72%);
     mix-blend-mode: screen;
     opacity: 0;
     /* Negative delays: the dust is already in the air when the band arrives. */
@@ -312,19 +402,19 @@
     opacity: 0;
     transform: translate3d(0, 0, 0) scale(0.6);
   }
-  18% {
-    opacity: 0.6;
+  16% {
+    opacity: 0.95;
   }
-  50% {
-    opacity: 0.22;
-    transform: translate3d(0.6rem, -3.5rem, 0) scale(1);
+  48% {
+    opacity: 0.45;
+    transform: translate3d(0.7rem, -3.5rem, 0) scale(1);
   }
-  72% {
-    opacity: 0.5;
+  70% {
+    opacity: 0.85;
   }
   100% {
     opacity: 0;
-    transform: translate3d(-0.4rem, -7rem, 0) scale(0.7);
+    transform: translate3d(-0.4rem, -7.5rem, 0) scale(0.7);
   }
 }
 
@@ -345,7 +435,19 @@
   }
 }
 
+/* Reduced motion: the band at rest. The photo settled, the veil at its reading depth, the window light
+   still and on, no dust. !important outranks the inline styles of the scroll-linked motion values. */
 @media (prefers-reduced-motion: reduce) {
+  .editorial-settle {
+    transform: none !important;
+  }
+  .editorial-veil {
+    opacity: 0.6 !important;
+  }
+  .editorial-light {
+    --lx: -8 !important;
+    opacity: 1 !important;
+  }
   .editorial-dust {
     display: none;
   }
@@ -464,5 +566,242 @@
   }
   to {
     transform: translate3d(0, -14%, 0);
+  }
+}
+
+/* ==========================================================================
+   Store intro — the doors. Two leaves inside the arch swing open, inwards, as the doorway scrolls up
+   to the middle of the screen; the warm light behind grows as they part; then one band of light
+   crosses the gold. Driven by a CSS view timeline on the figure (no script, transforms and opacity
+   only). Without scroll timelines, or with reduced motion, there are no doors: the doorway is open and
+   Sheen's own one-off sweep (above) plays instead.
+   ========================================================================== */
+
+@layer components {
+  .story-doors {
+    position: absolute;
+    inset: 0;
+    display: none;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  /* Plum lacquer with gold engraving in both themes (an object, like a jewel box; theme tokens
+     turned the leaves a flat grey on pearl). */
+  .story-doors {
+    --door-gold: #c5a059;
+  }
+  .story-leaf {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: calc(50% + 0.5px);
+    overflow: hidden;
+    background:
+      radial-gradient(120% 55% at 50% 0%, rgb(197 160 89 / 0.1), transparent 70%),
+      linear-gradient(to bottom, #2a1c26, #1f141c 55%, #170d14);
+    backface-visibility: hidden;
+    will-change: transform, opacity;
+  }
+  /* Shade that deepens as the leaf turns away from the light. */
+  .story-leaf::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: #0e070c;
+    opacity: 0;
+  }
+  .story-leaf[data-side="start"] {
+    inset-inline-start: 0;
+    border-inline-end: 1px solid color-mix(in oklab, var(--door-gold) 45%, transparent);
+  }
+  .story-leaf[data-side="end"] {
+    inset-inline-end: 0;
+  }
+
+  /* Each leaf shows its half of the whole door's engraved panel. */
+  .story-leaf-panel {
+    position: absolute;
+    top: 0;
+    width: 200%;
+    height: 100%;
+    fill: none;
+    stroke: color-mix(in oklab, var(--door-gold) 62%, transparent);
+    stroke-width: 1px;
+  }
+  .story-leaf[data-side="start"] .story-leaf-panel {
+    inset-inline-start: 0;
+  }
+  .story-leaf[data-side="end"] .story-leaf-panel {
+    inset-inline-end: 0;
+  }
+
+  /* The pulls: two small rhombi of polished gold either side of the seam. */
+  .story-leaf-pull {
+    position: absolute;
+    top: 58%;
+    width: 0.4375rem;
+    height: 0.4375rem;
+    rotate: 45deg;
+    background: linear-gradient(135deg, #f2d597, #c5a059 55%, #9a7a3f);
+    box-shadow: 0 0 0.6rem rgb(242 213 151 / 0.35);
+  }
+  .story-leaf[data-side="start"] .story-leaf-pull {
+    inset-inline-end: 0.625rem;
+  }
+  .story-leaf[data-side="end"] .story-leaf-pull {
+    inset-inline-start: 0.625rem;
+  }
+
+  /* One band of light across the gold once the doors are open (mirrored in Arabic). */
+  .story-door-ray {
+    position: absolute;
+    inset: -10% -60%;
+    opacity: 0;
+    background: linear-gradient(
+      105deg,
+      transparent 30%,
+      color-mix(in oklab, var(--color-molten) 14%, transparent) 40%,
+      rgb(255 244 214 / 0.42) 47%,
+      rgb(255 250 236 / 0.62) 50%,
+      rgb(255 244 214 / 0.42) 53%,
+      color-mix(in oklab, var(--color-molten) 14%, transparent) 60%,
+      transparent 70%
+    );
+  }
+  [dir="rtl"] .story-door-ray {
+    background: linear-gradient(
+      75deg,
+      transparent 30%,
+      color-mix(in oklab, var(--color-molten) 14%, transparent) 40%,
+      rgb(255 244 214 / 0.42) 47%,
+      rgb(255 250 236 / 0.62) 50%,
+      rgb(255 244 214 / 0.42) 53%,
+      color-mix(in oklab, var(--color-molten) 14%, transparent) 60%,
+      transparent 70%
+    );
+  }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .story-door {
+      view-timeline: --story-door block;
+    }
+    .story-doors {
+      display: block;
+    }
+    /* The scrubbed band replaces Sheen's timed sweep (which could play while the doors are shut). */
+    .story-door-arch .sheen-sweep {
+      visibility: hidden;
+    }
+
+    .story-leaf,
+    .story-leaf::after,
+    .story-door-ray,
+    .story-door-light {
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --story-door;
+    }
+    /* Hinged at the outer edges; physical sides, so the swing mirrors with the page. */
+    .story-leaf[data-side="start"],
+    [dir="rtl"] .story-leaf[data-side="end"] {
+      transform-origin: left center;
+      animation-name: story-leaf-left;
+    }
+    .story-leaf[data-side="end"],
+    [dir="rtl"] .story-leaf[data-side="start"] {
+      transform-origin: right center;
+      animation-name: story-leaf-right;
+    }
+    /* Shut while the doorway comes up; open by the time it is fully in view (desktop and phone). */
+    .story-leaf,
+    .story-leaf::after {
+      animation-range: entry 45% cover 42%;
+    }
+    .story-leaf::after {
+      animation-name: story-leaf-shade;
+    }
+    .story-door-light {
+      animation-name: story-door-glow;
+      animation-range: entry 25% cover 42%;
+    }
+    .story-door-ray {
+      animation-name: story-ray;
+      animation-range: cover 40% cover 62%;
+    }
+    [dir="rtl"] .story-door-ray {
+      animation-name: story-ray-rtl;
+    }
+  }
+}
+
+@keyframes story-leaf-left {
+  0% {
+    transform: perspective(1600px) rotateY(0deg);
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: perspective(1600px) rotateY(-94deg);
+    opacity: 0;
+  }
+}
+@keyframes story-leaf-right {
+  0% {
+    transform: perspective(1600px) rotateY(0deg);
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: perspective(1600px) rotateY(94deg);
+    opacity: 0;
+  }
+}
+@keyframes story-leaf-shade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.6;
+  }
+}
+@keyframes story-door-glow {
+  from {
+    opacity: 0.2;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes story-ray {
+  0% {
+    opacity: 0;
+    transform: translateX(-36%);
+  }
+  20%,
+  75% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(36%);
+  }
+}
+@keyframes story-ray-rtl {
+  0% {
+    opacity: 0;
+    transform: translateX(36%);
+  }
+  20%,
+  75% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-36%);
   }
 }

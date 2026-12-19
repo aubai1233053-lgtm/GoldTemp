@@ -71,8 +71,12 @@ export function PageLoader() {
 
   useEffect(() => {
     const root = document.documentElement;
-    // Already seen this session: CSS keeps it hidden, nothing to run.
-    if (root.hasAttribute(SEEN_ATTR)) return;
+    // Already seen this session: CSS has kept it hidden from the first paint; drop it from the page
+    // (and its dormant MoltenGold) once hydrated.
+    if (root.hasAttribute(SEEN_ATTR)) {
+      const id = requestAnimationFrame(() => setPhase("done"));
+      return () => cancelAnimationFrame(id);
+    }
 
     let cancelled = false;
     let finished = false;

@@ -50,7 +50,9 @@ export function InquireCta({ href, note }: Props) {
 
   return (
     <>
-      <div ref={anchorRef} className="mt-10">
+      {/* Rises with the piece page's first screen (piece.css: .pf [data-pf-cta]); the sticky bar below stays
+          out of it, as a fixed element inside a transformed one would lose its place. */}
+      <div ref={anchorRef} className="mt-10" data-pf="rise" data-pf-cta="" data-reveal="">
         {/* The molten pill: leans toward the pointer, a band of light crosses it now and then. */}
         <Magnetic strength={0.28} className="piece-cta-magnet flex w-full sm:inline-flex sm:w-auto">
           <a href={href} target="_blank" rel="noopener noreferrer" className="piece-cta w-full sm:w-auto">

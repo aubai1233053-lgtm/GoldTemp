@@ -2,13 +2,12 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import Image from "next/image";
-import { useState, useSyncExternalStore, ViewTransition } from "react";
+import { useState, useSyncExternalStore, ViewTransition, type CSSProperties } from "react";
 import { Expand } from "lucide-react";
 import { Lightbox, type LightboxItem } from "@/components/gallery/lightbox";
 import { ArchFrame } from "@/components/motion/arch";
 import { useFinePointer } from "@/components/motion/gold-cursor";
 import { Loupe } from "@/components/motion/loupe";
-import { useEntranceKey } from "@/components/piece/piece-motion";
 import { useI18n } from "@/components/providers";
 import { format } from "@/i18n/format";
 import { cn } from "@/lib/utils";
@@ -17,8 +16,10 @@ const noopSubscribe = () => () => {};
 const EASE_LUXE = [0.22, 1, 0.36, 1] as const;
 
 /**
- * How this gallery came to be on screen, decided once at mount:
- * - "hydrate": server HTML on a full page load — the niche draws and unveils once the intro loader opens.
+ * How this gallery came to be on screen, decided once at mount and written to data-arrival (the
+ * entrance itself is CSS, piece.css "First screen", so it never waits for hydration):
+ * - "hydrate": server HTML on a full page load — the niche draws and unveils as soon as it is painted,
+ *   or, on a first visit, the moment the intro loader starts opening.
  * - "morph": a client navigation from a page that shows a photo linking here (a piece card), so the
  *   shared-element view transition carries that photo into the niche: it must already be in place.
  * - "navigate": any other client navigation (previous / next, streamed in after the skeleton) — the
@@ -62,9 +63,7 @@ export function PieceGallery({ items, slug }: { items: LightboxItem[]; slug?: st
   const { t, locale } = useI18n();
   const [active, setActive] = useState(0);
   const [lightbox, setLightbox] = useState<number | null>(null);
-  const [loaded, setLoaded] = useState(false);
   const fine = useFinePointer();
-  const entrance = useEntranceKey();
   const clientMount = useSyncExternalStore(
     noopSubscribe,
     () => true,
@@ -76,18 +75,16 @@ export function PieceGallery({ items, slug }: { items: LightboxItem[]; slug?: st
 
   const open = () => setLightbox(active);
   const multiple = items.length > 1;
-  // On a first visit the niche waits behind the intro loader, then a fresh frame plays its entrance.
-  const frameKey = arrival === "hydrate" ? entrance : arrival;
 
+  // The frame itself is static (reveal="none": in the server HTML, ready for the morph); its outline
+  // draw, unveil, molten gleam and settle are CSS keyframes keyed to data-arrival (piece.css).
   const frame = (
     <ArchFrame
-      key={frameKey}
       className="piece-arch aspect-[4/5] w-full"
       gap={12}
-      reveal={arrival === "morph" ? "none" : "load"}
-      ready={loaded}
-      delay={0.05}
+      reveal="none"
       parallax={0.05}
+      overlay={<span aria-hidden="true" className="piece-gleam" />}
     >
       {/* Mouse convenience: the photo opens the viewer too. Keyboard and screen readers use the button below. */}
       <div className="piece-photo" onClick={open}>
@@ -111,8 +108,6 @@ export function PieceGallery({ items, slug }: { items: LightboxItem[]; slug?: st
                 sizes="(min-width: 1024px) 46vw, 100vw"
                 quality={90}
                 className="object-cover"
-                onLoad={() => setLoaded(true)}
-                onError={() => setLoaded(true)}
               />
             </motion.div>
           </AnimatePresence>
@@ -122,7 +117,7 @@ export function PieceGallery({ items, slug }: { items: LightboxItem[]; slug?: st
   );
 
   return (
-    <div className={cn("piece-gallery", multiple && "has-thumbs")}>
+    <div className={cn("piece-gallery", multiple && "has-thumbs")} data-arrival={arrival}>
       <div className="piece-stage">
         <div aria-hidden="true" className="piece-halo" />
         {slug ? (
@@ -137,7 +132,7 @@ export function PieceGallery({ items, slug }: { items: LightboxItem[]; slug?: st
       {multiple && (
         <ul className="piece-thumbs">
           {items.map((item, i) => (
-            <li key={item.id}>
+            <li key={item.id} style={{ "--i": i } as CSSProperties}>
               <button
                 type="button"
                 onClick={() => setActive(i)}

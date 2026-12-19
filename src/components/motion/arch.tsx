@@ -226,8 +226,8 @@ const UNVEIL_DURATION = 1.1;
 const UNVEIL_AFTER = 0.22; // the line leads, the photo follows
 const ZOOM_DURATION = 1.7;
 const ZOOM_FROM = 1.14;
-/** If the photo has not loaded this long after the frame came into view, open anyway. */
-const READY_TIMEOUT = 1200;
+/** If the media has not loaded this long after the frame was cleared to open, open anyway. */
+const LOAD_TIMEOUT = 1200;
 
 /* ==========================================================================
    ArchFrame
@@ -267,9 +267,18 @@ export type ArchFrameProps = {
   gild?: boolean;
   /** Share of the frame that must be visible to start a "view" reveal (0–1). Default 0.15. */
   amount?: number;
-  /** For "view"/"load": hold the reveal until the media is ready (ArchImage sets this). Default true. */
+  /**
+   * For "view"/"load": a real hold. While false the arch stays closed, however long (e.g. until the intro
+   * loader lifts: `ready={useLoaderGate()}`). Default true.
+   */
   ready?: boolean;
-  /** Called once when the entrance is triggered (in view / mounted, media ready); `delay` counts from here. */
+  /**
+   * For "view"/"load": the media has loaded (pass an image's onLoad/onError state; ArchImage does this
+   * itself). Unlike `ready` this is a soft wait: once the frame is in view and `ready`, it opens after
+   * 1.2s at most even if the media is still loading. Default true.
+   */
+  loaded?: boolean;
+  /** Called once when the entrance starts (in view / mounted, ready, media loaded); `delay` counts from here. */
   onReveal?: () => void;
   style?: CSSProperties;
   id?: string;
@@ -300,6 +309,7 @@ export function ArchFrame({
   gild = true,
   amount = 0.15,
   ready = true,
+  loaded = true,
   onReveal,
   style,
   id,
@@ -314,6 +324,7 @@ export function ArchFrame({
   const reduce = useReducedMotionConfig();
   const reduceRef = useRef(reduce);
   const readyRef = useRef(ready);
+  const loadedRef = useRef(loaded);
   /** Half the outline's length in px (bottom corner → apex), once measured. */
   const halfRef = useRef(0);
 
@@ -388,9 +399,12 @@ export function ArchFrame({
     };
   }, [outline, shape, inset, animated, draw, paintDraw]);
 
-  // Reveal: once in view (or on mount) and the media is ready — or READY_TIMEOUT after that at most.
+  // Reveal: once in view (or on mount) and `ready` — then as soon as the media has loaded, or
+  // LOAD_TIMEOUT later at most. `ready={false}` holds indefinitely; only the media wait times out.
   const tryPlayRef = useRef<() => void>(() => {});
   useEffect(() => {
+    // Hydrated: cancel the CSS failsafe that opens the arch if scripts never run (motion-arch.css).
+    rootRef.current?.removeAttribute("data-arch-pending");
     if (!animated) return;
     const root = rootRef.current;
     if (!root) return;
@@ -409,6 +423,7 @@ export function ArchFrame({
 
     const play = () => {
       played = true;
+      clearTimeout(timer);
       onRevealRef.current?.();
       if (reduceRef.current) return finish();
       outlineOpacity.set(1);
@@ -420,17 +435,19 @@ export function ArchFrame({
     };
 
     const tryPlay = () => {
-      if (!played && triggered && (readyRef.current || timedOut)) play();
+      if (played || !triggered || !readyRef.current) return;
+      if (loadedRef.current || timedOut) return play();
+      // Cleared to open but the media is still loading: give it a moment, not forever.
+      timer ??= setTimeout(() => {
+        timedOut = true;
+        tryPlay();
+      }, LOAD_TIMEOUT);
     };
     tryPlayRef.current = tryPlay;
 
     const trigger = () => {
       if (triggered) return;
       triggered = true;
-      timer = setTimeout(() => {
-        timedOut = true;
-        tryPlay();
-      }, READY_TIMEOUT);
       tryPlay();
     };
 
@@ -457,8 +474,9 @@ export function ArchFrame({
 
   useEffect(() => {
     readyRef.current = ready;
-    if (ready) tryPlayRef.current();
-  }, [ready]);
+    loadedRef.current = loaded;
+    tryPlayRef.current();
+  }, [ready, loaded]);
 
   const top = photoTop(shape, inset);
   const windowStyle = inset > 0 ? { top, left: inset, right: inset, clipPath } : { clipPath };
@@ -469,6 +487,7 @@ export function ArchFrame({
       id={id}
       className={cn("arch-frame", className)}
       data-shape={shape}
+      data-arch-pending={animated || undefined}
       style={ratio !== undefined ? { aspectRatio: String(ratio), ...style } : style}
     >
       <motion.div
@@ -562,7 +581,7 @@ function ParallaxLayer({
    ArchImage
    ========================================================================== */
 
-export type ArchImageProps = Omit<ArchFrameProps, "children" | "overlay" | "ready"> & {
+export type ArchImageProps = Omit<ArchFrameProps, "children" | "overlay" | "loaded"> & {
   src: ImageProps["src"];
   alt: string;
   sizes: string;
@@ -578,7 +597,10 @@ export type ArchImageProps = Omit<ArchFrameProps, "children" | "overlay" | "read
   children?: ReactNode;
 };
 
-/** next/image photograph inside an ArchFrame. The reveal waits for the photo to load (briefly). */
+/**
+ * next/image photograph inside an ArchFrame. The reveal waits for the photo to load (1.2s at most once
+ * it may open); `ready={false}` holds it closed (e.g. until the intro loader lifts).
+ */
 export function ArchImage({
   src,
   alt,
@@ -594,7 +616,7 @@ export function ArchImage({
 }: ArchImageProps) {
   const [loaded, setLoaded] = useState(false);
   return (
-    <ArchFrame {...frame} overlay={children} ready={loaded}>
+    <ArchFrame {...frame} overlay={children} loaded={loaded}>
       <Image
         src={src}
         alt={alt}

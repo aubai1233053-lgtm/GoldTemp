@@ -66,7 +66,8 @@ Surfaces that are always dark (hero, loader, editorial band) use the fixed `plum
 
 Three verbs, used everywhere and nothing else:
 
-1. **Pour** — molten gold (`MoltenGold`, WebGL). Only on signature surfaces: loader, hero, footer wordmark band.
+1. **Pour** — molten gold (`MoltenGold`, WebGL). Only on signature surfaces: loader, hero, footer wordmark band, the
+   mobile menu's room.
 2. **Gild** — light travels across gold once when it arrives (`.text-molten`, outlines drawing, `Sheen`), and the
    pointer acts as a lamp (cursor, specular highlight on gold type, molten field).
 3. **Unveil** — arches draw their gold outline then open onto the photo; headlines rise from behind a mask
@@ -90,18 +91,29 @@ re-flow (layout animation), a shared-element morph from a piece card to the piec
 
 ## Shared building blocks (`src/components/motion/`)
 
-| Component | Purpose |
+Read a component's source before using it; every prop below is optional unless marked required. All are client
+components ("use client") that server components can render with serialisable props.
+
+| Component | Props and hooks |
 | --- | --- |
-| `MoltenGold` (`molten-gold.tsx`) | WebGL liquid gold. Props: `className`, `intensity` 0–1, `speed`, `interactive`, `tone` "dark"/"bright", `paused`, `onReady`. Fills its positioned parent. Pauses offscreen and in hidden tabs; static frame for reduced motion; CSS gradient fallback without WebGL. |
-| `GoldCursor` (`gold-cursor.tsx`) | Mounted once in the site layout. Fine pointer + hover devices only. Ring grows over links/buttons; `data-cursor="view" data-cursor-label="…"` shows a label. |
-| `Magnetic` (`magnetic.tsx`) | Wrap a CTA so it leans toward the pointer. `strength` 0–1. |
-| `Loupe` (`loupe.tsx`) | Jeweler's loupe over a photo: `src` (full-res URL), `zoom`, `size`. Fine pointer only. |
-| `Sheen` (`sheen.tsx`) | A band of light that follows the pointer across a surface. |
-| `SplitReveal` (`split-reveal.tsx`) | Headline rising word by word (`by="word"`) or line by line, `trigger` "load"/"view", supports `*emphasis*`. |
-| `ScrollFill` (`scroll-fill.tsx`) | Paragraph(s) whose words brighten as they scroll through the viewport. |
-| `Marquee` (`marquee.tsx`) | Endless band, `duration`, `reverse`, `scrollVelocity`, `label`. RTL-aware. |
-| `ArchFrame`, `ArchImage`, `archPath` (`arch.tsx`) | Pointed-arch frame with gold outline drawing, unveil on view, inner parallax; `archPath(flatten, spring)` for SVG clip paths (0 = arch, 1 = rectangle). |
-| `Reveal`, `ImageReveal` (`components/ui/reveal.tsx`) | Generic entrance wrappers (existing API). |
+| `MoltenGold` (`molten-gold.tsx`) | WebGL liquid gold that fills its **positioned** parent (`absolute inset-0`). `className`, `intensity` 0–1 (0.6), `speed` (1), `interactive` (true: the pointer is a lamp), `tone` `"dark"` (plum with gold folds, behind text) / `"bright"` (all-gold surface), `paused`, `onReady`, `scale` (fold size, >1 = finer). The canvas is **opaque**: to fill type or a shape, clip/mask a wrapper (or blend, as the footer wordmark does); `background-clip:text` cannot work. Bright highlights pass behind text, so put a scrim/veil behind text on the dark tone. The context is created only when it nears the viewport, pauses offscreen / in hidden tabs / when `paused`, is freed (with its canvas) on unmount, and each engine draws on a fresh canvas (`.molten-gold__canvas`, fades in after its first frame). Reduced motion: one still frame. No WebGL: the CSS gradient stays. Budget: at most ~5 live contexts on any page (loader, hero, footer wordmark, open mobile menu); browsers drop contexts past ~16. |
+| `GoldCursor` (`gold-cursor.tsx`) | Mounted once in the site layout; fine pointer + hover devices only, never with reduced motion. Element attributes, innermost wins: `data-cursor="view"` / `"drag"` or any `data-cursor-label="…"` → plum disc with the label; any other `data-cursor` value, links, buttons, labels → the ring grows; `data-cursor="hide"` → no custom cursor; `data-cursor="native"` → native cursor; `data-cursor-tone="ink"` (and `.btn-gold`) → dark ring over gold surfaces. Fields and iframes keep the native cursor; overlays at z-index ≥ 90 (lightbox, loader) get the native cursor. `useFinePointer()` hook: true only for hover + fine pointer with motion allowed. |
+| `Magnetic` (`magnetic.tsx`) | `children` (required), `strength` 0–1 (0.3), `className` (wrapper, `inline-flex` by default; visual styles on it form the body that leans less than the content), `radius` px where the pull starts (56), `disabled`. CSS: `.magnetic`, `.magnetic-content`. |
+| `Loupe` (`loupe.tsx`) | Jeweler's loupe: `src` (required, full-res URL), `children` (required), `zoom` (2.5), `size` px (190), `className` (`relative h-full w-full`), `disabled`, `hint` (corner caption), `as` `"div"`/`"span"`. Accounts for `object-cover` cropping and clips to its container (put it inside an `ArchFrame` so the lens follows the arch); sets `data-cursor="loupe"`. Fine pointer only. CSS: `.loupe`, `.loupe-lens`, `.loupe-hint`, `[data-loupe-active]`. |
+| `Sheen` (`sheen.tsx`) | Pointer-following light: `children` (required), `className`, `as`, `intensity` 0–1 (0.7), `sweep` (one band of light crosses the surface the first time it scrolls into view; also on touch; reads on bright photographs too), `disabled`. It blends with what is behind it, so it also works as an overlay above a photo (`className="absolute inset-0"`). CSS (components layer, utilities win): `.sheen`, `.sheen-light`, `.sheen-dim`, `.sheen-sweep`, `--sheen-strength`. |
+| `SplitReveal` (`split-reveal.tsx`) | Headline rising word by word: `text` (required; `*emphasis*` → molten metal `<em>`), `as` (`h2`), `by` `"word"`/`"line"`, `trigger` `"load"`/`"view"` (view), `delay`, `stagger`, `duration` (1), `amount` (0.2), `once` (true), `className`, `emClassName`, `id`, `style`. Real text for screen readers; Arabic split by words only. Tune with `--sr-pad`, `--sr-pad-x`, `--sr-rot`. First-screen headlines: `trigger="load"` and mount (or delay) it with `useLoaderGate()`. |
+| `ScrollFill` (`scroll-fill.tsx`) | Words brighten as the block scrolls (both directions): `text` (required; blank lines = paragraphs), `className` (size/colour/leading), `from` (0.18), `offset` (Motion `useScroll` offset). |
+| `Marquee` (`marquee.tsx`) | Endless band: `children` (required), `duration` s per loop (40), `reverse`, `scrollVelocity` (true), `className`, `label` (region name), `gap` (CSS length), `fade` (soft edges, true). RTL-aware; pauses on hover/focus; the duplicate copy is `aria-hidden` + `inert`; reduced motion / no JS: one centred wrapping row. CSS vars `--mq-gap`, `--mq-fade`. |
+| `ArchFrame`, `ArchImage` (`arch.tsx`) | Pointed four-centred arch (rise 0.56 × width, aspect-locked to the width; frames wider than ~1.8:1 become domes, so prefer portrait ratios) or `shape="round"`. `ArchFrame`: `children` (required), `className` (size it), `outline` (true), `reveal` `"view"`/`"load"`/`"none"` (the outline draws from both corners to the apex while the photo unveils upward and settles from 1.14 zoom), `delay`, `parallax` (e.g. 0.08), `shape`, `gap` px (outline outside the photo, a mihrab niche), `outlineClassName` (stroke is `currentColor`), `overlay`, `mediaClassName`, `windowClassName`, `ratio`, `gild` (hot tip on the line, true), `amount` (0.15), **`ready`** (a real hold: while false the arch stays closed however long, e.g. `ready={useLoaderGate()}`), **`loaded`** (media loaded; a soft wait of at most 1.2 s once in view and ready — use this, not `ready`, for an image's onLoad), `onReveal`, `style`, `id`, `ref`. `ArchImage` = `ArchFrame` + `next/image` (sets `loaded` itself): `src`, `alt`, `sizes` (required), `quality`, `preload`/`priority`, `loading`, `fetchPriority`, `imgClassName`, `children` (above the photo, does not move). CSS hooks: `.arch-mask` / `.arch-mask-round` (on any element), `.arch-frame`, `.arch-window` (`--arch-fill` placeholder), `.arch-layer` (do not style its transform), `.arch-media` (hover zooms go here), `.arch-outline-svg` (`--arch-stroke`), `.arch-hover-zoom` (opt-in slow zoom + brighter line on hover/focus, also inside `.group`). A CSS failsafe opens arches if scripts never hydrate. |
+| `archPath`, `archSpring`, `archMaskPath` (`arch.tsx`) | `archPath(flatten 0–1, spring, shape)`: objectBoundingBox SVG path (0 = arch, 1 = rectangle; same commands for every value, so it interpolates). `archSpring(width, height, shape)`: the matching `spring` for a box. `archMaskPath(shape)` regenerates the CSS mask paths. |
+| `Reveal`, `ImageReveal` (`components/ui/reveal.tsx`) | `Reveal({ children, delay, y = 24, as, className, …html attributes })` fades and rises on view. `ImageReveal({ children, className, delay, from: "bottom" \| "start" })` clip-path unveil (`start` mirrors in Arabic). Both usable from server components; CSS failsafe if hydration never happens. |
+| Loader gate (`components/site/loader-gate.ts`) | `useLoaderGate(fallbackMs = 3200)`: false while the intro loader covers the page, true as soon as it starts opening (immediately for returning visitors; the fallback timer guarantees it). Also `LOADER_EXIT_EVENT` (`"khafaji:loader-exit"` on `window`), `LOADER_OPENING_ATTR` (on `<html>` while it opens) and `isLoaderGone()`. The loader (`page-loader.tsx`) frees its WebGL context once it has opened and is removed for returning visitors. |
+
+Typography helpers live in `src/components/ui/typography.tsx` (`Emphasis`, `Eyebrow`, `Prose`, `SectionHeading`); global
+classes in `globals.css`: `.shell`, `.display`, `.eyebrow`, `.btn` + `.btn-gold` / `.btn-outline` / `.btn-ghost`,
+`.link-line`, `.text-gilded` (static metal), `.text-molten` (metal with a travelling band of light), `.hairline`,
+`.vitrine`. The motion partials (`motion-*.css`) keep component defaults in `@layer components`, so a consumer's
+utilities and its own partial override them.
 
 ## Shared names
 

@@ -84,12 +84,10 @@
 
   /* ---- Map in an arch ---------------------------------------------------------------- */
 
-  .store-map {
-    aspect-ratio: 4 / 5;
-    /* Never taller than the screen beside the sticky column; the arch keeps its shape (locked to width). */
-    max-height: calc(100svh - 9rem);
-    min-height: 22rem;
-    color: var(--color-pearl);
+  .store-map-figure {
+    margin: 0;
+    /* Dark ground by default; the light theme switches it to parchment below. */
+    --map-ground: var(--color-plum);
   }
   .visit-map {
     max-width: 38rem;
@@ -97,9 +95,24 @@
   .contact-map {
     max-width: 34rem;
   }
+  /* Beside a sticky column the niche and its plaque fit the screen; narrowing (not squashing) keeps
+     the arch's 4:5 proportions on short screens. */
+  @media (min-width: 64rem) {
+    .visit-map {
+      max-width: min(38rem, max(20rem, calc((100svh - 15rem) * 0.8)));
+    }
+    .contact-map {
+      max-width: min(34rem, max(20rem, calc((100svh - 15rem) * 0.8)));
+    }
+  }
 
+  .store-map {
+    width: 100%;
+    aspect-ratio: 4 / 5;
+    color: var(--color-pearl);
+  }
   .store-map-window {
-    --arch-fill: var(--color-plum);
+    --arch-fill: var(--map-ground);
   }
   .store-map-outline {
     color: color-mix(in oklab, var(--color-gold) 82%, transparent);
@@ -108,11 +121,12 @@
   .store-map-canvas {
     position: absolute;
     inset: 0;
+    overflow: hidden;
     isolation: isolate;
-    background-color: var(--color-plum);
+    background-color: var(--map-ground);
   }
 
-  /* The ground under the map: plum, a lamp of gold light and the emblem, like a seal in the niche. */
+  /* The ground under the map: a lamp of gold light and the emblem, like a seal in the niche. */
   .store-map-ground {
     position: absolute;
     inset: 0;
@@ -121,26 +135,36 @@
       radial-gradient(110% 55% at 50% 112%, color-mix(in oklab, var(--color-molten) 12%, transparent), transparent 70%),
       linear-gradient(to bottom, var(--color-night), var(--color-plum) 45%);
   }
+  /* The emblem is a keystone seal under the apex: it stays when the map has arrived (it reads as a
+     hallmark struck on the map) and, when the frame is blocked or offline, the niche still carries
+     the house's seal over its lamp instead of standing empty. */
   .store-map-emblem {
     position: absolute;
     left: 50%;
-    top: 40%;
-    width: min(44%, 14rem);
+    top: 19%;
+    width: 19%;
     aspect-ratio: 1;
     translate: -50% -50%;
-    opacity: 0.2;
+    opacity: 0.36;
+    transition:
+      translate 1.6s var(--ease-luxe),
+      scale 1.6s var(--ease-luxe),
+      opacity 1.2s var(--ease-luxe);
   }
 
-  /* Dark, warm map. Screen-blended onto the plum ground: black reads as the ground itself, so an empty
-     or loading frame simply shows the niche, and the map's lines and labels glow on it. */
+  /* Dark, warm map, screen-blended onto the plum ground: black reads as the ground itself, so an
+     empty or loading frame simply shows the niche, and the map's lines and labels glow on it.
+     Lifted by 7.5rem so Google's place card sits above the arch; the pin stays near the centre. */
   .store-map-iframe {
     position: absolute;
-    inset: 0;
+    inset-inline: 0;
+    top: -7.5rem;
     width: 100%;
-    height: 100%;
+    height: calc(100% + 7.5rem);
     border: 0;
     filter: grayscale(0.75) invert(1) hue-rotate(180deg) contrast(0.92) brightness(0.92);
     mix-blend-mode: screen;
+    transition: opacity 1.4s var(--ease-luxe) 0.15s;
   }
   .store-map-tint {
     position: absolute;
@@ -150,31 +174,75 @@
     mix-blend-mode: color;
   }
 
-  /* Caption plate at the threshold of the niche (lets the pointer through to the map). */
-  .store-map-plate {
-    position: absolute;
-    inset-inline: 0;
-    bottom: 0;
+  /* With JavaScript: while the map is on its way it waits unseen and the seal rests large in the
+     middle of the niche; when the map arrives the seal rises into the keystone as the map pours in.
+     (A blocked frame also "arrives": its blank page leaves the niche with its seal and lamp.) */
+  .store-map-canvas[data-armed]:not([data-loaded]) .store-map-iframe {
+    opacity: 0;
+  }
+  .store-map-canvas[data-armed]:not([data-loaded]) .store-map-emblem {
+    /* Centre at 42% of the niche's height (4:5 box): 23% of the height = 1.51 seal widths lower. */
+    translate: -50% 101%;
+    scale: 2.3;
+    opacity: 0.2;
+  }
+
+  /* Light theme: the niche is parchment and the map keeps its paper, toned like an old print. */
+  html.light .store-map-figure {
+    --map-ground: var(--color-ink-2);
+  }
+  html.light .store-map-ground {
+    background:
+      radial-gradient(62% 40% at 50% 36%, color-mix(in oklab, var(--color-gold) 16%, transparent), transparent 72%),
+      radial-gradient(110% 55% at 50% 112%, color-mix(in oklab, var(--color-gold) 12%, transparent), transparent 70%),
+      linear-gradient(to bottom, var(--color-ink-3), var(--color-ink-2) 55%);
+  }
+  html.light .store-map-emblem {
+    opacity: 0.5;
+  }
+  html.light .store-map-canvas[data-armed]:not([data-loaded]) .store-map-emblem {
+    opacity: 0.32;
+  }
+  html.light .store-map-iframe {
+    filter: grayscale(1) sepia(0.3) contrast(0.95) brightness(1.03);
+    mix-blend-mode: multiply;
+  }
+  html.light .store-map-tint {
+    background-color: color-mix(in oklab, var(--color-gold) 12%, transparent);
+  }
+
+  /* Caption plaque at the threshold: a gold sill joins the outline's two feet. */
+  .store-map-caption {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 0.9rem;
-    padding: 4.5rem 1.5rem 1.35rem;
-    pointer-events: none;
+    justify-content: center;
+    gap: 0.85rem;
+    padding: 1.15rem 1rem 0;
+  }
+  .store-map-caption::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 1px;
     background: linear-gradient(
-      to top,
-      color-mix(in oklab, var(--color-night) 94%, transparent) 0%,
-      color-mix(in oklab, var(--color-night) 72%, transparent) 42%,
-      transparent 100%
+      to right,
+      color-mix(in oklab, var(--color-gold) 82%, transparent),
+      color-mix(in oklab, var(--color-gold) 30%, transparent) 50%,
+      color-mix(in oklab, var(--color-gold) 82%, transparent)
     );
   }
-  .store-map-plate-mark {
+  .store-map-caption-mark {
     display: inline-flex;
-    width: 2.6rem;
-    height: 2.6rem;
+    width: 2.4rem;
+    height: 2.4rem;
     flex: none;
   }
 
-  /* ---- Calls to action ---------------------------------------------------------------- */
+  /* ---- Calls to action ----------------------------------------------------------------
+     Pills grow to fill each row they share, so wrapped rows stay flush (two side by side and one
+     across, or one per row in a narrow column) instead of leaving a ragged edge. */
 
   .visit-ctas {
     display: flex;
@@ -182,24 +250,17 @@
     gap: 0.75rem;
   }
   .visit-cta-wrap {
-    display: inline-flex;
+    display: flex;
+    flex: 1 1 auto;
   }
   .visit-cta {
+    width: 100%;
     min-height: 3.75rem;
     padding-inline: 1.9rem;
     font-size: 1rem;
   }
   :lang(ar) .visit-cta {
     font-size: 1.0625rem;
-  }
-  @media (max-width: 39.99rem) {
-    .visit-ctas {
-      flex-direction: column;
-    }
-    .visit-cta-wrap,
-    .visit-cta {
-      width: 100%;
-    }
   }
 
   /* =====================================================================================
@@ -350,6 +411,12 @@
   :lang(ar) .hours-today {
     font-size: 0.8125rem;
   }
+  html.light .hours-today,
+  html.light .hours-row[data-today] .hours-day-name,
+  html.light .hours-row[data-today] .hours-time,
+  html.light .open-status[data-open] {
+    color: var(--color-gold-dark);
+  }
   .hours-today-mark {
     width: 0.32rem;
     height: 0.32rem;
@@ -357,23 +424,23 @@
     background-color: currentColor;
   }
 
+  /* Light rising off today's gold rule, strongest at the reading start and fading along the row. */
   .hours-glow {
     position: absolute;
     z-index: -1;
-    inset-block: -0.75rem;
-    inset-inline-start: -1.5rem;
-    width: calc(100cqi + 3rem);
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 100cqi;
     overflow: hidden;
     pointer-events: none;
-    background: radial-gradient(farthest-side at 26% 50%, color-mix(in oklab, var(--color-gold) 18%, transparent), transparent);
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 62%, transparent);
-    mask-image: linear-gradient(to right, transparent, #000 14%, #000 62%, transparent);
+    background: linear-gradient(to top, color-mix(in oklab, var(--color-gold) 15%, transparent), transparent 88%);
+    -webkit-mask-image: linear-gradient(to right, #000, #000 35%, transparent 92%);
+    mask-image: linear-gradient(to right, #000, #000 35%, transparent 92%);
     opacity: 0;
   }
   [dir="rtl"] .hours-glow {
-    background: radial-gradient(farthest-side at 74% 50%, color-mix(in oklab, var(--color-gold) 18%, transparent), transparent);
-    -webkit-mask-image: linear-gradient(to left, transparent, #000 14%, #000 62%, transparent);
-    mask-image: linear-gradient(to left, transparent, #000 14%, #000 62%, transparent);
+    -webkit-mask-image: linear-gradient(to left, #000, #000 35%, transparent 92%);
+    mask-image: linear-gradient(to left, #000, #000 35%, transparent 92%);
   }
   .hours-glow::after {
     content: "";
@@ -400,10 +467,7 @@
     animation-direction: reverse;
   }
   html.light .hours-glow {
-    background: radial-gradient(farthest-side at 26% 50%, color-mix(in oklab, var(--color-gold) 24%, transparent), transparent);
-  }
-  html.light[dir="rtl"] .hours-glow {
-    background: radial-gradient(farthest-side at 74% 50%, color-mix(in oklab, var(--color-gold) 24%, transparent), transparent);
+    background: linear-gradient(to top, color-mix(in oklab, var(--color-gold) 17%, transparent), transparent 88%);
   }
 
   /* While open: a molten bead on today's line marks how much of the day has passed. */
@@ -457,6 +521,15 @@
   }
   :lang(ar) .cf-input {
     font-size: 1.125rem;
+  }
+  /* Typed text takes its own direction per paragraph (an English note on the Arabic page keeps its
+     full stop at the end, and vice versa) while staying aligned to the page's reading edge. */
+  .cf-input:not([dir]) {
+    unicode-bidi: plaintext;
+    text-align: left;
+  }
+  [dir="rtl"] .cf-input:not([dir]) {
+    text-align: right;
   }
   .cf-input:focus {
     outline: none;
@@ -575,6 +648,17 @@
     margin-top: 0.6rem;
     font-size: 0.875rem;
     color: var(--color-danger);
+  }
+  /* Light theme: the shared danger and gold tones are too pale on pearl for small text (AA). */
+  html.light .cf-field[data-invalid] .cf-label,
+  html.light .cf-error {
+    color: #a33a2a;
+  }
+  html.light .cf-field[data-invalid] .cf-line {
+    background: #a33a2a;
+  }
+  html.light .cf-field:focus-within:not([data-invalid]) .cf-label {
+    color: var(--color-gold-dark);
   }
 
   /* ---- Send ---------------------------------------------------------------------------- */
@@ -704,6 +788,22 @@
     margin-top: 0.15rem;
     flex: none;
   }
+  .cf-status-link {
+    color: var(--color-ivory);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+    text-decoration-color: color-mix(in oklab, var(--color-gold) 70%, transparent);
+    transition: color 0.35s var(--ease-luxe);
+  }
+  .cf-status-link:hover {
+    color: var(--color-gold-light);
+  }
+  .cf-status-link:focus-visible {
+    outline: 1px solid var(--color-gold-light);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
   .cf-status--sent .cf-status-text {
     animation: cf-rise 0.7s var(--ease-luxe) both;
   }
@@ -742,12 +842,26 @@
   .cf-line {
     transition: none !important;
   }
+  .store-map-iframe,
+  .store-map-emblem {
+    transition-duration: 0.2s !important;
+    transition-delay: 0s !important;
+  }
+  /* The seal stays in the keystone; only the map fades in. */
+  .store-map-canvas .store-map-emblem {
+    translate: -50% -50% !important;
+    scale: none !important;
+  }
 }
 
 @layer components {
   /* =====================================================================================
      Contact page
      ===================================================================================== */
+  /* The hours' glow spills a little past the table; keep it from widening the page on phones. */
+  .contact {
+    overflow-x: clip;
+  }
   .contact-store {
     padding-top: 3.5rem;
     border-top: 1px solid var(--color-line);
@@ -839,6 +953,38 @@
     }
     .about-value {
       width: auto;
+    }
+    /* Mark, title and text share rows across the arcade, so a two-line title in one niche does not
+       push its paragraph below its neighbours'. The arch's rise becomes a spacer row of its own. */
+    @supports (grid-template-rows: subgrid) {
+      .about-arcade-row {
+        row-gap: 2.5rem;
+      }
+      .about-value {
+        display: grid;
+        grid-row: span 3;
+        grid-template-rows: subgrid;
+        row-gap: 0;
+      }
+      .about-value-body {
+        display: grid;
+        grid-row: 1 / -1;
+        grid-template-rows: subgrid;
+        row-gap: 0;
+        padding-top: 0;
+      }
+      .about-value-body::before {
+        content: "";
+        aspect-ratio: 1 / 0.56;
+        margin-bottom: 0.5rem;
+      }
+      /* Marks stand at one height across the arcade (like keystones); titles sit on the row's
+         floor so each stays close to its paragraph. */
+      .about-value-head {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
     }
   }
 
@@ -1041,6 +1187,9 @@
     font-weight: 400;
     line-height: 1;
     letter-spacing: -0.03em;
+    /* A smaller optical size than the display default: the 4's hairline diagonals hold up at this
+       size (at the display cut they vanish and the code reads as "|0|"). */
+    font-variation-settings: "opsz" 26;
   }
 
   /* =====================================================================================
@@ -1049,6 +1198,10 @@
 
   .credit-row {
     position: relative;
+  }
+  /* English titles keep their own direction but align with the Arabic page's reading edge. */
+  [dir="rtl"] .credit-title {
+    text-align: right;
   }
   .credit-row::after {
     content: "";

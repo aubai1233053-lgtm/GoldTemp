@@ -3,12 +3,11 @@
 import { motion, type MotionValue } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
-import { useState, ViewTransition, type CSSProperties, type FocusEvent } from "react";
-import { ArchFrame, ArchImage } from "@/components/motion/arch";
+import { memo, useState, ViewTransition, type CSSProperties, type FocusEvent } from "react";
+import { ArchFrame } from "@/components/motion/arch";
 import { Sheen } from "@/components/motion/sheen";
 import { pick, type Locale } from "@/i18n/config";
 import type { PieceDTO } from "@/lib/types";
-import { cn } from "@/lib/utils";
 
 /** Arch width ÷ height. Keep in step with --fs-ratio in src/styles/featured.css. */
 export const FEATURED_RATIO = 0.62;
@@ -36,9 +35,9 @@ function pieceText(locale: Locale, piece: PieceDTO) {
 }
 
 /**
- * Collection and title under the arch's base. `shown` (animated cards only): the caption rises into
- * place once the arch has drawn its line, as the last beat of the unveil; it carries data-reveal so it
- * is never hidden without JavaScript.
+ * Collection and title under the arch's base. The caption rises into place once the arch has drawn its
+ * line, as the last beat of the unveil; it carries data-reveal so it is never hidden without JavaScript
+ * (and featured.css shows it at once under reduced motion).
  */
 function Caption({
   collection,
@@ -50,17 +49,16 @@ function Caption({
   collection: string | null;
   title: string;
   style?: CSSProperties | object;
-  shown?: boolean;
+  shown: boolean;
   delay?: number;
 }) {
-  const animated = shown !== undefined;
   return (
     <motion.div className="fs-caption" style={style}>
       <div
         className="fs-caption-inner"
-        data-reveal={animated || undefined}
-        data-shown={!animated || shown || undefined}
-        style={animated ? { transitionDelay: `${delay}s` } : undefined}
+        data-reveal=""
+        data-shown={shown || undefined}
+        style={{ transitionDelay: `${delay}s` }}
       >
         {collection && <p className="fs-collection">{collection}</p>}
         <h3 className="display fs-title">{title}</h3>
@@ -73,8 +71,11 @@ function Caption({
 /** Photo sizes: the media layer is 16% wider than the arch (it drifts inside it). */
 const SIZES = "(min-width: 112rem) 33rem, (min-width: 64rem) 28rem, (min-width: 40rem) 54vw, 88vw";
 
-/** A piece in the moving strip: pointed arch with a gold niche line, caption under its base. */
-export function FeaturedCard({
+/**
+ * A piece in the moving strip: pointed arch with a gold niche line, caption under its base. Memoised:
+ * every prop is stable, so the counter changing pieces re-renders the counter, not ten cards.
+ */
+export const FeaturedCard = memo(function FeaturedCard({
   piece,
   index,
   locale,
@@ -126,7 +127,7 @@ export function FeaturedCard({
               gap={NICHE_GAP}
               delay={revealDelay}
               amount={0.08}
-              ready={loaded}
+              loaded={loaded}
               onReveal={() => setRevealed(true)}
               overlay={
                 <>
@@ -166,48 +167,4 @@ export function FeaturedCard({
       </Link>
     </motion.li>
   );
-}
-
-/** The same piece, standing still (reduced motion): no entrance, no lamp, no sway. */
-export function FeaturedStaticCard({
-  piece,
-  locale,
-  viewLabel,
-  className,
-}: {
-  piece: PieceDTO;
-  locale: Locale;
-  viewLabel: string;
-  className?: string;
-}) {
-  const { image, title, collection, alt } = pieceText(locale, piece);
-  return (
-    <li className={cn("fs-card-static", className)}>
-      <Link
-        href={`/${locale}/jewelry/${piece.slug}`}
-        className="fs-link group"
-        data-cursor="view"
-        data-cursor-label={viewLabel}
-      >
-        <ViewTransition name={`piece-${piece.slug}`} share="morph" default="none">
-          {image ? (
-            <ArchImage
-              src={image.url}
-              alt={alt}
-              sizes="(min-width: 64rem) 18vw, (min-width: 40rem) 30vw, 46vw"
-              className="fs-arch"
-              ratio={FEATURED_RATIO}
-              gap={NICHE_GAP}
-              reveal="none"
-            />
-          ) : (
-            <ArchFrame className="fs-arch" ratio={FEATURED_RATIO} gap={NICHE_GAP} reveal="none">
-              {null}
-            </ArchFrame>
-          )}
-        </ViewTransition>
-        <Caption collection={collection} title={title} />
-      </Link>
-    </li>
-  );
-}
+});

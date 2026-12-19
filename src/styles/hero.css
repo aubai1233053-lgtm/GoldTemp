@@ -365,21 +365,36 @@ html.light .hero .text-molten {
   letter-spacing: 0;
 }
 
+/* Wide screens: the title card (hero.tsx) moves and shrinks this wrap during the pin (its transform
+   origin is set there: the bottom corner on the photo's empty side). */
 .hero-title-wrap {
   position: relative;
+}
+
+/* A soft pool of shadow right behind the headline: the field's bright folds (and, during the pin,
+   the photograph) never pass at full strength behind the letters. It travels with the title card. */
+.hero-title-wrap::before {
+  content: "";
+  position: absolute;
+  inset: -34% -12% -30% -8%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    closest-side,
+    rgb(14 7 12 / 0.62),
+    rgb(14 7 12 / 0.42) 52%,
+    rgb(14 7 12 / 0.14) 80%,
+    rgb(14 7 12 / 0)
+  );
+}
+
+[dir="rtl"] .hero-title-wrap::before {
+  inset: -34% -8% -30% -12%;
 }
 
 /* Two monumental lines in Ruqaa rather than one long one. */
 :lang(ar) .hero-title {
   max-width: 6.4em;
-}
-
-/* SplitReveal paints the metal on each emphasised word itself; the <em>'s own text-clipped background
-   is parked so it cannot leak while the words wait below their masks (Chromium paints it offset). */
-.hero-title em.text-molten {
-  background-repeat: no-repeat;
-  background-position: -300vw 0;
-  animation: none;
 }
 
 .hero-desc {
@@ -656,7 +671,9 @@ html.light .hero .text-molten {
   transition-delay: calc(var(--hero-base, 0s) + var(--hero-d, 0s));
 }
 
-.hero:is([data-stage="ssr"], [data-stage="wait"]) .hero-in {
+/* Held until the headline's words start rising (data-follow, hero.tsx); their delays then count from
+   the same moment as the words'. */
+.hero:not([data-follow]) .hero-in {
   opacity: 0;
   transform: translate3d(0, 1.4rem, 0);
   transition: none;
@@ -670,10 +687,36 @@ html.light .hero .text-molten {
   transition: none;
 }
 
+/* Nothing covers the page any more (returning visitor, or the loader is opening) but the hero has not
+   hydrated yet: the gold starts pouring on its own, so the first sight is never a dim, empty field. */
+:root:is([data-loader-seen], [data-loader-opening]) .hero:is([data-stage="ssr"], [data-stage="wait"]) .hero-field {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 1.2s var(--ease-luxe),
+    transform 2.4s var(--ease-luxe);
+}
+
 /* Hold the headline's words below their masks until the loader opens (SplitReveal plays on load). */
 .hero[data-stage="wait"] .hero-title .sr-word {
   transform: translate3d(0, calc(100% + 2 * var(--sr-pad)), 0) rotate(var(--sr-turn)) !important;
   transition: none !important;
+}
+
+/* Slow hydration: the failsafe below had already shown everything, so nothing hides again to replay
+   (data-late, hero.tsx). The arch is told the same (HeroArch instant). */
+.hero[data-late] .hero-title .sr-word {
+  transform: none !important;
+  transition: none !important;
+}
+
+.hero[data-late] .hero-in {
+  transition: none;
+}
+
+.hero[data-late] .hero-glint-gem {
+  opacity: 0.95;
+  animation: none;
 }
 
 .hero[data-stage="ssr"] .hero-curtain {
@@ -686,6 +729,11 @@ html.light .hero .text-molten {
 
 .hero[data-stage="ssr"] :is(.hero-in, .hero-field, .hero-curtain, .hero-outline) {
   animation: hero-failsafe 0.01s linear 4s forwards;
+}
+
+/* SplitReveal's own failsafe waits 5s: the headline shows with the rest, not after it. */
+.hero[data-stage="ssr"] .hero-title .sr-word {
+  animation-delay: 4s;
 }
 
 /* ------------------------------------------------------------------- reduced motion / no JavaScript

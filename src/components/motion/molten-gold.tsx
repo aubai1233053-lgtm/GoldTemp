@@ -254,18 +254,21 @@ type UniformName = (typeof UNIFORMS)[number];
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-/**
- * Contexts this module released on purpose. React can clean up and re-run effects on the same
- * <canvas> (an <Activity> boundary hiding a route, Strict Mode, Fast Refresh). A canvas that is still
- * in the document keeps its context for the next engine; if a released canvas is ever reused, the
- * next engine restores its context instead of falling back.
- */
-const releasedContexts = new WeakMap<HTMLCanvasElement, WEBGL_lose_context>();
+/** Classes of the canvas each engine creates (styled in motion-molten.css, which also positions it). */
+const CANVAS_CLASS = "molten-gold__canvas absolute inset-0 block h-full w-full";
 
 /**
  * The WebGL side, outside React: one context and program per canvas, a requestAnimationFrame loop
  * that only runs while the canvas is on screen, the tab visible, not paused and motion allowed.
  * Settings are read from a ref each frame, so prop changes never rebuild the context.
+ *
+ * Context budget: browsers allow ~16 live WebGL contexts per page (fewer on phones) and then silently
+ * drop the oldest. A context is only created once its canvas first comes near the viewport, and every
+ * engine frees its context the moment it is disposed (loseContext, not garbage collection) together
+ * with its canvas, which is never reused: React can clean effects up and keep the DOM (Next.js keeps
+ * visited routes in hidden <Activity> boundaries, Strict Mode, Fast Refresh), and a released context
+ * on a kept canvas cannot always be restored, so the next engine simply starts on a fresh canvas.
+ * The site mounts at most five (loader, hero, hero fallback, footer wordmark, open mobile menu).
  */
 function createEngine(canvas: HTMLCanvasElement, settings: RefObject<Settings>): Engine {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -406,15 +409,8 @@ function createEngine(canvas: HTMLCanvasElement, settings: RefObject<Settings>):
         return;
       }
       if (gl.isContextLost()) {
-        // Released by a previous engine on this canvas: restore it (continues in onContextRestored).
-        const released = releasedContexts.get(canvas);
-        releasedContexts.delete(canvas);
-        if (!released) {
-          fail();
-          return;
-        }
+        // Born lost (the GPU process is resetting): wait for webglcontextrestored.
         lost = true;
-        released.restoreContext();
         return;
       }
       buildProgram();
@@ -627,16 +623,11 @@ function createEngine(canvas: HTMLCanvasElement, settings: RefObject<Settings>):
       canvas.removeEventListener("webglcontextlost", onContextLost);
       canvas.removeEventListener("webglcontextrestored", onContextRestored);
       releaseGL();
-      canvas.removeAttribute("data-ready");
-      // A canvas leaving the page frees its context now instead of at garbage collection (browsers
-      // cap live contexts). One that stays in the document keeps it for the next engine.
-      const loseContext =
-        gl && !canvas.isConnected && !gl.isContextLost() ? gl.getExtension("WEBGL_lose_context") : null;
-      if (loseContext) {
-        releasedContexts.set(canvas, loseContext);
-        loseContext.loseContext();
-      }
+      // Free the context now rather than at garbage collection (see the context budget above); the
+      // canvas goes with it.
+      if (gl && !gl.isContextLost()) gl.getExtension("WEBGL_lose_context")?.loseContext();
       gl = null;
+      canvas.remove();
     },
   };
 }
@@ -659,7 +650,7 @@ export function MoltenGold({
   onReady,
   scale = 1,
 }: MoltenGoldProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<Engine | null>(null);
   const settingsRef = useRef<Settings>({ intensity, speed, interactive, tone, paused, scale, onReady });
 
@@ -669,9 +660,14 @@ export function MoltenGold({
     engineRef.current?.sync(true);
   }, [intensity, speed, interactive, tone, paused, scale, onReady]);
 
+  // Each engine gets its own canvas, created here (not rendered by React) and removed with the engine.
+  // It stays transparent until its first frame, so the server-rendered gradient shows until then.
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    const root = rootRef.current;
+    if (!root) return;
+    const canvas = document.createElement("canvas");
+    canvas.className = CANVAS_CLASS;
+    root.appendChild(canvas);
     const engine = createEngine(canvas, settingsRef);
     engineRef.current = engine;
     return () => {
@@ -682,13 +678,11 @@ export function MoltenGold({
 
   return (
     <div
+      ref={rootRef}
       aria-hidden="true"
       data-molten={tone}
       className={cn("pointer-events-none absolute inset-0 overflow-hidden", className)}
       style={{ background: FALLBACK[tone] }}
-    >
-      {/* Hidden until its first frame; data-reveal is moot without JS (an empty canvas is transparent). */}
-      <canvas ref={canvasRef} data-reveal className="molten-gold__canvas absolute inset-0 block h-full w-full" />
-    </div>
+    />
   );
 }

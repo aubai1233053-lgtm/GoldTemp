@@ -61,7 +61,7 @@ export function CollectionTile({
         className={cn("arch-hover-zoom w-full", heightClass)}
         reveal="view"
         delay={Math.min(index, 4) * 0.08}
-        ready={loaded}
+        loaded={loaded}
         amount={0.2}
         overlay={
           <>

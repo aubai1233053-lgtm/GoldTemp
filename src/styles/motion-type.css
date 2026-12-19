@@ -151,6 +151,19 @@
   }
 }
 
+/* SplitReveal emphasis: the <em> only relays the metal (background-image, inherited by its masks and
+   words); it must never paint it itself. Chromium paints an element's background-clip:text through the
+   glyphs of its transformed descendants too, so while the words wait below their masks (ssr / armed)
+   the em's own gradient showed through the mask openings as half-cut letters, and once risen it
+   painted a second, out-of-step band under each word. Parked far outside its box (still painting
+   nothing for an emphasis that wraps over many lines) and still.
+   Unlayered on purpose: it has to beat .text-molten (utilities layer) and any emClassName. */
+.split-reveal em.text-molten {
+  background-repeat: no-repeat;
+  background-position: -10000vw 0;
+  animation: none;
+}
+
 /* Reveal / ImageReveal — failsafe hook (see top of file). */
 [data-reveal-pending] {
   animation: motion-type-failsafe 0.01s linear 5s forwards;

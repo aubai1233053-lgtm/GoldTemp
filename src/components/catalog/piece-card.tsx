@@ -27,6 +27,10 @@ type PieceCardProps = {
   delay?: number;
   /** Label of the cursor disc over the card (defaults to "View" / "عرض"). */
   viewLabel?: string;
+  /** "arrive": landing in a filtered result in view — shown at once, no scroll reveal (PieceCardArch). */
+  entrance?: "reveal" | "arrive";
+  /** While set, one band of light runs round the arch — again each time the value changes. */
+  gild?: number;
 };
 
 /**
@@ -45,6 +49,8 @@ export function PieceCard({
   eager = false,
   delay,
   viewLabel,
+  entrance,
+  gild,
 }: PieceCardProps) {
   const image = piece.images[0];
   const title = pick(locale, piece.titleAr, piece.titleEn);
@@ -69,6 +75,8 @@ export function PieceCard({
           sizes={sizes}
           eager={eager}
           delay={revealDelay}
+          entrance={entrance}
+          gildKey={gild}
         />
         <div className="pc-caption" data-reveal="">
           {(category || piece.referenceNumber) && (

@@ -59,15 +59,28 @@ type CursorState = {
   label: string;
   /** Hide the custom cursor and give the whole page back its native cursor (overlay above the cursor). */
   native: boolean;
+  /** Over a gold surface (a gold button, `data-cursor-tone="ink"`): the ring turns dark to stay legible. */
+  ink: boolean;
 };
 
-const IDLE: CursorState = { mode: "idle", label: "", native: false };
+const IDLE: CursorState = { mode: "idle", label: "", native: false, ink: false };
 
 /** The cursor layer's z-index (DESIGN.md scale). Overlays at or above it would cover the cursor. */
 const CURSOR_Z = 90;
 /** Fields keep the native cursor (text caret, select arrow); iframes receive no pointer events from us. */
 const NATIVE_FIELDS = 'input, textarea, select, iframe, [contenteditable]:not([contenteditable="false"])';
 const OVERLAYS = '[aria-modal="true"], [data-page-loader]';
+/** Gold surfaces where a gold ring would vanish. */
+const INK_SURFACES = '.btn-gold, [data-cursor-tone="ink"]';
+
+/** The z-index an overlay is painted at: its own, or that of the nearest positioned ancestor that has one. */
+function overlayZ(el: Element): number {
+  for (let node: Element | null = el; node && node !== document.body; node = node.parentElement) {
+    const z = Number.parseInt(getComputedStyle(node).zIndex, 10);
+    if (Number.isFinite(z)) return z;
+  }
+  return 0;
+}
 /** Anything that declares a cursor. The innermost match wins (a button inside a "view" card grows the ring). */
 const TARGETS = 'a[href], button, [role="button"], label, summary, [data-cursor], [data-cursor-label]';
 
@@ -75,7 +88,7 @@ function resolveCursor(target: Element | null, labels: Labels): CursorState {
   if (!target) return IDLE;
   if (target.closest('[data-cursor="native"]')) return { ...IDLE, mode: "hidden", native: true };
   const overlay = target.closest(OVERLAYS);
-  if (overlay && Number.parseInt(getComputedStyle(overlay).zIndex, 10) >= CURSOR_Z) {
+  if (overlay && overlayZ(overlay) >= CURSOR_Z) {
     return { ...IDLE, mode: "hidden", native: true };
   }
   if (target.closest(NATIVE_FIELDS)) return { ...IDLE, mode: "hidden" };
@@ -86,10 +99,10 @@ function resolveCursor(target: Element | null, labels: Labels): CursorState {
   // "loupe": the Loupe's lens is the cursor there. "hide": opt out of the custom cursor.
   if (kind === "loupe" || kind === "hide") return { ...IDLE, mode: "hidden" };
   const text = el.getAttribute("data-cursor-label")?.trim();
-  if (text) return { mode: "label", label: text, native: false };
-  if (kind === "view" || kind === "drag") return { mode: "label", label: labels[kind], native: false };
+  if (text) return { ...IDLE, mode: "label", label: text };
+  if (kind === "view" || kind === "drag") return { ...IDLE, mode: "label", label: labels[kind] };
   if (el.matches(':disabled, [aria-disabled="true"]')) return IDLE;
-  return { ...IDLE, mode: "hover" };
+  return { ...IDLE, mode: "hover", ink: el.closest(INK_SURFACES) !== null };
 }
 
 /** The ring trails the pointer; the dot sits exactly on it. */
@@ -166,7 +179,8 @@ function CursorLayer() {
       root.classList.toggle("has-gold-cursor", started && !next.native);
       setState((prev) => {
         const label = next.mode === "label" ? next.label : prev.label;
-        return prev.mode === next.mode && prev.label === label && prev.native === next.native ? prev : { ...next, label };
+        const same = prev.mode === next.mode && prev.label === label && prev.native === next.native && prev.ink === next.ink;
+        return same ? prev : { ...next, label };
       });
     };
     /** Re-read what is under a still pointer (scroll, route change, DOM swapped by a click). */
@@ -290,6 +304,7 @@ function CursorLayer() {
       className="gold-cursor"
       aria-hidden="true"
       data-mode={mode}
+      data-tone={state.ink ? "ink" : undefined}
       initial={false}
       animate={{ opacity: visible ? 1 : 0 }}
       transition={FADE}

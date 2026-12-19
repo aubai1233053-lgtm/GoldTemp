@@ -6,6 +6,7 @@ import { ArchFrame } from "@/components/motion/arch";
 import { useFinePointer } from "@/components/motion/gold-cursor";
 import { Magnetic } from "@/components/motion/magnetic";
 import { useI18n } from "@/components/providers";
+import { useLoaderGate } from "@/components/site/loader-gate";
 import { cn } from "@/lib/utils";
 
 /**
@@ -16,6 +17,8 @@ import { cn } from "@/lib/utils";
 export function Doorway({ children, className, tone = "molten" }: { children?: ReactNode; className?: string; tone?: "molten" | "calm" }) {
   const lampRef = useRef<HTMLSpanElement>(null);
   const fine = useFinePointer();
+  // A first visit may land here: the doorway draws itself once the intro loader opens, not behind it.
+  const ready = useLoaderGate();
 
   useEffect(() => {
     const lamp = lampRef.current;
@@ -50,6 +53,7 @@ export function Doorway({ children, className, tone = "molten" }: { children?: R
   return (
     <ArchFrame
       reveal="load"
+      ready={ready}
       gap={18}
       delay={0.15}
       className={cn("doorway", className)}

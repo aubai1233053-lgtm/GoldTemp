@@ -4,13 +4,16 @@ import Link from "next/link";
 import { inView } from "motion/react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { BrandMark } from "@/components/brand/logo";
-import { ArchFrame, ArchImage } from "@/components/motion/arch";
+import { ArchFrame, ArchImage, archMaskPath } from "@/components/motion/arch";
 
 /* ==========================================================================
    The Colonnade — the homepage collections as an arcade of tall pointed arches.
    Desktop (wide + hover): one row of arches (two rows above MAX_PER_ROW); the arch under the pointer
    or keyboard focus widens (flex-grow), lights up and gilds its outline — all CSS, see colonnade.css.
-   Phones, tablets and touch screens: a horizontal scroll-snap row with a progress hint.
+   Phones, tablets and touch screens: a horizontal scroll-snap row with a progress hint. The arch that
+   settles at the start of the row is "lit" (data-lit): its gilded line climbs to the apex, its photo
+   brightens and the others step back — the touch counterpart of hovering. Photos drift inside their
+   arches while the row is swiped (--col-drift).
    ========================================================================== */
 
 export type ColonnadeItem = {
@@ -52,17 +55,37 @@ function openFactor(n: number): number {
 }
 
 /**
+ * The site's pointed arch as a CSS mask image, built from the same geometry as `.arch-mask`
+ * (archMaskPath), for the gilded ring and the focus line (colonnade.css: --col-arch). Pure maths, so the
+ * server and the client produce the same string.
+ */
+const ARCH_MASK = `url("data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 1000' width='100' height='1000'><path d='${archMaskPath("pointed")}'/></svg>`,
+)}")`;
+
+/**
  * The photo covers a tall arch, so the browser needs the image's width at the arch's HEIGHT
  * (landscape covers are cropped to a central slice). Desktop arch ≤ 42rem tall; tablet arch 40vw wide
- * at 5:7; phone arch 72vw wide at 5:7.
+ * at 5:7; phone arch 72vw wide at 5:7. Screens denser than 2.5x are asked for about 2x: invisible in a
+ * photo behind a veil, but it halves the bytes on most phones.
  */
 function sizesFor(ratio: number): string {
   const r = Number.isFinite(ratio) && ratio > 0 ? ratio : 1.4;
   const desk = Math.round(Math.min(84, Math.max(28, 42 * r)));
   const tab = Math.round(Math.min(110, Math.max(40, 56 * r)));
   const phone = Math.round(Math.min(150, Math.max(72, 101 * r)));
-  return `(min-width: 64rem) ${desk}rem, (min-width: 40rem) ${tab}vw, ${phone}vw`;
+  const dense = (vw: number) => Math.round((vw * 2) / 3);
+  return [
+    `(min-width: 64rem) ${desk}rem`,
+    `(min-width: 40rem) and (min-resolution: 2.5dppx) ${dense(tab)}vw`,
+    `(min-width: 40rem) ${tab}vw`,
+    `(min-resolution: 2.5dppx) ${dense(phone)}vw`,
+    `${phone}vw`,
+  ].join(", ");
 }
+
+/** After the entrance (ms from data-in): the first arch lights only once the row has risen. */
+const LIGHT_AFTER = 1100;
 
 export function ColonnadeArcade({ items, exploreLabel, cursorLabel, hintLabel }: ColonnadeArcadeProps) {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -77,46 +100,134 @@ export function ColonnadeArcade({ items, exploreLabel, cursorLabel, hintLabel }:
 
   // The arches rise in sequence the first time the colonnade comes into view (CSS does the motion).
   // "armed" lowers them only once JavaScript runs, so without it nothing is ever displaced.
+  // Scroll row: progress thumb (transform only), whether there is anything to scroll at all, and which
+  // arch is lit (the one with keyboard focus, else the one whose start edge is nearest the snap line).
   useEffect(() => {
     const stage = stageRef.current;
-    if (!stage) return;
-    stage.setAttribute("data-armed", "");
-    return inView(
-      stage,
-      () => {
-        stage.setAttribute("data-in", "");
-      },
-      { amount: 0.2 },
-    );
-  }, []);
-
-  // Scroll row: progress thumb (transform only) and whether there is anything to scroll at all.
-  useEffect(() => {
     const scroller = scrollerRef.current;
     const hint = hintRef.current;
-    if (!scroller || !hint) return;
+    if (!stage || !scroller || !hint) return;
+    const cells = Array.from(scroller.querySelectorAll<HTMLElement>(".colonnade-cell"));
+    const arcadeQuery = window.matchMedia(ARCADE_QUERY);
+    const reduceQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
+    let lightTimer: ReturnType<typeof setTimeout> | undefined;
+    let canLight = false;
+    /** Which arch is lit: an index, "all" (a row too short to scroll), or null (none; arcade mode). */
+    let lit: number | "all" | null = null;
+    /** The arch holding keyboard focus (focus-visible): it is the lit one while it has focus. */
+    let focused: number | null = null;
+    let rtl = false;
+    let pad = 0;
+
+    const light = (next: number | "all" | null) => {
+      if (next === lit) return;
+      lit = next;
+      cells.forEach((cell, i) => cell.toggleAttribute("data-lit", next === "all" || next === i));
+      stage.toggleAttribute("data-lighting", next !== null);
+    };
+
+    const measure = () => {
+      const style = getComputedStyle(scroller);
+      rtl = style.direction === "rtl";
+      pad = parseFloat(style.paddingInlineStart) || 0;
+    };
+
     const update = () => {
       frame = 0;
+      const arcade = arcadeQuery.matches;
       const max = scroller.scrollWidth - scroller.clientWidth;
-      const scrollable = max > 2 && getComputedStyle(scroller).overflowX !== "visible";
+      const scrollable = !arcade && max > 2;
       hint.toggleAttribute("data-scrollable", scrollable);
-      if (!scrollable) return;
-      // scrollLeft is 0 → −max in RTL (Chromium, Firefox, Safari), 0 → max in LTR.
-      const progress = Math.min(1, Math.abs(scroller.scrollLeft) / max);
-      hint.style.setProperty("--col-f", (scroller.clientWidth / scroller.scrollWidth).toFixed(4));
-      hint.style.setProperty("--col-p", progress.toFixed(4));
+      if (arcade) return light(null);
+      if (scrollable) {
+        // scrollLeft is 0 → −max in RTL (Chromium, Firefox, Safari), 0 → max in LTR.
+        const progress = Math.min(1, Math.abs(scroller.scrollLeft) / max);
+        hint.style.setProperty("--col-f", (scroller.clientWidth / scroller.scrollWidth).toFixed(4));
+        hint.style.setProperty("--col-p", progress.toFixed(4));
+      }
+      // Read every position first, then write (no layout thrash).
+      const box = scroller.getBoundingClientRect();
+      const rects = cells.map((cell) => cell.getBoundingClientRect());
+      if (!reduceQuery.matches) {
+        // Drift: −1 entering from the right … 1 leaving on the left (physical, so RTL needs nothing).
+        const middle = box.left + box.width / 2;
+        rects.forEach((rect, i) => {
+          const t = (rect.left + rect.width / 2 - middle) / (box.width / 2 + rect.width / 2);
+          cells[i].style.setProperty("--col-drift", (-Math.max(-1, Math.min(1, t))).toFixed(3));
+        });
+      }
+      if (!canLight) return light(null);
+      if (!scrollable) return light("all");
+      if (focused !== null) return light(focused);
+      const line = rtl ? box.right - pad : box.left + pad;
+      let best = -1;
+      let bestDistance = Infinity;
+      rects.forEach((rect, i) => {
+        const distance = Math.abs((rtl ? rect.right : rect.left) - line);
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          best = i;
+        }
+      });
+      light(best);
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
     };
+    const remeasure = () => {
+      measure();
+      schedule();
+    };
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target as HTMLElement;
+      const cell = target.closest<HTMLElement>(".colonnade-cell");
+      const i = cell ? cells.indexOf(cell) : -1;
+      focused = i >= 0 && target.matches(":focus-visible") ? i : null;
+      // The browser leaves a half-visible arch where it is: bring the focused one fully into the row.
+      if (cell && focused !== null && !arcadeQuery.matches) {
+        cell.scrollIntoView({ block: "nearest", inline: "start", behavior: reduceQuery.matches ? "auto" : "smooth" });
+      }
+      schedule();
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      if (scroller.contains(event.relatedTarget as Node | null)) return;
+      focused = null;
+      schedule();
+    };
+
+    stage.setAttribute("data-armed", "");
+    measure();
     update();
+    const stopInView = inView(
+      stage,
+      () => {
+        stage.setAttribute("data-in", "");
+        // Reduced motion: nothing rises, so there is nothing to wait for.
+        lightTimer = setTimeout(
+          () => {
+            canLight = true;
+            schedule();
+          },
+          reduceQuery.matches ? 0 : LIGHT_AFTER,
+        );
+      },
+      { amount: 0.2 },
+    );
     scroller.addEventListener("scroll", schedule, { passive: true });
-    const ro = new ResizeObserver(schedule);
+    scroller.addEventListener("focusin", onFocusIn);
+    scroller.addEventListener("focusout", onFocusOut);
+    arcadeQuery.addEventListener("change", remeasure);
+    const ro = new ResizeObserver(remeasure);
     ro.observe(scroller);
     return () => {
+      stopInView();
+      clearTimeout(lightTimer);
       cancelAnimationFrame(frame);
       scroller.removeEventListener("scroll", schedule);
+      scroller.removeEventListener("focusin", onFocusIn);
+      scroller.removeEventListener("focusout", onFocusOut);
+      arcadeQuery.removeEventListener("change", remeasure);
       ro.disconnect();
     };
   }, []);
@@ -125,7 +236,12 @@ export function ColonnadeArcade({ items, exploreLabel, cursorLabel, hintLabel }:
   let index = 0;
 
   return (
-    <div ref={stageRef} className="colonnade-stage" data-rows={rows.length}>
+    <div
+      ref={stageRef}
+      className="colonnade-stage"
+      data-rows={rows.length}
+      style={{ "--col-arch": ARCH_MASK } as CSSProperties}
+    >
       <div ref={scrollerRef} className="colonnade-scroller">
         {rows.map((row, r) => {
           const open = openFactor(row.length);

@@ -4,10 +4,11 @@
    counter rolls to its number and the molten head of the progress line sits right under it.
 
    Sizes live in custom properties on the section so CSS can estimate the scroll runway before any
-   JavaScript runs (no layout shift on hydration); the component then sets the exact pixel values:
+   JavaScript runs (no layout shift on hydration); the component then sets the exact pixel value:
      --fs-n         number of pieces (inline style)
      --fs-travel    how far the strip moves, px (set by JS; CSS estimate until then)
-     --fs-head-out  phones/tablets: height of the heading, which scrolls away before the stage pins */
+   The runway is a real element after the stage (.fs-runway), so the section's height is plain flow
+   (heading + pinned screen + runway) and never depends on JavaScript measuring the heading. */
 
 @layer components {
   .fs-section {
@@ -23,7 +24,11 @@
       var(--fs-n, 1) * var(--fs-card) + (var(--fs-n, 1) - 1) * var(--fs-gap) + 2 * var(--fs-edge) - 100vw
     );
     position: relative;
-    height: calc(var(--fs-head-out, 0px) + 100svh + var(--fs-travel, var(--fs-travel-estimate)) + var(--fs-hold));
+  }
+  /* The scroll distance the pinned screen stays for: the strip's travel plus a beat on the last piece. */
+  .fs-runway {
+    height: calc(var(--fs-travel, var(--fs-travel-estimate)) + var(--fs-hold));
+    pointer-events: none;
   }
   @media (min-width: 40rem) {
     .fs-section {
@@ -48,16 +53,14 @@
   }
 
   /* ---- Stage ----------------------------------------------------------------------------------- */
-  /* Phones/tablets: [heading][100svh body]; pinned with the heading scrolled out above the top.
-     Desktop: one 100svh screen, heading included. */
+  /* Phones/tablets: the stage box dissolves (display: contents), so the heading scrolls by in the flow
+     and the 100svh body pins on its own. Desktop: one pinned 100svh screen, heading included. */
   .fs-stage {
-    position: sticky;
-    top: calc(var(--fs-head-out, 0px) * -1);
-    display: flex;
-    flex-direction: column;
+    display: contents;
   }
   .fs-body {
-    position: relative;
+    position: sticky;
+    top: 0;
     display: flex;
     flex-direction: column;
     height: 100svh;
@@ -65,9 +68,15 @@
   }
   @media (min-width: 64rem) {
     .fs-stage {
+      position: sticky;
+      top: 0;
+      display: flex;
+      flex-direction: column;
       height: 100svh;
     }
     .fs-body {
+      position: relative;
+      top: auto;
       flex: 1 1 0;
       min-height: 0;
       height: auto;
@@ -95,35 +104,70 @@
     list-style: none;
   }
 
-  /* The lamp: warm light on the wall behind the piece in focus. Placed with a transform (physical px). */
+  /* The lamp: warm light on the wall behind the piece in focus. A zero-size anchor that Motion places
+     (x, y: physical px) on the centre of the lit arch; it carries a wide wall wash and, closer in, a
+     blurred halo in the shape of the niche itself, so the arch seems to glow from within. */
   .fs-lamp {
     position: absolute;
-    top: 50%;
+    top: 0;
     left: 0;
-    width: calc(var(--fs-card) * 2.6);
-    height: calc(var(--fs-card) * 2.1);
-    margin-top: calc(var(--fs-card) * -1.05);
-    margin-left: calc(var(--fs-card) * -1.3);
+    width: 0;
+    height: 0;
     pointer-events: none;
+    will-change: transform, opacity;
+    --fs-arch-h: calc(var(--fs-card) / var(--fs-ratio));
+  }
+  .fs-lamp-wash {
+    position: absolute;
+    left: calc(var(--fs-card) * -1.4);
+    top: calc(var(--fs-arch-h) * -0.8);
+    width: calc(var(--fs-card) * 2.8);
+    height: calc(var(--fs-arch-h) * 1.6);
     background: radial-gradient(
       closest-side,
-      color-mix(in oklab, var(--color-gold) 15%, transparent),
-      color-mix(in oklab, var(--color-gold) 12.5%, transparent) 20%,
-      color-mix(in oklab, var(--color-gold) 8%, transparent) 40%,
-      color-mix(in oklab, var(--color-gold) 4.5%, transparent) 60%,
-      color-mix(in oklab, var(--color-gold) 1.5%, transparent) 80%,
+      color-mix(in oklab, var(--color-gold) 14%, transparent),
+      color-mix(in oklab, var(--color-gold) 10%, transparent) 30%,
+      color-mix(in oklab, var(--color-gold) 5%, transparent) 60%,
+      color-mix(in oklab, var(--color-gold) 1.5%, transparent) 85%,
       transparent
     );
-    will-change: transform, opacity;
   }
-  html.light .fs-lamp {
+  .fs-lamp-halo {
+    position: absolute;
+    left: calc(var(--fs-card) * -0.6);
+    top: calc(var(--fs-arch-h) * -0.54);
+    width: calc(var(--fs-card) * 1.2);
+    height: calc(var(--fs-arch-h) * 1.08);
+    filter: blur(calc(var(--fs-card) * 0.075));
+  }
+  .fs-lamp-halo > span {
+    position: absolute;
+    inset: 0;
+    /* Hottest at the crown, as if lit from above, fading down the jambs. */
+    background: linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--color-molten) 34%, transparent),
+      color-mix(in oklab, var(--color-gold) 20%, transparent) 38%,
+      color-mix(in oklab, var(--color-gold) 7%, transparent) 75%,
+      transparent
+    );
+  }
+  html.light .fs-lamp-wash {
     background: radial-gradient(
       closest-side,
       color-mix(in oklab, var(--color-gold) 20%, transparent),
-      color-mix(in oklab, var(--color-gold) 15.5%, transparent) 20%,
-      color-mix(in oklab, var(--color-gold) 10%, transparent) 40%,
-      color-mix(in oklab, var(--color-gold) 5.5%, transparent) 60%,
-      color-mix(in oklab, var(--color-gold) 2%, transparent) 80%,
+      color-mix(in oklab, var(--color-gold) 14%, transparent) 30%,
+      color-mix(in oklab, var(--color-gold) 7%, transparent) 60%,
+      color-mix(in oklab, var(--color-gold) 2%, transparent) 85%,
+      transparent
+    );
+  }
+  html.light .fs-lamp-halo > span {
+    background: linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--color-gold) 42%, transparent),
+      color-mix(in oklab, var(--color-gold) 24%, transparent) 38%,
+      color-mix(in oklab, var(--color-gold) 8%, transparent) 75%,
       transparent
     );
   }
@@ -132,15 +176,6 @@
   .fs-card {
     flex: none;
     width: var(--fs-card);
-  }
-  /* Reduced-motion grid: half-lit lines, every other piece a step lower (on two columns and up). */
-  .fs-card-static {
-    --lit: 0.35;
-  }
-  @media (min-width: 40rem) {
-    .fs-card-static:nth-child(even) {
-      translate: 0 2rem;
-    }
   }
   .fs-card[data-odd] {
     translate: 0 var(--fs-rhythm);
@@ -172,9 +207,9 @@
     pointer-events: none;
     transition: opacity 0.6s var(--ease-luxe);
   }
-  /* On pearl a full-strength veil turns photos milky: a lighter one reads as "out of the light". */
+  /* On pearl too, out of the light means in shade (a milky veil read as "disabled"): a lighter shadow. */
   html.light .fs-veil {
-    background: color-mix(in oklab, var(--color-pearl) 66%, transparent);
+    background: color-mix(in oklab, var(--color-on-gold) 48%, transparent);
   }
   /* The niche's hairline brightens to molten under the lamp (--lit 0…1, set by Motion). */
   .fs-card .arch-outline-svg {
@@ -277,11 +312,35 @@
   .fs-link:focus-visible .arch-media {
     scale: 1.06;
   }
+  /* Keyboard focus follows the niche instead of a box: the hairline doubles in weight and burns molten
+     (with a glow), the title gilds and its rule draws. Forced visible even mid-entrance. */
+  .fs-link:focus-visible {
+    outline: none;
+  }
+  .fs-link:focus-visible .arch-outline {
+    opacity: 1 !important;
+  }
   .fs-link:focus-visible .arch-outline-svg {
+    --arch-stroke: 2px;
     color: var(--color-molten);
+    filter: drop-shadow(0 0 5px color-mix(in oklab, var(--color-molten) 55%, transparent));
   }
   html.light .fs-link:focus-visible .arch-outline-svg {
     color: var(--color-gold-dark);
+    filter: drop-shadow(0 0 4px color-mix(in oklab, var(--color-gold) 45%, transparent));
+  }
+  .fs-link:focus-visible .fs-caption .fs-title {
+    color: var(--color-gold-light);
+  }
+  .fs-link:focus-visible .fs-rule {
+    width: 3.5rem;
+    height: 2px;
+  }
+  /* Forced colours flatten the molten line and drop its glow: give focus back a plain outline there. */
+  @media (forced-colors: active) {
+    .fs-link:focus-visible {
+      outline: 2px solid CanvasText;
+    }
   }
   @media (hover: hover) {
     /* A slow lean into the photo, slower than the generic arch hover. */
@@ -431,6 +490,112 @@
     .fs-foot {
       padding-inline: calc(max(var(--fs-pad), (100% - 92rem) / 2 + var(--fs-pad)) + var(--fs-card) / 2);
       padding-block: 0.5rem 1.75rem;
+    }
+  }
+
+  /* ---- Reduced motion: the same markup stands still as a grid ------------------------------------
+     Switched here rather than in React so the server HTML and the first client render match. The
+     component stops writing motion under the same query; the !important rules also beat any inline
+     transform Motion may already have written. Nothing is hidden, nothing moves. */
+  @media (prefers-reduced-motion: reduce) {
+    .fs-section {
+      padding-bottom: 6rem;
+    }
+    .fs-runway {
+      display: none;
+    }
+    .fs-stage {
+      position: relative;
+      top: auto;
+      height: auto;
+    }
+    .fs-body {
+      position: relative;
+      top: auto;
+      flex: none;
+      height: auto;
+      padding-top: 3.5rem;
+    }
+    .fs-viewport {
+      display: block;
+      flex: none;
+      overflow: visible;
+    }
+    .fs-track {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 3rem 1rem;
+      width: auto;
+      transform: none !important;
+    }
+    .fs-card {
+      width: auto;
+    }
+    .fs-card[data-odd] {
+      translate: none;
+    }
+    .fs-sway,
+    .fs-media {
+      transform: none !important;
+    }
+    .fs-media {
+      inset-inline: 0;
+    }
+    .fs-veil {
+      opacity: 0 !important;
+    }
+    .fs-caption {
+      opacity: 1 !important;
+    }
+    .fs-caption-inner,
+    .fs-rule {
+      transition: none;
+    }
+    /* Narrow grid columns: never cut a piece's name short — smaller type, no line clamp. */
+    .fs-caption .fs-title {
+      display: block;
+      overflow: visible;
+      -webkit-line-clamp: unset;
+      line-clamp: none;
+      font-size: 1.2rem;
+      line-height: 1.12;
+    }
+    :lang(ar) .fs-caption .fs-title {
+      font-size: 1.3rem;
+      line-height: 1.5;
+    }
+    .fs-lamp,
+    .fs-foot,
+    .fs-section [data-featured-counter] {
+      display: none !important;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) and (min-width: 40rem) {
+    .fs-track {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4rem 1.5rem;
+    }
+    /* Every other piece a step lower, like the strip's rhythm. */
+    .fs-card:nth-child(even) {
+      translate: 0 2rem;
+    }
+    .fs-caption .fs-title {
+      font-size: 1.4rem;
+    }
+    :lang(ar) .fs-caption .fs-title {
+      font-size: 1.5rem;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) and (min-width: 64rem) {
+    .fs-track {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 4.5rem 2rem;
+    }
+    .fs-caption .fs-title {
+      font-size: clamp(1.3rem, 1.5vw, 1.85rem);
+    }
+    :lang(ar) .fs-caption .fs-title {
+      font-size: clamp(1.4rem, 1.65vw, 2rem);
     }
   }
 }

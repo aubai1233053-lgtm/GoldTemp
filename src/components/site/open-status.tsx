@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useI18n } from "@/components/providers";
 import { baghdadNow, formatTime, isOpenAt } from "@/lib/hours";
 import type { OpeningHour } from "@/lib/types";
@@ -64,4 +64,43 @@ export function useBaghdadDay(): number | null {
 export function useBaghdadMinutes(): number | null {
   const minute = useMinuteKey();
   return minute === null ? null : baghdadNow(new Date(minute * 60_000)).minutes;
+}
+
+/**
+ * The store map's Google frame (kept here with the other live store pieces). It marks its niche
+ * `data-armed` once JavaScript runs and `data-loaded` once the map document has arrived, so the
+ * emblem waiting in the niche fades and the map pours in; a frame that navigated before hydration
+ * (a cross-origin document can no longer be read) counts as loaded. Without JavaScript the map is
+ * simply there.
+ */
+export function StoreMapFrame({ title, src, className }: { title: string; src: string; className?: string }) {
+  const ref = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => {
+    const frame = ref.current;
+    const niche = frame?.parentElement;
+    if (!frame || !niche) return;
+    const loaded = () => niche.setAttribute("data-loaded", "");
+    try {
+      const href = frame.contentWindow?.location.href;
+      if (href && href !== "about:blank") loaded();
+    } catch {
+      loaded();
+    }
+    niche.setAttribute("data-armed", "");
+    frame.addEventListener("load", loaded);
+    return () => frame.removeEventListener("load", loaded);
+  }, []);
+
+  return (
+    <iframe
+      ref={ref}
+      title={title}
+      src={src}
+      className={className}
+      loading="lazy"
+      referrerPolicy="no-referrer-when-downgrade"
+      allowFullScreen
+    />
+  );
 }

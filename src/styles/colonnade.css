@@ -8,8 +8,9 @@
        with the names set vertically. The arch under the pointer, or with keyboard focus, widens
        (flex-grow) while the others narrow; its photo brightens and slowly zooms, its name and count
        slide up, a gilded line draws from both feet to the apex and light spills onto the floor.
-   Everything interactive is CSS (works without JavaScript). JavaScript only arms the entrance (the
-   arches rise in sequence once) and drives the scroll hint.
+   Everything interactive on the arcade is CSS (works without JavaScript). JavaScript arms the entrance
+   (the arches rise in sequence once), drives the scroll hint, lights the arch that settles at the start
+   of the scroll row or holds keyboard focus (data-lit) and sets --col-arch, the site's arch as a mask image (archMaskPath).
    Rules live in @layer components so Tailwind utilities passed through className still win. */
 
 @keyframes colonnade-tip {
@@ -39,8 +40,7 @@
 
 @layer components {
   .colonnade-stage {
-    /* Same arch as .arch-mask in motion-arch.css (archMaskPath("pointed")); keep the two in sync. */
-    --col-arch: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 1000' width='100' height='1000'%3E%3Cpath d='M0,1000 L0,56 C0,44.12 4.92,32.76 13.59,24.63 C24.35,14.55 36.64,6.23 50,0 C63.36,6.23 75.65,14.55 86.41,24.63 C95.08,32.76 100,44.12 100,56 L100,1000 Z'/%3E%3C/svg%3E");
+    /* --col-arch (the arch as a mask image) is set inline by colonnade-arcade.tsx from archMaskPath(). */
     --col-gap: 0.875rem;
     --col-pad: 1.25rem;
     --col-dir: 1;
@@ -160,13 +160,15 @@
     background: color-mix(in oklab, var(--color-night) 48%, transparent);
     opacity: 0;
   }
-  /* Ground for the name and count. */
+  /* Ground for the name and count: dark enough for pearl and gold type over the brightest cover (a
+     white ring, a polished band) once the veil lifts. */
   .colonnade-foot {
     background: linear-gradient(
       to top,
-      color-mix(in oklab, var(--color-night) 90%, transparent) 0%,
-      color-mix(in oklab, var(--color-night) 55%, transparent) 24%,
-      transparent 58%
+      color-mix(in oklab, var(--color-night) 92%, transparent) 0%,
+      color-mix(in oklab, var(--color-night) 76%, transparent) 20%,
+      color-mix(in oklab, var(--color-night) 40%, transparent) 38%,
+      transparent 60%
     );
   }
   /* Warm light rising from the threshold of the open arch. */
@@ -235,6 +237,10 @@
     align-items: flex-start;
     padding: 1.25rem 1.25rem 1.4rem;
     text-align: start;
+    /* A soft local shadow under the type, for covers with light right at the foot. */
+    text-shadow:
+      0 1px 1px color-mix(in oklab, var(--color-night) 40%, transparent),
+      0 0 1.4rem color-mix(in oklab, var(--color-night) 70%, transparent);
     pointer-events: none;
   }
   .colonnade-count {
@@ -259,12 +265,15 @@
     font-size: 1.8rem;
   }
   .colonnade-explore {
-    display: none;
+    display: inline-flex;
     align-items: center;
     gap: 0.75rem;
-    margin-top: 1.1rem;
+    margin-top: 0.8rem;
     font-size: 0.875rem;
     color: color-mix(in oklab, var(--color-pearl) 82%, transparent);
+    transition:
+      opacity 0.6s var(--ease-luxe),
+      transform 0.8s var(--ease-luxe);
   }
   :lang(ar) .colonnade-explore {
     font-size: 0.9375rem;
@@ -387,7 +396,9 @@
   .colonnade-floor {
     position: absolute;
     top: 100%;
-    inset-inline: -20%;
+    /* Scroll row: no wider than the gap around the arch, so the last arch's light stays inside the
+       row's end padding and never lengthens the scroll (the arcade widens it below). */
+    inset-inline: calc(var(--col-gap) * -1);
     height: 2.5rem;
     pointer-events: none;
     background: radial-gradient(50% 100% at 50% 0%, color-mix(in oklab, var(--color-molten) 28%, transparent), transparent 80%);
@@ -445,12 +456,88 @@
   }
 
   /* ==========================================================================
+     Scroll row: the lit arch — the one settled at the start of the row (data-lit, set by JavaScript
+     once the row has risen). Its gilded line climbs to the apex, its photo wakes, the others step back.
+     ========================================================================== */
+
+  @media not all and (min-width: 64rem) and (hover: hover) {
+    /* While the row rises the labels wait; then only the lit arch says "Explore". */
+    .colonnade-stage[data-armed]:not([data-lighting]) .colonnade-explore {
+      opacity: 0;
+    }
+    .colonnade-stage[data-lighting] .colonnade-cell:not([data-lit]) {
+      & .colonnade-shade {
+        opacity: 0.75;
+      }
+      & .colonnade-explore {
+        opacity: 0;
+        transform: translate3d(0, 0.45rem, 0);
+        transition-duration: 0.3s;
+      }
+    }
+
+    .colonnade-cell[data-lit] {
+      & .colonnade-veil {
+        opacity: 0;
+      }
+      & .colonnade-glow {
+        opacity: 1;
+      }
+      & .colonnade-mark {
+        opacity: 0.45;
+      }
+      & .arch-media {
+        scale: 1.05;
+        transition-duration: 2.4s;
+      }
+      & .colonnade-explore {
+        transition-delay: 0.25s;
+      }
+      & .colonnade-explore-line {
+        transform: none;
+        transition-delay: 0.45s;
+      }
+      & .colonnade-ring {
+        opacity: 1;
+        clip-path: inset(-3px -3px 0 -3px);
+        transition:
+          clip-path 1.15s var(--ease-pour) 0.05s,
+          opacity 0.2s linear;
+      }
+      & .colonnade-tip {
+        transform: none;
+        transition: transform 1.15s var(--ease-pour) 0.05s;
+      }
+      & .colonnade-tip-light {
+        animation: colonnade-tip 1.2s linear 0.05s both;
+      }
+      & .colonnade-floor {
+        opacity: 1;
+      }
+    }
+  }
+
+  /* Swiping: each photo drifts against its arch, like a room seen through a window as you walk past.
+     --col-drift (−1 … 1, set per arch by JavaScript from its distance to the middle of the row) moves
+     the media layer, widened so its edges never show; the covers are landscape, so this costs no extra
+     image pixels. JavaScript rather than a CSS view timeline, which Chromium gets wrong in RTL. */
+  @media not all and (min-width: 64rem) and (hover: hover) {
+    @media (prefers-reduced-motion: no-preference) {
+      .colonnade-frame .arch-media {
+        inset-inline: -9%;
+        translate: calc(var(--col-drift, 0) * 7%) 0;
+      }
+    }
+  }
+
+  /* ==========================================================================
      Arcade (wide screens with a hovering pointer)
      ========================================================================== */
 
   @media (min-width: 64rem) and (hover: hover) {
     .colonnade-stage {
-      --col-h: clamp(26rem, 68vh, 42rem);
+      /* Tall, but heading and arcade still share one 900px-high screen. */
+      --col-h: clamp(26rem, 66vh, 42rem);
       --col-floor: 2.75rem;
     }
     .colonnade-stage:not([data-rows="1"]) {
@@ -462,7 +549,10 @@
       gap: 2.5rem;
       max-width: 92rem;
       margin-inline: auto;
-      overflow: visible;
+      /* Vertical overflow stays visible (focus line, floor light); the floor light of an edge arch must
+         not widen the page. */
+      overflow-x: clip;
+      overflow-y: visible;
       scroll-snap-type: none;
       padding: 0.75rem var(--col-pad) 0;
     }
@@ -514,6 +604,9 @@
     .colonnade-arch {
       padding-inline: calc(var(--col-gap) / 2);
     }
+    .colonnade-floor {
+      inset-inline: -20%;
+    }
     .colonnade-rise {
       --col-rise-delay: calc(var(--i, 0) * 0.08s);
       aspect-ratio: auto;
@@ -547,7 +640,7 @@
       font-size: clamp(1.9rem, 0.9rem + 1.45vw, 2.6rem);
     }
     .colonnade-explore {
-      display: inline-flex;
+      margin-top: 1.1rem;
     }
 
     /* Open: the arch under the pointer — or the focused one while nothing is hovered. */
@@ -640,6 +733,17 @@
     }
     .colonnade-stage[data-in] .colonnade-hint-arrow {
       animation: none;
+    }
+    /* The lit arch: its line simply appears (no climb, no travelling tip), the label only fades. */
+    .colonnade-cell[data-lit] .colonnade-ring {
+      transition: opacity 0.2s linear;
+    }
+    .colonnade-cell[data-lit] .colonnade-tip {
+      display: none;
+    }
+    .colonnade-explore {
+      transform: none !important;
+      transition: opacity 0.2s linear !important;
     }
   }
 
