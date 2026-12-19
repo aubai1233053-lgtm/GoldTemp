@@ -335,40 +335,6 @@ html.light {
     color: transparent;
   }
 
-  /* Metallic type with a slow band of light travelling across it. */
-  .text-molten {
-    background-image: linear-gradient(
-      100deg,
-      var(--color-gold-dark) 0%,
-      var(--color-gold) 22%,
-      var(--color-molten) 32%,
-      #fff6dc 36%,
-      var(--color-molten) 40%,
-      var(--color-gold) 52%,
-      var(--color-gold-dark) 74%,
-      var(--color-gold) 100%
-    );
-    background-size: 250% 100%;
-    background-position: 100% 0;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    animation: gild-sweep 6s var(--ease-pour) infinite;
-  }
-  html.light .text-molten {
-    background-image: linear-gradient(
-      100deg,
-      var(--color-gold-dark) 0%,
-      #a8833f 22%,
-      #c9a24f 32%,
-      #e9c97a 36%,
-      #c9a24f 40%,
-      #a8833f 52%,
-      var(--color-gold-dark) 74%,
-      #a8833f 100%
-    );
-  }
-
   .btn {
     position: relative;
     display: inline-flex;
@@ -687,6 +653,42 @@ html.light {
 }
 
 @layer utilities {
+  /* Declared in the utilities layer, after Tailwind's generated colour utility of the same name
+     (from --color-molten), so the metallic fill wins over a flat colour. */
+  /* Metallic type with a slow band of light travelling across it. */
+  .text-molten {
+    background-image: linear-gradient(
+      100deg,
+      var(--color-gold-dark) 0%,
+      var(--color-gold) 22%,
+      var(--color-molten) 32%,
+      #fff6dc 36%,
+      var(--color-molten) 40%,
+      var(--color-gold) 52%,
+      var(--color-gold-dark) 74%,
+      var(--color-gold) 100%
+    );
+    background-size: 250% 100%;
+    background-position: 100% 0;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: gild-sweep 6s var(--ease-pour) infinite;
+  }
+  html.light .text-molten {
+    background-image: linear-gradient(
+      100deg,
+      var(--color-gold-dark) 0%,
+      #a8833f 22%,
+      #c9a24f 32%,
+      #e9c97a 36%,
+      #c9a24f 40%,
+      #a8833f 52%,
+      var(--color-gold-dark) 74%,
+      #a8833f 100%
+    );
+  }
+
   .grain {
     /* no-op kept so existing classNames stay valid */
   }

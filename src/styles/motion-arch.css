@@ -1,1 +1,163 @@
-/* motion-arch — see DESIGN.md for the owner of this file. */
+/* motion-arch — owner: arch. Companion of src/components/motion/arch.tsx (ArchFrame, ArchImage, archPath).
+
+   Reusable arch masks: put one on any element to give it an arch top that stays in proportion with the
+   element's WIDTH, whatever its height (anything from a wide 16:9 to a 1:10 sliver is covered).
+     .arch-mask         pointed four-centred (Abbasid) arch, rise 0.56 × width
+     .arch-mask-round   semicircle, rise 0.5 × width
+   How: an SVG mask 100 × 1000 (the arch, then straight sides down to y = 1000) sized `100% auto` and
+   pinned to the top, so it scales with the width only. The paths come from archMaskPath() in arch.tsx —
+   regenerate them there if the geometry ever changes, so masks, outlines and archPath() stay identical.
+
+   ArchFrame parts (stable class names you may target):
+     .arch-frame         root (position: relative) — size it with your own classes
+     .arch-window        the masked photo area; placeholder fill = --arch-fill (default ink-2)
+     .arch-layer         motion layer (reveal zoom, parallax) — do not style its transform
+     .arch-media         wrapper around the media, made for hover zooms:
+                         className="group …" + "group-hover:[&_.arch-media]:scale-[1.04]" (scale transitions)
+     .arch-outline-svg   the hairline; stroke = currentColor (recolour with text-*), width = --arch-stroke
+     .arch-hover-zoom    opt-in class for the frame (or a .group around it): slow zoom + brighter line on
+                         hover / keyboard focus, on hover-capable devices only */
+
+@layer components {
+  .arch-mask,
+  .arch-mask-round {
+    -webkit-mask-size: 100% auto;
+    mask-size: 100% auto;
+    -webkit-mask-position: center top;
+    mask-position: center top;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+  }
+  .arch-mask {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 1000' width='100' height='1000'%3E%3Cpath d='M0,1000 L0,56 C0,44.12 4.92,32.76 13.59,24.63 C24.35,14.55 36.64,6.23 50,0 C63.36,6.23 75.65,14.55 86.41,24.63 C95.08,32.76 100,44.12 100,56 L100,1000 Z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 1000' width='100' height='1000'%3E%3Cpath d='M0,1000 L0,56 C0,44.12 4.92,32.76 13.59,24.63 C24.35,14.55 36.64,6.23 50,0 C63.36,6.23 75.65,14.55 86.41,24.63 C95.08,32.76 100,44.12 100,56 L100,1000 Z'/%3E%3C/svg%3E");
+  }
+  .arch-mask-round {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 1000' width='100' height='1000'%3E%3Cpath d='M0,1000 L0,50 C0,36.74 5.27,24.02 14.64,14.64 C24.02,5.27 36.74,0 50,0 C63.26,0 75.98,5.27 85.36,14.64 C94.73,24.02 100,36.74 100,50 L100,1000 Z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 1000' width='100' height='1000'%3E%3Cpath d='M0,1000 L0,50 C0,36.74 5.27,24.02 14.64,14.64 C24.02,5.27 36.74,0 50,0 C63.26,0 75.98,5.27 85.36,14.64 C94.73,24.02 100,36.74 100,50 L100,1000 Z'/%3E%3C/svg%3E");
+  }
+
+  /* ---- ArchFrame ------------------------------------------------------------------------------ */
+
+  .arch-frame {
+    position: relative;
+  }
+
+  .arch-window {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background-color: var(--arch-fill, var(--color-ink-2));
+  }
+
+  .arch-layer {
+    position: absolute;
+    inset: 0;
+  }
+
+  .arch-media {
+    position: absolute;
+    inset: 0;
+    transition:
+      scale 1.2s var(--ease-luxe),
+      translate 1.2s var(--ease-luxe),
+      filter 1.2s var(--ease-luxe);
+  }
+
+  /* Light riding the rising edge of the unveil, like the surface of poured gold. */
+  .arch-gleam {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 100%;
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--color-molten) 90%, transparent) 0,
+      color-mix(in oklab, var(--color-molten) 38%, transparent) 2px,
+      color-mix(in oklab, var(--color-molten) 12%, transparent) 2.5rem,
+      transparent 7rem
+    );
+    mix-blend-mode: screen;
+  }
+
+  .arch-outline {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .arch-outline-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    /* The path runs past the bottom on purpose (aspect-locked sides): cut it at the frame's bottom only. */
+    clip-path: inset(-6px -6px 0 -6px);
+    color: color-mix(in oklab, var(--color-gold) 72%, transparent);
+    transition: color var(--dur-fast) var(--ease-luxe);
+  }
+  html.light .arch-outline-svg {
+    color: color-mix(in oklab, var(--color-gold) 62%, var(--color-gold-dark));
+  }
+
+  .arch-outline-line,
+  .arch-outline-tip {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: var(--arch-stroke, 1px);
+    stroke-linejoin: miter;
+    stroke-miterlimit: 10;
+  }
+
+  /* The hot tip leading the line while it draws. */
+  .arch-outline-tip {
+    stroke: var(--color-molten);
+    stroke-width: calc(var(--arch-stroke, 1px) * 1.6);
+    filter: drop-shadow(0 0 3px color-mix(in oklab, var(--color-molten) 85%, transparent));
+  }
+  html.light .arch-outline-tip {
+    stroke: #c99a3e;
+    filter: drop-shadow(0 0 3px color-mix(in oklab, #e8b850 70%, transparent));
+  }
+
+  /* ---- Opt-in hover ---------------------------------------------------------------------------- */
+
+  @media (hover: hover) {
+    .arch-hover-zoom:hover .arch-media,
+    .arch-hover-zoom:focus-within .arch-media,
+    .group:hover .arch-hover-zoom .arch-media,
+    .group:focus-visible .arch-hover-zoom .arch-media {
+      scale: 1.045;
+    }
+    .arch-hover-zoom:hover .arch-outline-svg,
+    .arch-hover-zoom:focus-within .arch-outline-svg,
+    .group:hover .arch-hover-zoom .arch-outline-svg,
+    .group:focus-visible .arch-hover-zoom .arch-outline-svg {
+      color: var(--color-gold);
+    }
+  }
+
+  /* ---- Reduced motion: the final state, even before JavaScript has run -------------------------- */
+
+  @media (prefers-reduced-motion: reduce) {
+    .arch-window[data-reveal] {
+      clip-path: none !important;
+    }
+    .arch-layer {
+      transform: none !important;
+    }
+    .arch-outline[data-reveal] {
+      opacity: 1 !important;
+    }
+    .arch-gleam,
+    .arch-outline-tip {
+      display: none;
+    }
+    .arch-media {
+      transition: none;
+      scale: none !important;
+    }
+  }
+}

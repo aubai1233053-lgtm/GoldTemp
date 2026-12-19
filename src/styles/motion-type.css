@@ -1,1 +1,205 @@
-/* motion-type — see DESIGN.md for the owner of this file. */
+/* motion-type — SplitReveal, ScrollFill, Marquee, Reveal / ImageReveal (owner: type).
+   Rules live in @layer components so Tailwind utilities passed through className still win. */
+
+/* Failsafe: content hidden for its entrance shows itself if hydration never happens (a script that was
+   blocked or failed to load). Components drop the hook (data-split="ssr", data-fill-pending,
+   data-reveal-pending) as soon as they mount, which cancels it. Without JavaScript at all, the
+   layout's <noscript> rule for [data-reveal] already wins. */
+@keyframes motion-type-failsafe {
+  to {
+    opacity: 1;
+    transform: none;
+    clip-path: none;
+  }
+}
+
+@layer components {
+  /* ---------------------------------------------------------------- SplitReveal
+     Each word sits in an inline-block mask. The mask is padded (and pulled back with negative
+     margins, so the line box does not change) far enough that Ruqaa ascenders, Arabic marks,
+     Bodoni italics and descenders are never clipped once the word has risen. */
+  .split-reveal {
+    --sr-pad: 0.32em;
+    --sr-pad-x: 0.14em;
+    --sr-rot: 5deg;
+  }
+  /* Ruqaa reaches much higher and lower than its line box: Arabic runs get a deeper mask. */
+  .sr-run[dir="rtl"] {
+    --sr-pad: 0.5em;
+  }
+
+  .sr-mask {
+    display: inline-block;
+    overflow: hidden;
+    /* clip (not a scroll container) keeps the inline-block on the text baseline. */
+    overflow: clip;
+    padding-block: var(--sr-pad);
+    margin-block: calc(var(--sr-pad) * -1);
+    padding-inline: var(--sr-pad-x);
+    margin-inline: calc(var(--sr-pad-x) * -1);
+  }
+
+  .sr-word {
+    --sr-turn: var(--sr-rot);
+    display: inline-block;
+    /* Keeps the word's trailing space (see buildContent in split-reveal.tsx). */
+    white-space: pre;
+    /* Hidden: one full word height plus both paddings below the mask, so no ink peeks out. */
+    transform: translate3d(0, calc(100% + 2 * var(--sr-pad)), 0) rotate(var(--sr-turn));
+    transform-origin: 0% 100%;
+  }
+  /* Mirrored for right-to-left words (each run of words carries its own dir, see split-reveal.tsx). */
+  .sr-word:dir(rtl) {
+    --sr-turn: calc(var(--sr-rot) * -1);
+    transform-origin: 100% 100%;
+  }
+
+  .split-reveal[data-split="in"] .sr-word {
+    transform: none;
+    transition: transform var(--sr-dur, 1s) var(--ease-luxe)
+      calc(var(--sr-delay, 0s) + var(--sr-i, 0) * var(--sr-stagger, 0.07s));
+  }
+
+  .split-reveal[data-split="ssr"] .sr-word {
+    animation: motion-type-failsafe 0.01s linear 5s forwards;
+  }
+
+  /* Emphasised words: the <em> keeps .text-molten (and emClassName), but text inside transformed
+     descendants is not part of its background-clip:text mask, so each word paints the metal itself.
+     The mask in between only relays the em's gradient (parked outside its box, so it paints nothing
+     there); the word clips it to its glyphs. Colour is inherited untouched, so the words look exactly
+     like <Emphasis>. The band of light is staggered word to word and reads as one sweep. */
+  .sr-mask--em {
+    background-image: inherit;
+    background-size: inherit;
+    background-repeat: no-repeat;
+    background-position: -300vw 0;
+  }
+  .sr-word--em {
+    background-image: inherit;
+    background-size: inherit;
+    background-repeat: repeat;
+    background-position: 100% 0;
+    -webkit-background-clip: text;
+    background-clip: text;
+  }
+  .split-reveal:not([data-split="ssr"]) .sr-word--em {
+    /* Same travelling band as .text-molten (globals.css). */
+    animation: gild-sweep 6s var(--ease-pour) infinite;
+    animation-delay: calc(var(--sr-k, 0) * 0.32s);
+  }
+
+  /* ---------------------------------------------------------------- ScrollFill
+     One custom property (--sf-fill, 0–1) is written on the container; every word derives its own
+     opacity from it in CSS. A soft front --sf-w words wide reads like light moving along the text. */
+  .scroll-fill {
+    --sf-from: 0.18;
+    --sf-w: 7;
+  }
+  :where(.scroll-fill > p:not(:last-child)) {
+    margin-block-end: 1.25rem;
+  }
+
+  .sf-word {
+    opacity: calc(
+      var(--sf-from) + (1 - var(--sf-from)) *
+        clamp(0, (var(--sf-fill, 0) * (var(--sf-n, 1) + var(--sf-w)) - var(--sf-i, 0)) / var(--sf-w), 1)
+    );
+  }
+
+  .scroll-fill[data-fill-pending] .sf-word {
+    animation: motion-type-failsafe 0.01s linear 5s forwards;
+  }
+
+  /* ---------------------------------------------------------------- Marquee */
+  .marquee {
+    --mq-gap: 3rem;
+    --mq-fade: 7%;
+    position: relative;
+    /* Horizontal clip only (clip, unlike hidden, allows a visible other axis and is never scrolled
+       by focus); the small block padding keeps focus rings and tall glyphs inside the faded box. */
+    overflow-x: hidden;
+    overflow-x: clip;
+    overflow-y: visible;
+    padding-block: 0.5rem;
+  }
+  .marquee[data-fade] {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--mq-fade), #000 calc(100% - var(--mq-fade)), transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 var(--mq-fade), #000 calc(100% - var(--mq-fade)), transparent);
+  }
+
+  /* A keyboard-focused link is never left half-faded at an edge. */
+  .marquee[data-fade]:has(:focus-visible) {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .mq-track {
+    display: flex;
+    width: max-content;
+    will-change: transform;
+  }
+
+  .mq-group {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--mq-gap);
+    /* Trailing gap so one group is exactly one period of the loop. */
+    padding-inline-end: var(--mq-gap);
+    white-space: nowrap;
+  }
+}
+
+/* Reveal / ImageReveal — failsafe hook (see top of file). */
+[data-reveal-pending] {
+  animation: motion-type-failsafe 0.01s linear 5s forwards;
+}
+
+/* ------------------------------------------------------------------ Reduced motion
+   Unlayered and !important where needed: they must beat Motion's inline transforms. */
+@media (prefers-reduced-motion: reduce) {
+  .sr-word {
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .sf-word {
+    opacity: 1;
+  }
+
+  [data-reveal-kind="rise"] {
+    transform: none !important;
+  }
+  [data-reveal-kind="unveil"],
+  [data-reveal-kind="unveil-inner"] {
+    clip-path: none !important;
+    transform: none !important;
+  }
+}
+
+/* Marquee without travel (reduced motion, or no JavaScript to drive it): one centred, wrapping row;
+   the duplicate copies go away. */
+@media (prefers-reduced-motion: reduce), (scripting: none) {
+  .marquee[data-fade] {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .mq-track {
+    width: auto;
+    justify-content: center;
+    transform: none !important;
+    will-change: auto;
+  }
+  .mq-group {
+    flex-shrink: 1;
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: calc(var(--mq-gap) * 0.4);
+    padding-inline-end: 0;
+    white-space: normal;
+  }
+  .mq-copy {
+    display: none;
+  }
+}
