@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Aref_Ruqaa, Bodoni_Moda, Readex_Pro, Urbanist } from "next/font/google";
 import { notFound } from "next/navigation";
 import { Providers } from "@/components/providers";
+import { ThemeGuard } from "@/components/theme/theme-guard";
 import { ThemeScript } from "@/components/theme/theme-script";
 import { getDictionary } from "@/i18n";
 import { dirOf, isLocale, locales, ogLocale } from "@/i18n/config";
@@ -96,6 +97,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[lo
     >
       <body id="top">
         <ThemeScript />
+        <ThemeGuard />
         <Providers locale={locale} dictionary={dictionary}>
           {children}
         </Providers>

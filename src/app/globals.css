@@ -296,6 +296,10 @@ html.light {
     letter-spacing: 0;
     font-size: 0.9375rem;
   }
+  /* Brand gold on pearl is too faint for small text (≈2.2:1); the deep gold reads at ≈5.6:1. */
+  html.light .eyebrow {
+    color: var(--color-gold-dark);
+  }
 
   .display {
     font-family: var(--font-display);
