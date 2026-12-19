@@ -1,7 +1,12 @@
 import { cacheLife } from "next/cache";
 import Link from "next/link";
+import { ArrowUp, Phone } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { BrandIcon, SOCIAL_LABELS, WhatsAppIcon } from "@/components/icons/brand-icons";
+import { Magnetic } from "@/components/motion/magnetic";
+import { ChromeBackToTop } from "@/components/site/chrome-back-to-top";
+import { ChromeWordmark } from "@/components/site/chrome-wordmark";
+import { Emphasis, Eyebrow } from "@/components/ui/typography";
 import { pick, type Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n";
 import { socialHref, telHref, whatsappHref } from "@/lib/business";
@@ -13,6 +18,10 @@ async function CopyrightYear() {
   return <>{new Date().getFullYear()}</>;
 }
 
+/**
+ * The finale: an invitation to get in touch (WhatsApp, phone), the site's links and the address,
+ * then the house's name as a huge wordmark filled with molten gold, and the small print.
+ */
 export function Footer({
   locale,
   t,
@@ -33,29 +42,41 @@ export function Footer({
   ];
   const socials = SOCIAL_NETWORKS.filter((n) => settings.socialLinks[n]);
   const address = pick(locale, settings.addressAr, settings.addressEn);
+  const chat = whatsappHref(settings.whatsapp, t.contact.defaultWhatsappMessage);
 
   return (
-    <footer className="mt-auto border-t border-line bg-ink-2">
-      <div className="shell py-10 sm:py-12">
-        <div className="flex flex-col gap-8 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-4">
-            <Link href={base} aria-label={t.brand.name} className="shrink-0">
-              <Logo locale={locale} size="sm" markOnly />
-            </Link>
-            <div className="min-w-0">
-              <p className="text-sm text-ivory/90">{t.brand.location}</p>
-              {address ? <p className="mt-0.5 truncate text-xs text-mist">{address}</p> : null}
+    <footer className="chrome-footer relative isolate mt-auto overflow-clip">
+      <div aria-hidden="true" className="chrome-footer__glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-[38rem]" />
+
+      <div className="shell pt-20 sm:pt-28 lg:pt-32">
+        <div className="grid gap-x-10 gap-y-14 lg:grid-cols-12">
+          {/* Invitation */}
+          <div className="lg:col-span-6">
+            <Eyebrow>{t.footer.contact}</Eyebrow>
+            <p className="display mt-6 max-w-[15ch] text-[2.5rem] text-ivory sm:text-[3.5rem] lg:text-[4.25rem] [:lang(ar)_&]:max-w-[13ch]">
+              <Emphasis text={t.contact.title} />
+            </p>
+            <div className="mt-10 flex flex-wrap items-center gap-3 sm:gap-4">
+              <Magnetic strength={0.32} className="chrome-footer__cta inline-flex">
+                <a href={chat} target="_blank" rel="noopener noreferrer" className="btn btn-gold">
+                  <WhatsAppIcon size={18} className="shrink-0" />
+                  {t.contact.whatsappCta}
+                </a>
+              </Magnetic>
+              <a href={telHref(settings.phone)} className="btn btn-outline" aria-label={`${t.contact.callCta}: ${settings.phone}`}>
+                <Phone className="size-4 shrink-0 text-gold" aria-hidden="true" />
+                <span dir="ltr">{settings.phone}</span>
+              </a>
             </div>
           </div>
 
-          <nav aria-label={t.footer.explore}>
-            <ul className="-my-2 flex flex-wrap gap-x-6 sm:gap-x-5">
+          {/* Explore */}
+          <nav aria-label={t.footer.explore} className="lg:col-span-2 lg:col-start-8">
+            <p className="chrome-footer__label">{t.footer.explore}</p>
+            <ul className="mt-4">
               {links.map((link) => (
                 <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    className="inline-flex min-h-11 items-center text-sm text-ivory/70 transition-colors hover:text-gold"
-                  >
+                  <Link href={link.href} className="chrome-footer__link">
                     {link.label}
                   </Link>
                 </li>
@@ -63,52 +84,77 @@ export function Footer({
             </ul>
           </nav>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <a
-              href={telHref(settings.phone)}
-              className="inline-flex min-h-11 items-center text-sm text-ivory/80 transition-colors hover:text-gold"
-              dir="ltr"
-            >
-              {settings.phone}
-            </a>
-            <a
-              href={whatsappHref(settings.whatsapp, t.contact.defaultWhatsappMessage)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex size-10 items-center justify-center text-gold transition-colors hover:text-gold-light"
-              aria-label={t.nav.whatsapp}
-            >
-              <WhatsAppIcon size={18} />
-            </a>
-            {socials.map((network) => (
-              <a
-                key={network}
-                href={socialHref(network, settings.socialLinks[network] ?? "")}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={SOCIAL_LABELS[network]}
-                className="inline-flex size-10 items-center justify-center text-ivory/70 transition-colors hover:text-gold"
-              >
-                <BrandIcon name={network} size={15} />
-              </a>
-            ))}
+          {/* Visit and follow */}
+          <div className="flex flex-col gap-10 lg:col-span-3">
+            <div>
+              <p className="chrome-footer__label">{t.contact.address}</p>
+              <div className="mt-5 flex items-start gap-4">
+                <Link href={base} aria-label={t.brand.name} className="chrome-logo shrink-0">
+                  <span className="chrome-mark">
+                    <Logo locale={locale} size="sm" markOnly />
+                  </span>
+                </Link>
+                <div className="min-w-0 text-[0.9375rem] leading-relaxed">
+                  <p className="text-ivory">{t.brand.location}</p>
+                  {address ? <p className="mt-1 text-mist">{address}</p> : null}
+                </div>
+              </div>
+            </div>
+            <div>
+              <p className="chrome-footer__label">{t.footer.follow}</p>
+              <div className="-ms-2.5 mt-3 flex flex-wrap items-center gap-1">
+                <a
+                  href={chat}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="chrome-footer__icon"
+                  aria-label={t.nav.whatsapp}
+                >
+                  <WhatsAppIcon size={18} />
+                </a>
+                {socials.map((network) => (
+                  <a
+                    key={network}
+                    href={socialHref(network, settings.socialLinks[network] ?? "")}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={SOCIAL_LABELS[network]}
+                    className="chrome-footer__icon"
+                  >
+                    <BrandIcon name={network} size={16} />
+                  </a>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
+      </div>
 
-        <div className="mt-8 flex flex-col gap-3 border-t border-line/70 pt-6 text-xs text-mist sm:flex-row sm:items-center sm:justify-between">
-          <p>
+      {/* The house's name, poured in gold. */}
+      <div className="shell mt-16 sm:mt-20 lg:mt-24">
+        <ChromeWordmark locale={locale} />
+      </div>
+
+      <div className="shell">
+        <div className="chrome-footer__base flex flex-col gap-2 pt-5 pb-[max(env(safe-area-inset-bottom),1.5rem)] text-xs text-mist sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-8">
+          <p className="py-2">
             © <CopyrightYear /> {t.brand.name}. {t.footer.rights}
           </p>
-          <p><bdi>{t.footer.madeBy}</bdi></p>
-          <div className="-my-3 flex items-center gap-6 sm:gap-5">
+          <p className="py-2">
+            <bdi>{t.footer.madeBy}</bdi>
+          </p>
+          <div className="-my-1 flex items-center gap-6 sm:gap-5">
             {showCredits && (
-              <Link href={`${base}/credits`} className="inline-flex min-h-11 items-center transition-colors hover:text-gold">
+              <Link href={`${base}/credits`} className="chrome-footer__small">
                 {t.footer.credits}
               </Link>
             )}
-            <a href="#top" className="inline-flex min-h-11 items-center transition-colors hover:text-gold">
+            <ChromeBackToTop className="chrome-footer__small chrome-footer__top">
               {t.footer.backToTop}
-            </a>
+              <span aria-hidden="true" className="chrome-footer__top-icon">
+                <ArrowUp className="size-3.5" />
+              </span>
+            </ChromeBackToTop>
           </div>
         </div>
       </div>

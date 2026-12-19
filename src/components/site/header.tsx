@@ -1,12 +1,11 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { LayoutGroup, motion, useMotionValueEvent, useReducedMotion, useScroll } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
-import { Phone, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Logo } from "@/components/brand/logo";
-import { WhatsAppIcon } from "@/components/icons/brand-icons";
+import { ChromeMenu, coverWidth } from "@/components/site/chrome-menu";
 import { LanguageToggle } from "@/components/site/language-toggle";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { useI18n } from "@/components/providers";
@@ -19,43 +18,87 @@ type HeaderProps = {
   phoneHref: string;
 };
 
+const EASE_LUXE = [0.22, 1, 0.36, 1] as const;
+/** Below this the header always shows; scrolling further down tucks it away. */
+const HIDE_AFTER = 140;
+/** Ignore jitter: a scroll step must be at least this many px to change direction. */
+const STEP = 6;
+
 export function Header({ whatsappHref, phone, phoneHref }: HeaderProps) {
   const { locale, t } = useI18n();
   const pathname = usePathname();
+  const reduce = useReducedMotion() ?? false;
   const [scrolled, setScrolled] = useState(false);
-  const [overHero, setOverHero] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  /** Whether the always-dark hero of the page at `path` is on screen (only the home page has one). */
+  const [hero, setHero] = useState<{ path: string; visible: boolean }>({ path: "", visible: false });
   const [menuOpen, setMenuOpen] = useState(false);
+  /** Where the molten drop rests while the pointer (or keyboard focus) visits another link. */
+  const [preview, setPreview] = useState<string | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const menuOpenRef = useRef(menuOpen);
+  const reduceRef = useRef(reduce);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 48);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    menuOpenRef.current = menuOpen;
+    reduceRef.current = reduce;
+  }, [menuOpen, reduce]);
+
+  const { scrollY, scrollYProgress } = useScroll();
+
+  // Compact bar once the page moves; tuck the header away while reading down, bring it back on the
+  // way up. Never while the menu is open, with reduced motion, or while focus is inside it.
+  useMotionValueEvent(scrollY, "change", (y) => {
+    setScrolled(y > 48);
+    if (menuOpenRef.current || reduceRef.current) return;
+    if (headerRef.current?.contains(document.activeElement)) return setHidden(false);
+    const prev = scrollY.getPrevious() ?? y;
+    const delta = y - prev;
+    if (y < HIDE_AFTER) setHidden(false);
+    else if (delta > STEP) setHidden(true);
+    else if (delta < -STEP) setHidden(false);
+  });
+
+  useEffect(() => {
+    // A reload can land mid-page: pick up the compact bar on the first frame.
+    const frame = requestAnimationFrame(() => setScrolled(window.scrollY > 48));
+    // The page transition's arch (chrome.css) grows to exactly the width that covers the screen.
+    const root = document.documentElement;
+    const setCover = () => root.style.setProperty("--chrome-cover", `${Math.round(coverWidth(window.innerWidth, window.innerHeight))}px`);
+    setCover();
+    window.addEventListener("resize", setCover);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", setCover);
+    };
   }, []);
 
   useEffect(() => {
-    const hero = document.querySelector("[data-hero]");
-    if (!hero) {
-      setOverHero(false);
-      return;
-    }
+    const heroEl = document.querySelector("[data-hero]");
+    if (!heroEl) return;
     const io = new IntersectionObserver(
-      ([entry]) => setOverHero(entry.isIntersecting && entry.intersectionRatio > 0.2),
+      ([entry]) => setHero({ path: pathname, visible: entry.isIntersecting && entry.intersectionRatio > 0.2 }),
       { threshold: [0, 0.2, 0.5, 1] },
     );
-    io.observe(hero);
+    io.observe(heroEl);
     return () => io.disconnect();
   }, [pathname]);
+  const overHero = hero.path === pathname && hero.visible;
+  /** The header never tucks away while the menu is open or with reduced motion. */
+  const tucked = hidden && !menuOpen && !reduce;
 
   const [lastPath, setLastPath] = useState(pathname);
   if (pathname !== lastPath) {
     setLastPath(pathname);
+    setPreview(null);
+    setHidden(false);
     if (menuOpen) setMenuOpen(false);
   }
 
-  /** Transparent header over the always-dark hero needs pearl text even in light mode. */
-  const onDarkField = overHero && !scrolled && !menuOpen;
+  /** Transparent header over the always-dark hero (or the plum menu) needs pearl text even in light mode. */
+  const onDarkField = (overHero && !scrolled) || menuOpen;
+  const surface = scrolled && !menuOpen;
 
   const base = `/${locale}`;
   const links = [
@@ -66,6 +109,8 @@ export function Header({ whatsappHref, phone, phoneHref }: HeaderProps) {
     { href: `${base}/contact`, label: t.nav.contact },
   ];
   const isActive = (href: string) => (href === base ? pathname === base : pathname === href || pathname.startsWith(`${href}/`));
+  const activeHref = links.find((l) => isActive(l.href))?.href ?? null;
+  const dropAt = preview ?? activeHref;
 
   const target = otherLocale(locale);
   const switchHref = `/${target}${pathname.slice(locale.length + 1)}`;
@@ -73,65 +118,74 @@ export function Header({ whatsappHref, phone, phoneHref }: HeaderProps) {
     document.cookie = `${LOCALE_COOKIE}=${target}; path=/; max-age=31536000; samesite=lax`;
   };
 
+  const closeMenu = useCallback(() => {
+    setMenuOpen(false);
+    menuButtonRef.current?.focus();
+  }, []);
+
   return (
     <>
-      <header className="fixed inset-x-0 top-0 z-50">
-        <div
-          className={cn(
-            "border-b transition-[background-color,border-color,backdrop-filter] duration-500",
-            scrolled || menuOpen
-              ? "border-line/50 bg-ink/55 backdrop-blur-xl supports-[backdrop-filter]:bg-ink/40"
-              : "border-transparent bg-transparent",
-          )}
-        >
+      <motion.header
+        ref={headerRef}
+        className="chrome-header fixed inset-x-0 top-0 z-50"
+        data-surface={surface || undefined}
+        data-dark={onDarkField || undefined}
+        data-menu={menuOpen || undefined}
+        initial={false}
+        animate={{ y: tucked ? "-100%" : "0%" }}
+        transition={{ duration: tucked ? 0.5 : 0.7, ease: EASE_LUXE }}
+        onFocusCapture={() => setHidden(false)}
+        style={{ viewTransitionName: "site-header" }}
+      >
+        <div className="chrome-header__bar">
           <nav
             aria-label={t.nav.primary}
             className={cn(
-              "shell relative flex items-center justify-between transition-[height] duration-500",
-              scrolled ? "h-14" : "h-16 lg:h-[4.5rem]",
+              "shell relative flex items-center justify-between transition-[height] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]",
+              surface ? "h-14" : "h-16 lg:h-[4.75rem]",
             )}
           >
-            <Link href={base} className="relative z-10 shrink-0" aria-label={t.brand.name}>
-              <Logo locale={locale} size="md" markOnly />
+            <Link href={base} className="chrome-logo relative z-10 shrink-0" aria-label={t.brand.name}>
+              <span className={cn("chrome-mark", surface && "is-compact")}>
+                <Logo locale={locale} size="md" markOnly />
+              </span>
             </Link>
 
-            <ul className="absolute inset-x-0 top-1/2 z-0 hidden -translate-y-1/2 items-center justify-center gap-1 lg:flex xl:gap-2">
-              {links.map((link) => (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    aria-current={isActive(link.href) ? "page" : undefined}
-                    className={cn(
-                      "group relative inline-flex min-h-11 items-center px-3 py-2 text-[0.72rem] font-medium tracking-[0.14em] uppercase transition-colors duration-500 xl:px-4 [:lang(ar)_&]:text-[0.95rem] [:lang(ar)_&]:tracking-normal",
-                      isActive(link.href)
-                        ? "text-gold"
-                        : onDarkField
-                          ? "text-[#F7F3EB]/75 hover:text-[#F7F3EB]"
-                          : "text-ivory/70 hover:text-ivory",
-                    )}
-                  >
-                    {link.label}
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "absolute inset-x-3 -bottom-0.5 mx-auto h-px bg-gold transition-all duration-500",
-                        isActive(link.href) ? "w-[calc(100%-1.5rem)] opacity-100" : "w-0 opacity-0 group-hover:w-[calc(100%-1.5rem)] group-hover:opacity-100",
-                      )}
-                    />
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <LayoutGroup id="chrome-nav">
+              <ul
+                className="absolute inset-x-0 top-1/2 z-0 hidden -translate-y-1/2 items-center justify-center gap-1 lg:flex xl:gap-3"
+                onPointerLeave={() => setPreview(null)}
+              >
+                {links.map((link) => {
+                  const active = link.href === activeHref;
+                  return (
+                    <li key={link.href}>
+                      <Link
+                        href={link.href}
+                        aria-current={active ? "page" : undefined}
+                        onPointerEnter={(e) => e.pointerType !== "touch" && setPreview(link.href)}
+                        onFocus={() => setPreview(link.href)}
+                        onBlur={() => setPreview(null)}
+                        className={cn("chrome-nav__link", active && "is-active")}
+                      >
+                        <span className="relative">{link.label}</span>
+                        {dropAt === link.href && (
+                          <motion.span
+                            layoutId="chrome-nav-drop"
+                            aria-hidden="true"
+                            className={cn("chrome-nav__drop", dropAt !== activeHref && "is-preview")}
+                            transition={{ type: "spring", stiffness: 420, damping: 34, mass: 0.7 }}
+                          />
+                        )}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </LayoutGroup>
 
-            <div
-              className={cn(
-                "relative z-10 flex items-center gap-1 sm:gap-2",
-                onDarkField && "text-[#F7F3EB] [&_button]:text-[#F7F3EB] [&_a]:text-gold",
-              )}
-            >
-              <ThemeToggle
-                className={onDarkField ? "text-[#F7F3EB] hover:text-gold" : undefined}
-              />
+            <div className="chrome-header__tools relative z-10 flex items-center gap-1.5 sm:gap-2.5">
+              <ThemeToggle />
               <LanguageToggle
                 locale={locale}
                 switchHref={switchHref}
@@ -145,34 +199,24 @@ export function Header({ whatsappHref, phone, phoneHref }: HeaderProps) {
                 aria-expanded={menuOpen}
                 aria-controls="mobile-menu"
                 aria-label={menuOpen ? t.nav.closeMenu : t.nav.openMenu}
-                className="inline-flex size-10 items-center justify-center lg:hidden"
+                className="chrome-burger lg:hidden"
+                data-open={menuOpen || undefined}
               >
-                <span aria-hidden="true" className="relative block h-3 w-6">
-                  <span
-                    className={cn(
-                      "absolute inset-x-0 top-0 h-px bg-current transition-transform duration-500",
-                      menuOpen && "translate-y-1.5 rotate-45",
-                    )}
-                  />
-                  <span
-                    className={cn(
-                      "absolute inset-x-0 bottom-0 h-px bg-current transition-transform duration-500",
-                      menuOpen && "-translate-y-[5px] -rotate-45",
-                    )}
-                  />
+                <span aria-hidden="true" className="chrome-burger__lines">
+                  <span />
+                  <span />
                 </span>
               </button>
             </div>
           </nav>
         </div>
-      </header>
+      </motion.header>
 
-      <MobileMenu
+      <ScrollHairline progress={scrollYProgress} visible={surface} lifted={tucked} />
+
+      <ChromeMenu
         open={menuOpen}
-        onClose={() => {
-          setMenuOpen(false);
-          menuButtonRef.current?.focus();
-        }}
+        onClose={closeMenu}
         links={links}
         isActive={isActive}
         whatsappHref={whatsappHref}
@@ -183,144 +227,29 @@ export function Header({ whatsappHref, phone, phoneHref }: HeaderProps) {
   );
 }
 
-function MobileMenu({
-  open,
-  onClose,
-  links,
-  isActive,
-  whatsappHref,
-  phone,
-  phoneHref,
+/**
+ * Reading progress: a molten hairline along the header's bottom edge. When the header tucks away
+ * the line stays, riding the very top of the screen.
+ */
+function ScrollHairline({
+  progress,
+  visible,
+  lifted,
 }: {
-  open: boolean;
-  onClose: () => void;
-  links: { href: string; label: string }[];
-  isActive: (href: string) => boolean;
-  whatsappHref: string;
-  phone: string;
-  phoneHref: string;
+  progress: ReturnType<typeof useScroll>["scrollYProgress"];
+  visible: boolean;
+  lifted: boolean;
 }) {
-  const { t } = useI18n();
-  const panelRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    panelRef.current?.querySelector<HTMLElement>("a, button")?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      if (e.key === "Tab" && panelRef.current) {
-        const focusable = panelRef.current.querySelectorAll<HTMLElement>("a, button");
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [open, onClose]);
-
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          id="mobile-menu"
-          ref={panelRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label={t.nav.menu}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.35 }}
-          className="fixed inset-0 z-40 flex flex-col bg-ink pt-[4.75rem] lg:hidden"
-        >
-          <nav className="shell relative flex flex-1 flex-col justify-center py-6">
-            <ul className="divide-y divide-line/70 border-y border-line/70">
-              {links.map((link, i) => {
-                const active = isActive(link.href);
-                return (
-                  <motion.li
-                    key={link.href}
-                    initial={{ opacity: 0, y: 12 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.04 + i * 0.04, duration: 0.45 }}
-                  >
-                    <Link
-                      href={link.href}
-                      onClick={onClose}
-                      aria-current={active ? "page" : undefined}
-                      className={cn(
-                        "group flex min-h-16 items-center gap-5 py-4 transition-colors duration-300 xs:min-h-[4.25rem] xs:gap-6",
-                        active ? "text-gold" : "text-ivory hover:text-gold",
-                      )}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "inline-flex w-8 shrink-0 items-center justify-center font-display text-xl tabular-nums leading-none xs:w-10 xs:text-2xl",
-                          active ? "text-gold" : "text-gold/55 group-hover:text-gold",
-                        )}
-                      >
-                        {i + 1}
-                      </span>
-                      <span className="font-display text-[2rem] font-light leading-none tracking-tight xs:text-[2.5rem] [:lang(ar)_&]:text-[1.75rem] [:lang(ar)_&]:leading-snug xs:[:lang(ar)_&]:text-[2.15rem]">
-                        {link.label}
-                      </span>
-                      {active && (
-                        <span aria-hidden="true" className="ms-auto hidden h-px w-8 bg-gold xs:block" />
-                      )}
-                    </Link>
-                  </motion.li>
-                );
-              })}
-            </ul>
-          </nav>
-
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.25 }}
-            className="shell relative space-y-4 border-t border-line pb-[max(env(safe-area-inset-bottom),1.25rem)] pt-5"
-          >
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-              <a href={phoneHref} className="inline-flex min-h-11 items-center gap-2.5 text-sm text-ivory/90">
-                <Phone className="size-4 shrink-0 text-gold" aria-hidden="true" />
-                <span dir="ltr">{phone}</span>
-              </a>
-              <a
-                href={whatsappHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center gap-2.5 text-sm text-ivory/90"
-              >
-                <WhatsAppIcon size={16} className="shrink-0 text-gold" />
-                {t.contact.whatsapp}
-              </a>
-            </div>
-            <p className="text-[0.65rem] tracking-[0.16em] text-mist uppercase [:lang(ar)_&]:text-xs [:lang(ar)_&]:tracking-normal">
-              {t.brand.location}
-            </p>
-            <button
-              type="button"
-              onClick={onClose}
-              className="sr-only focus-visible:not-sr-only focus-visible:inline-flex focus-visible:h-11 focus-visible:items-center focus-visible:gap-2 focus-visible:text-sm"
-            >
-              <X className="size-4" aria-hidden="true" /> {t.nav.closeMenu}
-            </button>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <motion.div
+      aria-hidden="true"
+      className="chrome-hairline pointer-events-none fixed inset-x-0 top-0 z-50 h-px"
+      initial={false}
+      animate={{ y: lifted ? 0 : 55, opacity: visible ? 1 : 0 }}
+      transition={{ y: { duration: lifted ? 0.5 : 0.7, ease: EASE_LUXE }, opacity: { duration: 0.4 } }}
+      style={{ viewTransitionName: "chrome-hairline" }}
+    >
+      <motion.div className="chrome-hairline__line h-full w-full" style={{ scaleX: progress }} />
+    </motion.div>
   );
 }

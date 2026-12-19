@@ -9,24 +9,34 @@ type LanguageToggleProps = {
   className?: string;
 };
 
-/** Single control that switches EN ↔ AR. */
+const OPTIONS = {
+  ar: { short: "ع", lang: "ar" },
+  en: { short: "EN", lang: "en" },
+} as const;
+
+/**
+ * Single control that switches EN ↔ AR: a pill holding both languages, the current one on a gold
+ * thumb. Hovering or focusing it slides the thumb over to the other language before you follow it.
+ */
 export function LanguageToggle({ locale, switchHref, onSwitch, label, className }: LanguageToggleProps) {
-  const next = locale === "ar" ? "EN" : "AR";
-  const nextLang = locale === "ar" ? "en" : "ar";
+  const current = locale === "ar" ? OPTIONS.ar : OPTIONS.en;
+  const next = locale === "ar" ? OPTIONS.en : OPTIONS.ar;
 
   return (
     <Link
       href={switchHref}
       onClick={onSwitch}
-      hrefLang={nextLang}
-      lang={nextLang}
+      hrefLang={next.lang}
       aria-label={label}
-      className={cn(
-        "inline-flex h-10 min-w-10 items-center justify-center border border-gold/45 px-3 text-[0.68rem] font-medium tracking-[0.16em] text-gold uppercase transition-[color,background-color,border-color,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-gold hover:bg-gold hover:text-on-gold hover:shadow-[0_8px_20px_color-mix(in_oklab,var(--color-gold)_20%,transparent)]",
-        className,
-      )}
+      className={cn("chrome-lang", className)}
     >
-      {next}
+      <span aria-hidden="true" className="chrome-lang__thumb" />
+      <span aria-hidden="true" lang={current.lang} className="chrome-lang__opt is-current">
+        {current.short}
+      </span>
+      <span aria-hidden="true" lang={next.lang} className="chrome-lang__opt is-next">
+        {next.short}
+      </span>
     </Link>
   );
 }
