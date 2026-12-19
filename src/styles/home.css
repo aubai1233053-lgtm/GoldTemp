@@ -1,1 +1,468 @@
-/* home — see DESIGN.md for the owner of this file. */
+/* home — owner: story. Collections marquee, brand intro, editorial pause, store intro
+   (src/components/home/{collections-marquee,brand-intro,editorial,store-intro}.tsx).
+   Rules live in @layer components so Tailwind utilities passed through className still win. */
+
+@layer components {
+  /* ==========================================================================
+     Collections marquee
+     ========================================================================== */
+
+  .cm {
+    --cm-size: clamp(3rem, 1.4rem + 6.6vw, 8rem);
+    --cm-gap: clamp(1.75rem, 0.8rem + 3.2vw, 4.75rem);
+    --cm-stroke: color-mix(in oklab, var(--color-gold) 78%, transparent);
+    /* Poured light: dark metal behind the leading edge, a hot white-gold front, nothing ahead of it. */
+    --cm-pour: linear-gradient(
+      100deg,
+      var(--color-gold-dark) 0%,
+      var(--color-gold) 16%,
+      color-mix(in oklab, var(--color-gold) 55%, var(--color-molten)) 30%,
+      var(--color-molten) 40%,
+      #fff6dc 45.5%,
+      var(--color-molten) 47.5%,
+      transparent 50%
+    );
+  }
+  html.light .cm {
+    --cm-stroke: color-mix(in oklab, var(--color-gold) 70%, var(--color-gold-dark));
+    --cm-pour: linear-gradient(
+      100deg,
+      #7a5f30 0%,
+      #9a7a3f 16%,
+      #a8833f 30%,
+      #c9a24f 40%,
+      #e9c97a 45.5%,
+      #c9a24f 47.5%,
+      transparent 50%
+    );
+  }
+  [dir="rtl"] .cm {
+    --cm-pour: linear-gradient(
+      260deg,
+      var(--color-gold-dark) 0%,
+      var(--color-gold) 16%,
+      color-mix(in oklab, var(--color-gold) 55%, var(--color-molten)) 30%,
+      var(--color-molten) 40%,
+      #fff6dc 45.5%,
+      var(--color-molten) 47.5%,
+      transparent 50%
+    );
+  }
+  html.light[dir="rtl"] .cm,
+  html.light [dir="rtl"] .cm {
+    --cm-pour: linear-gradient(260deg, #7a5f30 0%, #9a7a3f 16%, #a8833f 30%, #c9a24f 40%, #e9c97a 45.5%, #c9a24f 47.5%, transparent 50%);
+  }
+
+  .cm-rule {
+    opacity: 0.55;
+  }
+
+  .cm-band {
+    padding-block: clamp(1.75rem, 1rem + 2.4vw, 3.25rem);
+  }
+
+  .cm-list {
+    display: flex;
+    align-items: center;
+    gap: var(--cm-gap);
+  }
+
+  .cm-item {
+    display: flex;
+    align-items: center;
+    gap: var(--cm-gap);
+    flex-shrink: 0;
+  }
+
+  .cm-link {
+    position: relative;
+    display: inline-flex;
+    align-items: flex-start;
+    gap: clamp(0.5rem, 0.3rem + 0.6vw, 1rem);
+    outline-offset: 0.35rem;
+    border-radius: 0.25rem;
+  }
+
+  .cm-name {
+    display: inline-block;
+    font-family: var(--font-display);
+    font-size: var(--cm-size);
+    font-weight: 400;
+    font-optical-sizing: auto;
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    /* Room for descenders / Ruqaa tails inside the text-clipped background. */
+    padding-block: 0.04em 0.1em;
+    background-image: var(--cm-pour);
+    background-size: 240% 100%;
+    background-repeat: no-repeat;
+    background-position: 100% 0;
+    -webkit-background-clip: text;
+    background-clip: text;
+    transition:
+      background-position 1.15s var(--ease-luxe),
+      color 0.55s var(--ease-luxe),
+      -webkit-text-stroke-color 0.55s var(--ease-luxe);
+  }
+  /* Ruqaa tails (ج، ع، ل) reach far below the line: a deeper box keeps them inside the clipped
+     background; the negative margin gives the space back so the band keeps its height. */
+  [dir="rtl"] .cm-name {
+    background-position: 0% 0;
+    letter-spacing: 0;
+    line-height: 1.3;
+    padding-block: 0.06em 0.42em;
+    margin-block-end: -0.32em;
+  }
+
+  .cm-link[data-variant="solid"] .cm-name {
+    color: var(--color-ivory);
+  }
+  .cm-link[data-variant="hollow"] .cm-name {
+    color: transparent;
+    -webkit-text-stroke: 1px var(--cm-stroke);
+  }
+  /* Joined Ruqaa letters overlap, and a text stroke traces every overlap inside the word. In Arabic
+     the hollow names are drawn instead with a hairline of shadow all round, filled with the page
+     colour, which keeps only the outer contour: clean, engraved calligraphy. */
+  [dir="rtl"] .cm-link[data-variant="hollow"] .cm-name {
+    --cm-o: var(--cm-stroke);
+    color: var(--color-ink);
+    -webkit-text-stroke: 0;
+    text-shadow:
+      1px 0 0 var(--cm-o),
+      -1px 0 0 var(--cm-o),
+      0 1px 0 var(--cm-o),
+      0 -1px 0 var(--cm-o),
+      0.7px 0.7px 0 var(--cm-o),
+      -0.7px -0.7px 0 var(--cm-o),
+      0.7px -0.7px 0 var(--cm-o),
+      -0.7px 0.7px 0 var(--cm-o);
+    transition:
+      background-position 1.15s var(--ease-luxe),
+      color 0.55s var(--ease-luxe),
+      text-shadow 0.55s var(--ease-luxe);
+  }
+
+  /* Hover / keyboard focus: the light pours through the letters from the reading start. */
+  .cm-link:focus-visible .cm-name {
+    color: transparent;
+    -webkit-text-stroke-color: transparent;
+    background-position: 0% 0;
+  }
+  [dir="rtl"] .cm-link[data-variant="hollow"]:focus-visible .cm-name {
+    --cm-o: transparent;
+    color: transparent;
+  }
+  [dir="rtl"] .cm-link:focus-visible .cm-name {
+    background-position: 100% 0;
+  }
+  @media (hover: hover) {
+    .cm-link:hover .cm-name {
+      color: transparent;
+      -webkit-text-stroke-color: transparent;
+      background-position: 0% 0;
+    }
+    [dir="rtl"] .cm-link:hover .cm-name {
+      background-position: 100% 0;
+    }
+    [dir="rtl"] .cm-link[data-variant="hollow"]:hover .cm-name {
+      --cm-o: transparent;
+      color: transparent;
+    }
+  }
+
+  /* The counterpart in the other language: a small hallmark at the cap line. */
+  .cm-counter {
+    margin-block-start: calc(var(--cm-size) * 0.2);
+    font-family: var(--font-bodoni), var(--font-display);
+    font-style: italic;
+    font-size: clamp(0.875rem, 0.75rem + 0.35vw, 1.125rem);
+    line-height: 1;
+    color: var(--color-mist);
+    white-space: nowrap;
+    transition: color 0.55s var(--ease-luxe);
+  }
+  .cm-counter:lang(ar) {
+    font-family: var(--font-ruqaa), var(--font-display);
+    font-style: normal;
+    font-size: clamp(1rem, 0.85rem + 0.45vw, 1.375rem);
+    line-height: 1.2;
+  }
+  .cm-link:focus-visible .cm-counter {
+    color: var(--color-gold);
+  }
+  @media (hover: hover) {
+    .cm-link:hover .cm-counter {
+      color: var(--color-gold);
+    }
+  }
+
+  /* The brand rhombus between names, catching a little light. */
+  .cm-rhombus {
+    display: block;
+    flex-shrink: 0;
+    width: calc(var(--cm-size) * 0.11);
+    height: calc(var(--cm-size) * 0.11);
+    min-width: 0.4rem;
+    min-height: 0.4rem;
+    rotate: 45deg;
+    background: linear-gradient(135deg, var(--color-molten), var(--color-gold) 55%, var(--color-gold-dark));
+    box-shadow: 0 0 1.1rem color-mix(in oklab, var(--color-molten) 28%, transparent);
+  }
+  html.light .cm-rhombus {
+    background: linear-gradient(135deg, var(--color-gold), var(--color-gold-dark));
+    box-shadow: none;
+  }
+}
+
+/* Marquee at rest (reduced motion / no JavaScript): a calm wrapping row at a smaller size. */
+@media (prefers-reduced-motion: reduce), (scripting: none) {
+  .cm {
+    --cm-size: clamp(2.25rem, 1.5rem + 3vw, 4.5rem);
+    --cm-gap: clamp(1rem, 0.6rem + 1.6vw, 2.25rem);
+  }
+  .cm-list,
+  .cm-item {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .cm-list {
+    row-gap: 0.5rem;
+  }
+  /* In a wrapping row the rhombi would dangle at line ends: the hollow / solid rhythm separates. */
+  .cm-rhombus {
+    display: none;
+  }
+  .cm-list {
+    column-gap: calc(var(--cm-gap) * 1.6);
+  }
+  .cm-name {
+    transition: none;
+  }
+}
+
+@layer components {
+  /* ==========================================================================
+     Brand intro — chapter one
+     ========================================================================== */
+
+  /* The small arch sits on a mat of the page colour, like a jewel set into its box. */
+  .story-mat {
+    padding: clamp(0.375rem, 0.25rem + 0.5vw, 0.75rem);
+    background-color: var(--color-ink);
+  }
+}
+
+@layer components {
+  /* ==========================================================================
+     Editorial — the full-bleed pause (always dark, in both themes)
+     ========================================================================== */
+
+  /* A dark island: the theme tokens are pinned to their dark values inside the band. */
+  .editorial {
+    --color-ink: #170d14;
+    --color-ink-2: #1f141c;
+    --color-ink-3: #2a1c26;
+    --color-gold-light: #d4b574;
+    --color-gold-dark: #9a7a3f;
+    --color-ivory: #f7f3eb;
+    --color-mist: #a8988c;
+    --color-line: #3a2c35;
+    color-scheme: dark;
+  }
+
+  .editorial-scrim {
+    background:
+      radial-gradient(ellipse 62% 48% at 50% 54%, rgb(14 7 12 / 0.62), rgb(14 7 12 / 0.28) 58%, transparent 80%),
+      radial-gradient(ellipse at center, transparent 42%, rgb(14 7 12 / 0.72) 100%),
+      linear-gradient(to bottom, rgb(14 7 12 / 0.55), transparent 22%, transparent 78%, rgb(14 7 12 / 0.6));
+  }
+
+  .editorial-rule {
+    width: 3.5rem;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--color-gold), transparent);
+  }
+
+  /* Gold dust: tiny points of light rising slowly and breathing in and out. Transform + opacity only;
+     paused while the band is offscreen (data-awake). */
+  .editorial-mote {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: var(--s);
+    height: var(--s);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgb(255 246 220 / 0.95) 0%, color-mix(in oklab, var(--color-molten) 70%, transparent) 30%, transparent 70%);
+    mix-blend-mode: screen;
+    opacity: 0;
+    /* Negative delays: the dust is already in the air when the band arrives. */
+    animation: editorial-mote var(--t) linear calc(var(--d) * -1) infinite;
+    animation-play-state: paused;
+    will-change: transform, opacity;
+  }
+  .editorial[data-awake] .editorial-mote {
+    animation-play-state: running;
+  }
+}
+
+@keyframes editorial-mote {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.6);
+  }
+  18% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 0.22;
+    transform: translate3d(0.6rem, -3.5rem, 0) scale(1);
+  }
+  72% {
+    opacity: 0.5;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-0.4rem, -7rem, 0) scale(0.7);
+  }
+}
+
+@layer utilities {
+  /* The band stays dark in the light theme: keep the bright metal for its emphasis. */
+  html.light .editorial .text-molten {
+    background-image: linear-gradient(
+      100deg,
+      #9a7a3f 0%,
+      #c5a059 22%,
+      #f2d597 32%,
+      #fff6dc 36%,
+      #f2d597 40%,
+      #c5a059 52%,
+      #9a7a3f 74%,
+      #c5a059 100%
+    );
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editorial-dust {
+    display: none;
+  }
+}
+
+@layer components {
+  /* ==========================================================================
+     Store intro — the last chapter
+     ========================================================================== */
+
+  /* Warm light spilling from the doorway onto the page around it. */
+  .story-door-light {
+    position: absolute;
+    inset: -22% -34%;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(closest-side, color-mix(in oklab, var(--color-molten) 13%, transparent), transparent),
+      radial-gradient(38% 16% at 50% 74%, color-mix(in oklab, var(--color-gold) 9%, transparent), transparent);
+  }
+  html.light .story-door-light {
+    background:
+      radial-gradient(closest-side, color-mix(in oklab, var(--color-molten) 34%, transparent), transparent),
+      radial-gradient(38% 16% at 50% 74%, color-mix(in oklab, var(--color-gold) 15%, transparent), transparent);
+  }
+
+  .story-place-rule {
+    display: block;
+    width: 2.75rem;
+    height: 1px;
+    background: linear-gradient(90deg, var(--color-gold), color-mix(in oklab, var(--color-gold) 20%, transparent));
+  }
+  [dir="rtl"] .story-place-rule {
+    background: linear-gradient(270deg, var(--color-gold), color-mix(in oklab, var(--color-gold) 20%, transparent));
+  }
+}
+
+/* Unlayered: Sheen's own rules (motion-interaction.css) are unlayered too.
+   The one band of light waits for the arch to open (outline ≈1.4s, photo from 0.22s), then crosses
+   slowly; brighter than Sheen's default so it still reads on a gold-on-gold photograph. */
+.story-door-arch .sheen-sweep::before {
+  inset: -10% -60%;
+  background: linear-gradient(
+    105deg,
+    transparent 30%,
+    color-mix(in oklab, var(--color-molten) 14%, transparent) 40%,
+    rgb(255 244 214 / 0.42) 47%,
+    rgb(255 250 236 / 0.62) 50%,
+    rgb(255 244 214 / 0.42) 53%,
+    color-mix(in oklab, var(--color-molten) 14%, transparent) 60%,
+    transparent 70%
+  );
+}
+[dir="rtl"] .story-door-arch .sheen-sweep::before {
+  background: linear-gradient(
+    75deg,
+    transparent 30%,
+    color-mix(in oklab, var(--color-molten) 14%, transparent) 40%,
+    rgb(255 244 214 / 0.42) 47%,
+    rgb(255 250 236 / 0.62) 50%,
+    rgb(255 244 214 / 0.42) 53%,
+    color-mix(in oklab, var(--color-molten) 14%, transparent) 60%,
+    transparent 70%
+  );
+}
+.story-door-arch .sheen[data-sheen-sweep] > .sheen-sweep::before {
+  animation: story-sweep 2.6s cubic-bezier(0.45, 0, 0.4, 1) 1s both;
+}
+[dir="rtl"] .story-door-arch .sheen[data-sheen-sweep] > .sheen-sweep::before {
+  animation-name: story-sweep-rtl;
+}
+@keyframes story-sweep {
+  0% {
+    opacity: 0;
+    transform: translateX(-36%);
+  }
+  16%,
+  78% {
+    opacity: var(--sheen-strength, 0.7);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(36%);
+  }
+}
+@keyframes story-sweep-rtl {
+  0% {
+    opacity: 0;
+    transform: translateX(36%);
+  }
+  16%,
+  78% {
+    opacity: var(--sheen-strength, 0.7);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-36%);
+  }
+}
+
+/* Depth between the two arches of chapter one: the small arch drifts a little faster than the big one
+   as the section passes (a CSS scroll timeline: compositor-only, no script). Where scroll timelines are
+   not supported, or motion is reduced, it simply stays put. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .story-detail {
+      animation: story-detail-drift linear both;
+      animation-timeline: view();
+      animation-range: cover 0% cover 100%;
+    }
+  }
+}
+@keyframes story-detail-drift {
+  from {
+    transform: translate3d(0, 14%, 0);
+  }
+  to {
+    transform: translate3d(0, -14%, 0);
+  }
+}

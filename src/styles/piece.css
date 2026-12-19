@@ -1,1 +1,853 @@
-/* piece — see DESIGN.md for the owner of this file. */
+/* piece — owner: piece. The piece page (/[locale]/jewelry/[slug]), the gallery wall (/[locale]/gallery)
+   and the fullscreen lightbox they share.
+
+   Parts
+     .pv                 entrance group (PieceReveal): children marked [data-pv] wait for [data-play]
+     .piece-stage        the arch niche of the main photo, with its lamp (.piece-halo) and ledge
+     .piece-thumbs       mini-arch thumbnails with the sliding molten indicator
+     .piece-cta          the molten inquiry pill
+     .piece-nb           previous / next display links
+     .gw                 the living gallery wall (drifting columns of arches)
+     .lb                 the lightbox (always dark, whatever the theme) */
+
+@keyframes piece-failsafe {
+  to {
+    opacity: 1;
+    transform: none;
+    clip-path: none;
+  }
+}
+
+@layer components {
+  /* ---------------------------------------------------------------- Entrances (PieceReveal)
+     Hidden in the server HTML (the elements carry data-reveal, so the layout's <noscript> rule shows
+     them without JavaScript), played once by [data-play]. If scripts never run, the failsafe shows
+     everything after 5s; the component drops it ([data-armed]) as soon as it mounts. */
+  .pv [data-pv] {
+    transition:
+      opacity 0.9s var(--ease-luxe) var(--pv-d, 0s),
+      transform 1.1s var(--ease-luxe) var(--pv-d, 0s),
+      clip-path 1.3s var(--ease-pour) var(--pv-d, 0s);
+  }
+  .pv:not([data-play]) [data-pv="rise"] {
+    opacity: 0;
+    transform: translate3d(0, 0.9rem, 0);
+  }
+  .pv:not([data-play]) [data-pv="fade"] {
+    opacity: 0;
+  }
+  /* Unveiled from the reading start edge, like a line of script being written. */
+  .pv:not([data-play]) [data-pv="ink"] {
+    clip-path: inset(-0.4em 100% -0.4em 0);
+  }
+  [dir="rtl"] .pv:not([data-play]) [data-pv="ink"] {
+    clip-path: inset(-0.4em 0 -0.4em 100%);
+  }
+  /* A name in the other script is written in its own direction. */
+  .pv:not([data-play]) [data-pv="ink"][data-ink="ltr"] {
+    clip-path: inset(-0.4em 100% -0.4em 0);
+  }
+  .pv:not([data-play]) [data-pv="ink"][data-ink="rtl"] {
+    clip-path: inset(-0.4em 0 -0.4em 100%);
+  }
+  .pv [data-pv="ink"] {
+    clip-path: inset(-0.4em -0.2em -0.4em -0.2em);
+  }
+  /* Hairlines draw from the reading start. */
+  .pv [data-pv="line"] {
+    transform-origin: 0 50%;
+  }
+  [dir="rtl"] .pv [data-pv="line"] {
+    transform-origin: 100% 50%;
+  }
+  .pv:not([data-play]) [data-pv="line"] {
+    transform: scaleX(0);
+  }
+  .pv:not([data-armed]) [data-pv] {
+    animation: piece-failsafe 0.01s linear 5s forwards;
+  }
+
+  /* ---------------------------------------------------------------- Piece: the niche */
+  .piece-gallery {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 1.5rem;
+  }
+  /* Phones and tablets: the thumbnails and the fullscreen control share the row under the niche. */
+  .piece-gallery.has-thumbs {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 1rem;
+  }
+  .piece-gallery.has-thumbs > .piece-stage,
+  .piece-gallery.has-thumbs > .piece-caption {
+    grid-column: 1 / -1;
+  }
+  .piece-gallery.has-thumbs > .piece-controls {
+    grid-column: 2;
+    align-self: start;
+    width: auto;
+  }
+  @media (min-width: 64rem) {
+    .piece-gallery.has-thumbs {
+      grid-template-columns: 4.25rem minmax(0, 1fr);
+      column-gap: 2rem;
+    }
+    .piece-gallery.has-thumbs > .piece-stage,
+    .piece-gallery.has-thumbs > .piece-controls,
+    .piece-gallery.has-thumbs > .piece-caption {
+      grid-column: 2;
+    }
+    .piece-gallery.has-thumbs > .piece-controls {
+      width: min(100%, max(18rem, calc((100svh - 14rem) * 0.8)));
+    }
+    .piece-gallery.has-thumbs > .piece-thumbs {
+      grid-column: 1;
+      grid-row: 1;
+      align-self: center;
+    }
+  }
+
+  /* Tall enough to feel like a niche, never taller than the screen below the header. */
+  .piece-stage {
+    position: relative;
+    isolation: isolate;
+    width: min(100%, max(18rem, calc((100svh - 14rem) * 0.8)));
+    justify-self: start;
+  }
+  .piece-controls,
+  .piece-caption {
+    width: min(100%, max(18rem, calc((100svh - 14rem) * 0.8)));
+  }
+
+  /* The lamp: warm light pooled in the top of the niche, behind the photo. Light, not paint. */
+  .piece-halo {
+    position: absolute;
+    inset: -10% -22% 4%;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(48% 34% at 50% 24%, color-mix(in oklab, var(--color-molten) 16%, transparent), transparent 72%),
+      radial-gradient(60% 50% at 50% 60%, color-mix(in oklab, var(--color-gold) 7%, transparent), transparent 75%);
+  }
+  html.light .piece-halo {
+    background:
+      radial-gradient(48% 34% at 50% 24%, color-mix(in oklab, var(--color-gold) 26%, transparent), transparent 72%),
+      radial-gradient(60% 50% at 50% 60%, color-mix(in oklab, var(--color-gold) 10%, transparent), transparent 75%);
+  }
+
+  /* The ledge the niche stands on. */
+  .piece-stage::after {
+    content: "";
+    position: absolute;
+    inset-inline: -14%;
+    bottom: -1px;
+    height: 1px;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklab, var(--color-gold) 55%, transparent) 30%,
+      color-mix(in oklab, var(--color-gold) 55%, transparent) 70%,
+      transparent
+    );
+  }
+
+  .piece-arch {
+    --arch-stroke: 1px;
+  }
+  .piece-arch .arch-outline-svg {
+    color: color-mix(in oklab, var(--color-gold) 80%, transparent);
+  }
+  .piece-photo {
+    position: absolute;
+    inset: 0;
+    cursor: zoom-in;
+  }
+
+  /* Hint and fullscreen control under the niche. */
+  .piece-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 2.75rem;
+  }
+  .piece-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-size: 0.8125rem;
+    color: var(--color-mist);
+  }
+  :lang(ar) .piece-hint {
+    font-size: 0.875rem;
+  }
+  .piece-hint svg {
+    flex: none;
+    color: var(--color-gold);
+  }
+  .piece-fullscreen {
+    margin-inline-start: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 2.75rem;
+    padding-inline: 0.25rem;
+    font-size: 0.875rem;
+    color: var(--color-ivory);
+    transition: color var(--dur-fast) var(--ease-luxe);
+  }
+  .piece-fullscreen svg {
+    color: var(--color-gold);
+    transition: transform 0.6s var(--ease-luxe);
+  }
+  .piece-fullscreen:hover {
+    color: var(--color-gold-light);
+  }
+  .piece-fullscreen:hover svg,
+  .piece-fullscreen:focus-visible svg {
+    transform: scale(1.18);
+  }
+
+  /* ---------------------------------------------------------------- Piece: mini-arch thumbnails */
+  .piece-thumbs {
+    position: relative;
+    display: flex;
+    width: fit-content;
+    gap: 0.9rem;
+    padding-bottom: 0.9rem;
+  }
+  /* The track the molten bead rides on. */
+  .piece-thumbs::before {
+    content: "";
+    position: absolute;
+    inset-inline: -0.5rem;
+    bottom: 0.2rem;
+    height: 1px;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, var(--color-line) 18%, var(--color-line) 82%, transparent);
+  }
+  @media (min-width: 64rem) {
+    .piece-gallery.has-thumbs > .piece-thumbs::before {
+      inset-inline: auto;
+      inset-inline-start: 0;
+      top: -2.5rem;
+      bottom: -2.5rem;
+      width: 1px;
+      height: auto;
+      background: linear-gradient(180deg, transparent, var(--color-line) 22%, var(--color-line) 78%, transparent);
+    }
+    .piece-gallery.has-thumbs > .piece-thumbs {
+      flex-direction: column;
+      gap: 1.1rem;
+      padding-bottom: 0;
+      padding-inline-start: 0.9rem;
+    }
+  }
+  .piece-thumb {
+    position: relative;
+    display: block;
+    width: 3.5rem;
+    aspect-ratio: 3 / 4;
+    opacity: 0.5;
+    transition: opacity 0.5s var(--ease-luxe);
+  }
+  @media (min-width: 64rem) {
+    .piece-thumb {
+      width: 3.35rem;
+    }
+  }
+  .piece-thumb:hover,
+  .piece-thumb:focus-visible,
+  .piece-thumb[aria-current="true"] {
+    opacity: 1;
+  }
+  .piece-thumb-img {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background-color: var(--color-ink-2);
+  }
+  .piece-thumb-img img {
+    transition: scale 0.9s var(--ease-luxe);
+  }
+  .piece-thumb:hover .piece-thumb-img img {
+    scale: 1.08;
+  }
+  /* The molten bead under (phone) or beside (rail) the active thumbnail; it slides between them. */
+  .piece-thumb-indicator {
+    position: absolute;
+    inset-inline: 18%;
+    bottom: -0.7rem;
+    height: 1.5px;
+    border-radius: 2px;
+    background: linear-gradient(90deg, var(--color-gold), var(--color-molten), var(--color-gold));
+    box-shadow: 0 0 10px color-mix(in oklab, var(--color-molten) 70%, transparent);
+    pointer-events: none;
+  }
+  html.light .piece-thumb-indicator {
+    background: linear-gradient(90deg, var(--color-gold-dark), var(--color-gold), var(--color-gold-dark));
+    box-shadow: 0 0 8px color-mix(in oklab, var(--color-gold) 55%, transparent);
+  }
+  @media (min-width: 64rem) {
+    .piece-gallery.has-thumbs .piece-thumb-indicator {
+      inset-inline: auto;
+      inset-inline-start: -0.9rem;
+      top: 22%;
+      bottom: 22%;
+      width: 1.5px;
+      height: auto;
+      background: linear-gradient(180deg, var(--color-gold), var(--color-molten), var(--color-gold));
+    }
+    html.light .piece-gallery.has-thumbs .piece-thumb-indicator {
+      background: linear-gradient(180deg, var(--color-gold-dark), var(--color-gold), var(--color-gold-dark));
+    }
+  }
+
+  /* ---------------------------------------------------------------- Piece: details list */
+  .piece-detail {
+    position: relative;
+  }
+  .piece-rule {
+    position: absolute;
+    inset-inline: 0;
+    height: 1px;
+    pointer-events: none;
+    background: var(--color-line);
+  }
+  /* Light runs along each line once as it draws in (gild). */
+  .piece-rule::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, var(--color-molten) 50%, transparent);
+    background-size: 40% 100%;
+    background-repeat: no-repeat;
+    background-position: -50% 0;
+    opacity: 0;
+  }
+  html.light .piece-rule::after {
+    background-image: linear-gradient(90deg, transparent, var(--color-gold) 50%, transparent);
+  }
+  .pv[data-play] .piece-rule::after {
+    animation: piece-rule-gild 1.6s var(--ease-pour) calc(var(--pv-d, 0s) + 0.25s) both;
+  }
+  [dir="rtl"] .pv[data-play] .piece-rule::after {
+    animation-name: piece-rule-gild-rtl;
+  }
+  @keyframes piece-rule-gild {
+    0% {
+      opacity: 0;
+      background-position: -50% 0;
+    }
+    20% {
+      opacity: 0.9;
+    }
+    100% {
+      opacity: 0;
+      background-position: 150% 0;
+    }
+  }
+  @keyframes piece-rule-gild-rtl {
+    0% {
+      opacity: 0;
+      background-position: 150% 0;
+    }
+    20% {
+      opacity: 0.9;
+    }
+    100% {
+      opacity: 0;
+      background-position: -50% 0;
+    }
+  }
+
+  /* ---------------------------------------------------------------- Piece: the molten pill */
+  .piece-cta {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    min-height: 3.5rem;
+    padding: 0.9rem 2rem;
+    border-radius: 999px;
+    isolation: isolate;
+    overflow: hidden;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    color: var(--color-on-gold);
+    background:
+      linear-gradient(
+        172deg,
+        color-mix(in oklab, var(--color-molten) 70%, var(--color-gold)) 0%,
+        var(--color-gold) 46%,
+        color-mix(in oklab, var(--color-gold-dark) 55%, var(--color-gold)) 100%
+      );
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklab, #fff6dc 70%, transparent),
+      inset 0 -1px 0 color-mix(in oklab, var(--color-gold-dark) 70%, transparent),
+      0 14px 34px -14px color-mix(in oklab, var(--color-gold) 60%, transparent);
+    transition:
+      box-shadow 0.6s var(--ease-luxe),
+      background-position 0.6s var(--ease-luxe);
+  }
+  html.light .piece-cta {
+    background:
+      linear-gradient(
+        172deg,
+        color-mix(in oklab, var(--color-molten) 55%, var(--color-gold)) 0%,
+        var(--color-gold) 46%,
+        #a8833f 100%
+      );
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklab, #fff6dc 70%, transparent),
+      inset 0 -1px 0 color-mix(in oklab, #7a5f30 60%, transparent),
+      0 14px 30px -14px color-mix(in oklab, #9a7a3f 70%, transparent);
+  }
+  :lang(ar) .piece-cta {
+    font-size: 1rem;
+    letter-spacing: 0;
+  }
+  /* The shimmer: a slanted band of light crosses the pill now and then, and at once on hover. */
+  .piece-cta::before {
+    content: "";
+    position: absolute;
+    inset: -40% auto -40% 0;
+    width: 42%;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(
+      100deg,
+      transparent 0%,
+      color-mix(in oklab, #fffaf0 0%, transparent) 20%,
+      color-mix(in oklab, #fffaf0 75%, transparent) 50%,
+      color-mix(in oklab, #fffaf0 0%, transparent) 80%,
+      transparent 100%
+    );
+    transform: translateX(-130%) skewX(-18deg);
+    animation: piece-cta-shimmer 5.5s var(--ease-pour) 1.2s infinite;
+  }
+  [dir="rtl"] .piece-cta::before {
+    animation-name: piece-cta-shimmer-rtl;
+  }
+  .piece-cta:hover::before,
+  .piece-cta:focus-visible::before {
+    animation: piece-cta-sweep 0.95s var(--ease-pour) both;
+  }
+  [dir="rtl"] .piece-cta:hover::before,
+  [dir="rtl"] .piece-cta:focus-visible::before {
+    animation-name: piece-cta-sweep-rtl;
+  }
+  .piece-cta:hover {
+    box-shadow:
+      inset 0 1px 0 color-mix(in oklab, #fff6dc 80%, transparent),
+      inset 0 -1px 0 color-mix(in oklab, var(--color-gold-dark) 70%, transparent),
+      0 20px 44px -14px color-mix(in oklab, var(--color-molten) 55%, transparent);
+  }
+  .piece-cta:focus-visible {
+    outline: 1px solid var(--color-gold-light);
+    outline-offset: 4px;
+  }
+  .piece-cta svg {
+    flex: none;
+  }
+  @keyframes piece-cta-shimmer {
+    0%,
+    62% {
+      transform: translateX(-130%) skewX(-18deg);
+    }
+    100% {
+      transform: translateX(340%) skewX(-18deg);
+    }
+  }
+  @keyframes piece-cta-shimmer-rtl {
+    0%,
+    62% {
+      transform: translateX(340%) skewX(18deg);
+    }
+    100% {
+      transform: translateX(-130%) skewX(18deg);
+    }
+  }
+  @keyframes piece-cta-sweep {
+    from {
+      transform: translateX(-130%) skewX(-18deg);
+    }
+    to {
+      transform: translateX(340%) skewX(-18deg);
+    }
+  }
+  @keyframes piece-cta-sweep-rtl {
+    from {
+      transform: translateX(340%) skewX(18deg);
+    }
+    to {
+      transform: translateX(-130%) skewX(18deg);
+    }
+  }
+  /* Its depth: the pill (Magnetic wrapper) leans less than its content. */
+  .piece-cta-magnet {
+    border-radius: 999px;
+  }
+
+  /* ---------------------------------------------------------------- Piece: previous / next */
+  .piece-nb {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    padding-block: 2.75rem;
+  }
+  @media (min-width: 40rem) {
+    .piece-nb {
+      padding-block: 4rem;
+    }
+  }
+  .piece-nb-thumb {
+    position: relative;
+    flex: none;
+    width: 4.25rem;
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
+    background-color: var(--color-ink-2);
+  }
+  @media (min-width: 64rem) {
+    .piece-nb-thumb {
+      width: 5.5rem;
+    }
+  }
+  .piece-nb-thumb img {
+    transition: scale 1.4s var(--ease-luxe);
+  }
+  .piece-nb:hover .piece-nb-thumb img,
+  .piece-nb:focus-visible .piece-nb-thumb img {
+    scale: 1.1;
+  }
+  .piece-nb-title {
+    position: relative;
+    display: block;
+    padding-bottom: 0.35rem;
+    font-family: var(--font-display);
+    font-size: clamp(1.75rem, 1.1rem + 2.2vw, 3.5rem);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    color: var(--color-ivory);
+    transition: color 0.6s var(--ease-luxe);
+  }
+  :lang(ar) .piece-nb-title {
+    line-height: 1.45;
+    letter-spacing: 0;
+    font-size: clamp(1.6rem, 1.1rem + 1.8vw, 3rem);
+  }
+  /* A gold line draws under the title from the side the arrow points to. */
+  .piece-nb-title::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 1px;
+    background: linear-gradient(90deg, var(--color-gold), var(--color-molten), var(--color-gold));
+    transform: scaleX(0);
+    transition: transform 0.9s var(--ease-luxe);
+  }
+  .piece-nb[data-dir="prev"] .piece-nb-title::after {
+    transform-origin: 100% 50%;
+  }
+  .piece-nb[data-dir="next"] .piece-nb-title::after {
+    transform-origin: 0% 50%;
+  }
+  [dir="rtl"] .piece-nb[data-dir="prev"] .piece-nb-title::after {
+    transform-origin: 0% 50%;
+  }
+  [dir="rtl"] .piece-nb[data-dir="next"] .piece-nb-title::after {
+    transform-origin: 100% 50%;
+  }
+  .piece-nb:hover .piece-nb-title,
+  .piece-nb:focus-visible .piece-nb-title {
+    color: var(--color-gold-light);
+  }
+  .piece-nb:hover .piece-nb-title::after,
+  .piece-nb:focus-visible .piece-nb-title::after {
+    transform: scaleX(1);
+  }
+  .piece-nb-arrow {
+    transition: transform 0.7s var(--ease-luxe);
+  }
+  .piece-nb[data-dir="prev"]:hover .piece-nb-arrow,
+  .piece-nb[data-dir="prev"]:focus-visible .piece-nb-arrow {
+    transform: translateX(-0.6rem);
+  }
+  .piece-nb[data-dir="next"]:hover .piece-nb-arrow,
+  .piece-nb[data-dir="next"]:focus-visible .piece-nb-arrow {
+    transform: translateX(0.6rem);
+  }
+  [dir="rtl"] .piece-nb[data-dir="prev"]:hover .piece-nb-arrow,
+  [dir="rtl"] .piece-nb[data-dir="prev"]:focus-visible .piece-nb-arrow {
+    transform: translateX(0.6rem);
+  }
+  [dir="rtl"] .piece-nb[data-dir="next"]:hover .piece-nb-arrow,
+  [dir="rtl"] .piece-nb[data-dir="next"]:focus-visible .piece-nb-arrow {
+    transform: translateX(-0.6rem);
+  }
+
+  /* ---------------------------------------------------------------- Gallery: the living wall */
+  .gw {
+    --gw-gap: 0.75rem;
+    display: flex;
+    gap: var(--gw-gap);
+    align-items: flex-start;
+  }
+  @media (min-width: 40rem) {
+    .gw {
+      --gw-gap: 1.25rem;
+    }
+  }
+  @media (min-width: 64rem) {
+    .gw {
+      --gw-gap: 2rem;
+    }
+  }
+  .gw-group,
+  .gw-col {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+    flex-direction: column;
+    gap: var(--gw-gap);
+  }
+  @media (min-width: 64rem) {
+    .gw-group {
+      flex-direction: row;
+      align-items: flex-start;
+    }
+    /* Every other column starts a little lower: the wall never reads as a grid. */
+    .gw-col:nth-child(2) {
+      padding-top: 5rem;
+    }
+  }
+  .gw-group:nth-child(2) {
+    padding-top: 2.5rem;
+  }
+  @media (min-width: 64rem) {
+    .gw-group:nth-child(2) {
+      padding-top: 2rem;
+    }
+  }
+  .gw-item {
+    position: relative;
+    display: block;
+    width: 100%;
+    text-align: start;
+    cursor: zoom-in;
+  }
+  .gw-arch {
+    --arch-stroke: 1px;
+  }
+  .gw-arch .arch-outline-svg {
+    color: color-mix(in oklab, var(--color-gold) 42%, transparent);
+  }
+  html.light .gw-arch .arch-outline-svg {
+    color: color-mix(in oklab, var(--color-gold) 70%, transparent);
+  }
+  .gw-caption {
+    position: absolute;
+    inset: auto 0 0 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 0.15rem;
+    min-height: 55%;
+    padding: 1rem 1.1rem 1.05rem;
+    pointer-events: none;
+    background: linear-gradient(to top, rgb(14 7 12 / 0.88), rgb(14 7 12 / 0.35) 55%, transparent);
+    opacity: 0;
+    transition: opacity 0.7s var(--ease-luxe);
+  }
+  .gw-caption > * {
+    transform: translate3d(0, 0.6rem, 0);
+    transition: transform 0.8s var(--ease-luxe);
+  }
+  .gw-item:hover .gw-caption,
+  .gw-item:focus-visible .gw-caption {
+    opacity: 1;
+  }
+  .gw-item:hover .gw-caption > *,
+  .gw-item:focus-visible .gw-caption > * {
+    transform: none;
+  }
+  .gw-caption-sub {
+    font-size: 0.75rem;
+    color: var(--color-molten);
+  }
+  .gw-caption-title {
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    line-height: 1.15;
+    color: var(--color-pearl);
+  }
+  :lang(ar) .gw-caption-title {
+    line-height: 1.5;
+  }
+  .gw-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.85rem;
+  }
+  .gw-count::before {
+    content: "";
+    width: 2.5rem;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--color-gold));
+  }
+  [dir="rtl"] .gw-count::before {
+    background: linear-gradient(270deg, transparent, var(--color-gold));
+  }
+
+  /* ---------------------------------------------------------------- Lightbox (always dark) */
+  .lb {
+    color-scheme: dark;
+    --color-ink: #170d14;
+    --color-ink-2: #1f141c;
+    --color-ink-3: #2a1c26;
+    --color-gold-light: #d4b574;
+    --color-gold-dark: #9a7a3f;
+    --color-ivory: #f7f3eb;
+    --color-mist: #a8988c;
+    --color-line: #3a2c35;
+    color: var(--color-pearl);
+  }
+  .lb-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(55% 45% at 50% 46%, color-mix(in oklab, var(--color-molten) 9%, transparent), transparent 70%),
+      radial-gradient(90% 60% at 50% 110%, color-mix(in oklab, var(--color-gold) 7%, transparent), transparent 70%),
+      rgb(14 7 12 / 0.96);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+  .lb-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 999px;
+    border: 1px solid rgb(247 243 235 / 0.14);
+    color: rgb(247 243 235 / 0.82);
+    background-color: rgb(23 13 20 / 0.35);
+    transition:
+      border-color var(--dur-fast) var(--ease-luxe),
+      color var(--dur-fast) var(--ease-luxe),
+      box-shadow 0.6s var(--ease-luxe),
+      background-color var(--dur-fast) var(--ease-luxe);
+  }
+  .lb-btn:hover,
+  .lb-btn:focus-visible {
+    border-color: color-mix(in oklab, var(--color-gold) 80%, transparent);
+    color: var(--color-molten);
+    box-shadow: 0 0 22px -6px color-mix(in oklab, var(--color-molten) 55%, transparent);
+  }
+  .lb-btn[aria-pressed="true"] {
+    border-color: var(--color-gold);
+    color: var(--color-molten);
+  }
+  .lb-nav {
+    width: 3.75rem;
+    height: 3.75rem;
+    backdrop-filter: blur(6px);
+  }
+  .lb-nav svg {
+    transition: transform 0.6s var(--ease-luxe);
+  }
+  .lb-nav[data-dir="prev"]:hover svg {
+    transform: translateX(-3px);
+  }
+  .lb-nav[data-dir="next"]:hover svg {
+    transform: translateX(3px);
+  }
+  [dir="rtl"] .lb-nav[data-dir="prev"]:hover svg {
+    transform: translateX(3px) scaleX(-1);
+  }
+  [dir="rtl"] .lb-nav[data-dir="next"]:hover svg {
+    transform: translateX(-3px) scaleX(-1);
+  }
+  .lb-progress {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 1px;
+    background: rgb(247 243 235 / 0.08);
+    overflow: hidden;
+  }
+  .lb-progress > span {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, var(--color-gold-dark), var(--color-molten));
+    transform-origin: 0 50%;
+    transition: transform 0.8s var(--ease-luxe);
+  }
+  [dir="rtl"] .lb-progress > span {
+    transform-origin: 100% 50%;
+    background: linear-gradient(270deg, var(--color-gold-dark), var(--color-molten));
+  }
+  .lb-panel {
+    background: linear-gradient(to top, rgb(14 7 12 / 0.92) 40%, rgb(14 7 12 / 0));
+  }
+  .lb-thumb {
+    position: relative;
+    flex: none;
+    width: 3.5rem;
+    height: 4rem;
+    opacity: 0.42;
+    transition: opacity 0.5s var(--ease-luxe);
+  }
+  @media (min-width: 40rem) {
+    .lb-thumb {
+      width: 4rem;
+      height: 5rem;
+    }
+  }
+  .lb-thumb:hover,
+  .lb-thumb:focus-visible {
+    opacity: 0.85;
+  }
+  .lb-thumb[aria-current="true"] {
+    opacity: 1;
+  }
+  .lb-thumb-indicator {
+    position: absolute;
+    inset-inline: 0;
+    bottom: -0.55rem;
+    height: 1.5px;
+    background: linear-gradient(90deg, var(--color-gold), var(--color-molten), var(--color-gold));
+    box-shadow: 0 0 10px color-mix(in oklab, var(--color-molten) 70%, transparent);
+    pointer-events: none;
+  }
+
+  /* ---------------------------------------------------------------- Reduced motion: final state */
+  @media (prefers-reduced-motion: reduce) {
+    .pv [data-pv] {
+      opacity: 1 !important;
+      transform: none !important;
+      clip-path: none !important;
+      transition: none !important;
+      animation: none !important;
+    }
+    .pv .piece-rule::after,
+    .piece-cta::before {
+      animation: none !important;
+      opacity: 0;
+    }
+    .piece-nb-arrow,
+    .lb-nav svg {
+      transform: none !important;
+    }
+  }
+}

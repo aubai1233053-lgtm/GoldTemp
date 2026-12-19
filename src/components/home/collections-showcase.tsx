@@ -1,44 +1,28 @@
 import Link from "next/link";
-import { CollectionTile } from "@/components/catalog/collection-tile";
+import { ColonnadeArcade, type ColonnadeItem } from "@/components/home/colonnade-arcade";
+import { SplitReveal } from "@/components/motion/split-reveal";
 import { Eyebrow } from "@/components/ui/typography";
-import type { Locale } from "@/i18n/config";
+import { pick, type Locale } from "@/i18n/config";
 import { plural, type Dictionary } from "@/i18n";
 import { coverFor } from "@/lib/catalog-helpers";
 import type { CollectionDTO, PieceDTO } from "@/lib/types";
-import { cn } from "@/lib/utils";
 
 /* ------------------------------------------------------------------ */
-/* 2 — Walk the collections                                            */
+/* The Colonnade — walk the collections                                */
 /* ------------------------------------------------------------------ */
 
-type Row = { items: { collection: CollectionDTO; index: number }[]; spans: string[]; height: string };
+/** Strings not yet in the dictionaries (to be moved there by the foundation owner). */
+const copy = {
+  ar: { cursor: "استكشف", hint: "اسحب للاستكشاف" },
+  en: { cursor: "Explore", hint: "Swipe to explore" },
+} as const;
 
-function layoutRows(collections: CollectionDTO[]): Row[] {
-  const pattern = [2, 2, 3];
-  const rows: Row[] = [];
-  let i = 0;
-  let p = 0;
-  while (i < collections.length) {
-    const remaining = collections.length - i;
-    let size = pattern[p % pattern.length];
-    if (size > remaining) size = remaining;
-    const items = collections.slice(i, i + size).map((collection, k) => ({ collection, index: i + k }));
-    let spans: string[];
-    let height = "h-[24rem] sm:h-[30rem] lg:h-[34rem]";
-    if (size === 1) {
-      spans = ["lg:col-span-12"];
-      height = "h-[24rem] sm:h-[28rem] lg:h-[30rem]";
-    } else if (size === 2) {
-      spans = p % 2 === 0 ? ["lg:col-span-7", "lg:col-span-5"] : ["lg:col-span-5", "lg:col-span-7"];
-    } else {
-      spans = ["lg:col-span-4", "lg:col-span-4", "lg:col-span-4"];
-      height = "h-[24rem] sm:h-[28rem] lg:h-[28rem]";
-    }
-    rows.push({ items, spans, height });
-    i += size;
-    p += 1;
-  }
-  return rows;
+/** Molten emphasis on the title's last word, unless the text already carries its own *emphasis*. */
+function withEmphasis(title: string): string {
+  if (title.includes("*")) return title;
+  const words = title.trim().split(/\s+/);
+  if (words.length < 2) return title;
+  return `${words.slice(0, -1).join(" ")} *${words[words.length - 1]}*`;
 }
 
 export function CollectionsShowcase({
@@ -53,55 +37,60 @@ export function CollectionsShowcase({
   pieces: PieceDTO[];
 }) {
   if (collections.length === 0) return null;
-  const rows = layoutRows(collections);
+  const local = copy[locale];
+
+  const items: ColonnadeItem[] = collections.map((collection) => {
+    const name = pick(locale, collection.nameAr, collection.nameEn);
+    const cover = coverFor(collection, pieces);
+    return {
+      id: collection.id,
+      href: `/${locale}/collections/${collection.slug}`,
+      name,
+      count: plural(locale, collection.itemCount, t.collections.count),
+      cover: cover
+        ? {
+            url: cover.url,
+            alt: pick(locale, cover.altAr, cover.altEn) || name,
+            ratio: cover.width > 0 && cover.height > 0 ? cover.width / cover.height : 1.4,
+          }
+        : null,
+    };
+  });
+
+  const allHref = `/${locale}/collections`;
 
   return (
-    <section aria-labelledby="collections-title" className="relative overflow-hidden border-t border-line/50 bg-ink py-24 sm:py-32">
-      <div className="shell relative">
-        <div className="mx-auto max-w-2xl text-center">
-          <Eyebrow index={2} className="justify-center">
-            {t.home.collectionsEyebrow}
-          </Eyebrow>
-          <h2 id="collections-title" className="display mt-5 text-4xl text-ivory sm:text-5xl xl:text-6xl">
-            {t.home.collectionsTitle}
-          </h2>
-          <p className="mx-auto mt-5 max-w-lg text-base leading-[1.75] text-mist [:lang(ar)_&]:text-lg [:lang(ar)_&]:leading-[1.9]">
-            {t.home.collectionsText}
-          </p>
+    <section aria-labelledby="collections-title" className="colonnade relative bg-ink pt-24 pb-20 sm:pt-32 sm:pb-24 lg:pt-36 lg:pb-20">
+      <div className="shell">
+        <div className="grid gap-y-7 lg:grid-cols-12 lg:items-end lg:gap-x-10">
+          <div className="lg:col-span-7">
+            <Eyebrow>{t.home.collectionsEyebrow}</Eyebrow>
+            <SplitReveal
+              as="h2"
+              id="collections-title"
+              text={withEmphasis(t.home.collectionsTitle)}
+              className="display mt-6 text-[2.75rem] text-ivory sm:text-6xl lg:text-[4.5rem] xl:text-[5.25rem] [:lang(ar)_&]:text-[2.6rem] sm:[:lang(ar)_&]:text-[3.4rem] lg:[:lang(ar)_&]:text-[4rem] xl:[:lang(ar)_&]:text-[4.5rem]"
+            />
+          </div>
+          <div className="lg:col-span-4 lg:col-start-9 lg:pb-3">
+            <p className="max-w-md text-base leading-[1.75] text-mist [:lang(ar)_&]:text-lg [:lang(ar)_&]:leading-[1.9]">
+              {t.home.collectionsText}
+            </p>
+            <Link href={allHref} className="btn btn-outline mt-8 hidden lg:inline-flex">
+              {t.home.viewAllCollections}
+            </Link>
+          </div>
         </div>
+      </div>
 
-        <div className="mt-14 space-y-5 lg:mt-16 lg:space-y-7">
-          {rows.map((row, r) => (
-            <div key={r} className="grid gap-5 lg:grid-cols-12 lg:gap-7">
-              {row.items.map(({ collection, index }, k) => (
-                <div key={collection.id} className={cn(row.spans[k])}>
-                  <CollectionTile
-                    collection={collection}
-                    locale={locale}
-                    index={index}
-                    cover={coverFor(collection, pieces)}
-                    exploreLabel={t.home.exploreCollection}
-                    countLabel={plural(locale, collection.itemCount, t.collections.count)}
-                    sizes={
-                      row.spans[k] === "lg:col-span-12"
-                        ? "100vw"
-                        : row.spans[k] === "lg:col-span-7"
-                          ? "(min-width: 1024px) 58vw, 100vw"
-                          : "(min-width: 1024px) 40vw, 100vw"
-                    }
-                    heightClass={row.height}
-                  />
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
+      <div className="mt-12 sm:mt-14 lg:mt-20">
+        <ColonnadeArcade items={items} exploreLabel={t.home.exploreCollection} cursorLabel={local.cursor} hintLabel={local.hint} />
+      </div>
 
-        <div className="mt-12 flex justify-center">
-          <Link href={`/${locale}/collections`} className="btn btn-gold">
-            {t.home.viewAllCollections}
-          </Link>
-        </div>
+      <div className="shell mt-10 lg:hidden">
+        <Link href={allHref} className="btn btn-outline">
+          {t.home.viewAllCollections}
+        </Link>
       </div>
     </section>
   );

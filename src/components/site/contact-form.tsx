@@ -1,23 +1,45 @@
 "use client";
 
-import { useId, useState, type FormEvent, type ReactNode } from "react";
-import { Check } from "lucide-react";
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { WhatsAppIcon } from "@/components/icons/brand-icons";
+import { Magnetic } from "@/components/motion/magnetic";
 import { useI18n } from "@/components/providers";
 import { whatsappHref } from "@/lib/business";
 import { cn } from "@/lib/utils";
 
-type Errors = Partial<Record<"name" | "phone" | "message", string>>;
+type Field = "name" | "phone" | "message";
+type Errors = Partial<Record<Field, string>>;
+
+/** How long the send button shows its confirmation (check mark, ring of light). */
+const CONFIRM_MS = 2600;
+
+function CheckMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" className={className}>
+      <path d="M5 12.6 9.6 17 19 7.4" pathLength={1} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
 /**
  * Contact form whose real destination is the store's WhatsApp: the message is composed
  * from the fields and opened in WhatsApp (no message is stored or silently dropped).
+ * Fields are underlined; the line draws in gold from the reading start on focus and the label floats up.
  */
 export function ContactForm({ whatsapp }: { whatsapp: string }) {
   const { t } = useI18n();
   const id = useId();
   const [errors, setErrors] = useState<Errors>({});
   const [sent, setSent] = useState(false);
+  /** Increments on every successful send: replays the confirmation. */
+  const [burst, setBurst] = useState(0);
+  const [confirming, setConfirming] = useState(false);
+
+  useEffect(() => {
+    if (!confirming) return;
+    const timer = window.setTimeout(() => setConfirming(false), CONFIRM_MS);
+    return () => window.clearTimeout(timer);
+  }, [confirming, burst]);
 
   function validate(data: FormData): Errors {
     const next: Errors = {};
@@ -53,16 +75,30 @@ export function ContactForm({ whatsapp }: { whatsapp: string }) {
     ].join("\n");
     window.open(whatsappHref(whatsapp, text), "_blank", "noopener,noreferrer");
     setSent(true);
+    setBurst((n) => n + 1);
+    setConfirming(true);
   }
 
-  const field = (name: keyof Errors, label: string, input: ReactNode) => (
-    <div>
-      <label htmlFor={`${id}-${name}`} className="eyebrow text-[0.62rem] text-mist [:lang(ar)_&]:text-sm">
+  /** An error clears as soon as its field is edited; the full check runs again on send. */
+  function onInput(e: FormEvent<HTMLFormElement>) {
+    const name = (e.target as HTMLInputElement).name as Field;
+    if (!errors[name]) return;
+    setErrors((prev) => {
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
+  }
+
+  const field = (name: Field, label: string, input: ReactNode, multiline = false) => (
+    <div className={cn("cf-field", multiline && "cf-field--multiline")} data-invalid={errors[name] ? "" : undefined}>
+      <label htmlFor={`${id}-${name}`} className="cf-label">
         {label}
       </label>
       {input}
+      <span className="cf-line" aria-hidden="true" />
       {errors[name] && (
-        <p id={`${id}-${name}-error`} className="mt-2 text-sm text-danger">
+        <p id={`${id}-${name}-error`} className="cf-error">
           {errors[name]}
         </p>
       )}
@@ -70,37 +106,40 @@ export function ContactForm({ whatsapp }: { whatsapp: string }) {
   );
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-8">
-      {field(
-        "name",
-        t.contact.name,
-        <input
-          id={`${id}-name`}
-          name="name"
-          autoComplete="name"
-          maxLength={80}
-          aria-invalid={Boolean(errors.name)}
-          aria-describedby={errors.name ? `${id}-name-error` : undefined}
-          className="field mt-2 min-h-11 text-lg"
-        />,
-      )}
-      {field(
-        "phone",
-        t.contact.phoneField,
-        <input
-          id={`${id}-phone`}
-          name="phone"
-          type="tel"
-          inputMode="tel"
-          autoComplete="tel"
-          dir="ltr"
-          maxLength={20}
-          placeholder="+964 7xx xxx xxxx"
-          aria-invalid={Boolean(errors.phone)}
-          aria-describedby={errors.phone ? `${id}-phone-error` : undefined}
-          className="field mt-2 min-h-11 text-lg [:lang(ar)_&]:text-end"
-        />,
-      )}
+    <form onSubmit={onSubmit} onInput={onInput} noValidate className="cf space-y-9 sm:space-y-10">
+      <div className="grid gap-9 sm:grid-cols-2 sm:gap-x-10">
+        {field(
+          "name",
+          t.contact.name,
+          <input
+            id={`${id}-name`}
+            name="name"
+            autoComplete="name"
+            maxLength={80}
+            placeholder=" "
+            aria-invalid={Boolean(errors.name)}
+            aria-describedby={errors.name ? `${id}-name-error` : undefined}
+            className="cf-input"
+          />,
+        )}
+        {field(
+          "phone",
+          t.contact.phoneField,
+          <input
+            id={`${id}-phone`}
+            name="phone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            dir="ltr"
+            maxLength={20}
+            placeholder="+964 7xx xxx xxxx"
+            aria-invalid={Boolean(errors.phone)}
+            aria-describedby={errors.phone ? `${id}-phone-error` : undefined}
+            className="cf-input tabular-nums [:lang(ar)_&]:text-end"
+          />,
+        )}
+      </div>
       {field(
         "message",
         t.contact.message,
@@ -109,19 +148,31 @@ export function ContactForm({ whatsapp }: { whatsapp: string }) {
           name="message"
           rows={5}
           maxLength={1000}
+          placeholder=" "
           aria-invalid={Boolean(errors.message)}
           aria-describedby={errors.message ? `${id}-message-error` : undefined}
-          className="field mt-2 resize-none text-lg leading-relaxed"
+          className="cf-input cf-textarea"
         />,
+        true,
       )}
-      <div className="flex flex-col gap-5 pt-2 sm:flex-row sm:items-center">
-        <button type="submit" className="btn btn-gold min-h-11">
-          <WhatsAppIcon size={16} />
-          {t.contact.submit}
-        </button>
-        <p className={cn("flex items-start gap-2 text-sm", sent ? "text-success" : "text-mist")} role="status">
-          {sent && <Check className="mt-0.5 size-4 shrink-0" aria-hidden="true" />}
-          {sent ? t.contact.opened : t.contact.formText}
+      <div className="flex flex-col gap-6 pt-3 sm:flex-row sm:items-center sm:gap-8">
+        <Magnetic className="cf-submit-wrap" strength={0.3}>
+          <span className="relative inline-flex w-full sm:w-auto">
+            <button type="submit" className="btn btn-gold cf-submit" data-confirm={confirming ? "" : undefined}>
+              <span className="cf-submit-icon" aria-hidden="true">
+                <WhatsAppIcon size={18} className="cf-icon-wa" />
+                <CheckMark key={burst} className="cf-icon-check" />
+              </span>
+              {t.contact.submit}
+            </button>
+            {burst > 0 && <span key={burst} className="cf-burst" aria-hidden="true" />}
+          </span>
+        </Magnetic>
+        <p className={cn("cf-status", sent && "cf-status--sent")} role="status">
+          {sent && <CheckMark key={burst} className="cf-status-check" />}
+          <span key={sent ? `sent-${burst}` : "idle"} className="cf-status-text">
+            {sent ? t.contact.opened : t.contact.formText}
+          </span>
         </p>
       </div>
     </form>

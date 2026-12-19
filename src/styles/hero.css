@@ -1,1 +1,739 @@
-/* hero — see DESIGN.md for the owner of this file. */
+/* hero — owner: hero. The homepage's first screen: components/home/hero.tsx (layout, entrance, scroll)
+   and components/home/hero-arch.tsx (the arch window that widens into a full-bleed photograph).
+
+   States on the section (data-stage):
+     ssr   server HTML: entrance parts hidden, CSS failsafe armed (shown after 4s if hydration never
+           happens; shown at once without JavaScript by the layout's <noscript> rule for [data-reveal])
+     wait  hydrated, holding while the intro loader covers the page
+     in    the entrance plays (CSS transitions below + Motion in hero-arch.tsx)
+   Layout: stacked (phones, portrait tablets) or wide (side by side), see the media query further down.
+   Unlayered on purpose: these hero-only classes must beat the shared component layer. */
+
+@keyframes hero-failsafe {
+  to {
+    opacity: 1;
+    transform: none;
+    clip-path: none;
+  }
+}
+
+.hero {
+  /* Always the dark plum field: dark-theme tokens inside it, in both themes. */
+  --color-ink: #170d14;
+  --color-ink-2: #1f141c;
+  --color-ink-3: #2a1c26;
+  --color-gold: #c5a059;
+  --color-gold-light: #d4b574;
+  --color-gold-dark: #9a7a3f;
+  --color-ivory: #f7f3eb;
+  --color-mist: #a8988c;
+  --color-line: #3a2c35;
+  --color-on-gold: #1c1613;
+  /* Stage = the large viewport (no strip when mobile toolbars retract); content stays inside the small
+     one (--hero-bar keeps it clear of the toolbar). Pinned for one screen of scrolling. */
+  --hero-stage-h: 100vh;
+  --hero-pin: 100vh;
+  --hero-bar: 0px;
+  position: relative;
+  height: calc(var(--hero-stage-h) + var(--hero-pin));
+  color: #f7f3eb;
+  color-scheme: dark;
+  background-color: #170d14;
+}
+
+@supports (height: 1lvh) {
+  .hero {
+    --hero-stage-h: 100lvh;
+    --hero-pin: 100svh;
+    --hero-bar: calc(100lvh - 100svh);
+  }
+}
+
+/* The emphasis keeps its bright metal on the plum field in the light theme too. */
+html.light .hero .text-molten {
+  background-image: linear-gradient(
+    100deg,
+    #9a7a3f 0%,
+    #c5a059 22%,
+    #f2d597 32%,
+    #fff6dc 36%,
+    #f2d597 40%,
+    #c5a059 52%,
+    #9a7a3f 74%,
+    #c5a059 100%
+  );
+}
+
+/* ---------------------------------------------------------------------------------- stage & layout */
+
+.hero-stage {
+  --hero-pad: 1.25rem;
+  --hero-top: 5.5rem;
+  --hero-gap: 9px;
+  /* Share of a floating arch's height that dissolves into the field (stacked layout only). */
+  --hero-fade: 0.3;
+  --hero-arch-w: min(66vw, 34svh, 26rem);
+  position: sticky;
+  top: 0;
+  height: var(--hero-stage-h);
+  overflow: hidden;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--hero-top) minmax(0, 1fr) auto var(--hero-bar);
+  /* .shell: 92rem wide at most, with its padding. */
+  padding-inline: max(var(--hero-pad), calc((100% - 92rem) / 2 + var(--hero-pad)));
+  background-color: #170d14;
+}
+
+@media (min-width: 40rem) {
+  .hero-stage {
+    --hero-pad: 2rem;
+    --hero-top: 5.5rem;
+    --hero-gap: 12px;
+    --hero-arch-w: min(56vw, 36svh, 30rem);
+  }
+}
+
+@media (min-width: 64rem) {
+  .hero-stage {
+    --hero-pad: 3.5rem;
+  }
+}
+
+.hero-field-dim {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.hero-field {
+  position: absolute;
+  inset: 0;
+  transform-origin: 62% 42%;
+  transition:
+    opacity 1.2s var(--ease-luxe) var(--hero-base, 0s),
+    transform 2.4s var(--ease-luxe) var(--hero-base, 0s);
+}
+
+/* Plum veil over the metal: deepest where the text sits, thinner around the arch. */
+.hero-veil {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to bottom, rgb(14 7 12 / 0.6), rgb(14 7 12 / 0) 18%),
+    linear-gradient(
+      to top,
+      rgb(14 7 12 / 0.96) 0%,
+      rgb(23 13 20 / 0.86) 30%,
+      rgb(23 13 20 / 0.5) 58%,
+      rgb(23 13 20 / 0.32) 100%
+    );
+}
+
+/* The arch cell (measured by hero-arch.tsx). Holds the window and the outline in the css mode. */
+.hero-cell {
+  position: relative;
+  grid-row: 2;
+  grid-column: 1;
+  justify-self: end;
+  width: var(--hero-arch-w);
+  min-height: 0;
+}
+
+.hero-copy {
+  position: relative;
+  z-index: 3;
+  grid-row: 3;
+  grid-column: 1;
+  margin-top: -2.25rem;
+  padding-bottom: 1.5rem;
+}
+
+/* ------------------------------------------------------------------------------------- arch window */
+
+.hero-window {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.hero-window[data-mode="css"] {
+  container-type: size;
+}
+
+/* Live mode: the window, the outline and their parts cover the stage (the cell no longer positions them). */
+.hero-cell[data-mode="js"] {
+  position: static;
+}
+
+/* The placeholder colour lives on the curtain, so the arch only appears as it unveils. */
+.hero-curtain {
+  position: absolute;
+  inset: 0;
+  background-color: #0b0609;
+}
+
+.hero-photo {
+  position: absolute;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.hero-photo--molten {
+  inset: 0;
+  will-change: auto;
+}
+
+/* Css mode: cover the cell, centred on the focal point as far as the edges allow (hero-arch.tsx does
+   the same in pixels, so switching modes moves nothing). */
+.hero-window[data-mode="css"] .hero-photo:not(.hero-photo--molten) {
+  --hero-w: max(100cqw, 100cqh * var(--hero-ratio));
+  --hero-h: calc(var(--hero-w) / var(--hero-ratio));
+  width: var(--hero-w);
+  height: var(--hero-h);
+  left: clamp(100cqw - var(--hero-w), 50cqw - var(--hero-fx) * var(--hero-w), 0px);
+  top: clamp(100cqh - var(--hero-h), 50cqh - var(--hero-fy) * var(--hero-h), 0px);
+}
+
+/* A floating arch's foot dissolves into the field (phones), so the headline can overlap it. */
+.hero-window[data-mode="css"] .hero-curtain {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--hero-fade) * 100%), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--hero-fade) * 100%), transparent);
+}
+
+/* Full-bleed, the photo's foot sinks into plum (the colour the next section stands on in the dark
+   theme). Shown by hero-arch.tsx as the window opens. */
+.hero-seam {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 15%;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(to top, #170d14, rgb(23 13 20 / 0.55) 45%, rgb(23 13 20 / 0));
+}
+
+/* Light riding the rising edge of the unveil, like the surface of poured gold. */
+.hero-gleam {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 7rem;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgb(242 213 151 / 0.9) 0,
+    rgb(242 213 151 / 0.38) 2px,
+    rgb(242 213 151 / 0.12) 2.5rem,
+    transparent 7rem
+  );
+  mix-blend-mode: screen;
+}
+
+.hero-window[data-mode="css"] .hero-gleam {
+  display: none;
+}
+
+/* -------------------------------------------------------------------------------------- the outline */
+
+.hero-outline {
+  position: absolute;
+  /* The line stands --hero-gap outside the photo (a little more at the apex), like a mihrab niche. */
+  inset: calc(var(--hero-gap) * -1.1) calc(var(--hero-gap) * -1) 0;
+  z-index: 2;
+  pointer-events: none;
+  color: rgb(197 160 89 / 0.82);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--hero-fade) * 80%), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--hero-fade) * 80%), transparent);
+}
+
+/* A mask clips to its element's box, so the css-mode box reaches --hero-bleed past the line on the
+   top and sides: the miter apex, the stroke and the glint above it stay painted. */
+.hero-outline[data-mode="css"] {
+  --hero-bleed: 24px;
+  inset: calc(var(--hero-gap) * -1.1 - var(--hero-bleed)) calc(var(--hero-gap) * -1 - var(--hero-bleed)) 0;
+}
+
+.hero-outline[data-mode="css"] .hero-outline-svg {
+  inset: var(--hero-bleed) var(--hero-bleed) 0;
+  width: auto;
+  height: auto;
+}
+
+.hero-outline[data-mode="css"] .hero-glint {
+  top: var(--hero-bleed);
+}
+
+.hero-outline[data-mode="js"] {
+  inset: 0;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.hero-outline-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  /* Sides run past the bottom in the css mode: cut them at the foot only. */
+  clip-path: inset(-12px -12px 0 -12px);
+}
+
+.hero-outline-svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1px;
+  stroke-linejoin: miter;
+  stroke-miterlimit: 10;
+}
+
+/* The hot tip leading each half of the line while it draws (glow on the <svg>: Chromium ignores
+   filters on SVG children). */
+.hero-outline-tip {
+  filter: drop-shadow(0 0 4px rgb(242 213 151 / 0.9));
+}
+
+.hero-outline-tip path {
+  stroke: #fff1cf;
+  stroke-width: 1.75px;
+}
+
+/* A small rhombus above the apex — the brand's mark, lit once when the two lines meet. */
+.hero-glint {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 0;
+  height: 0;
+}
+
+.hero-outline[data-mode="js"] .hero-glint {
+  left: 0;
+}
+
+.hero-glint-gem {
+  position: absolute;
+  top: -15px;
+  left: -3.5px;
+  width: 7px;
+  height: 7px;
+  rotate: 45deg;
+  background: linear-gradient(135deg, #fff6dc, #f2d597 45%, #c5a059);
+  box-shadow: 0 0 10px 1px rgb(242 213 151 / 0.5);
+  opacity: 0;
+}
+
+.hero-glint[data-lit] .hero-glint-gem {
+  animation: hero-glint 1.5s var(--ease-luxe) forwards;
+}
+
+@keyframes hero-glint {
+  0% {
+    opacity: 0;
+    scale: 0;
+  }
+  28% {
+    opacity: 1;
+    scale: 2.1;
+    box-shadow: 0 0 26px 7px rgb(255 246 220 / 0.75);
+  }
+  100% {
+    opacity: 0.95;
+    scale: 1;
+    box-shadow: 0 0 10px 1px rgb(242 213 151 / 0.5);
+  }
+}
+
+/* ------------------------------------------------------------------------------------------ copy */
+
+.hero-title {
+  color: #f7f3eb;
+  font-size: min(13.5vw, 7.4svh, 6rem);
+  line-height: 0.98;
+  letter-spacing: -0.03em;
+}
+
+:lang(ar) .hero-title {
+  font-size: min(11.5vw, 6.4svh, 5rem);
+  line-height: 1.32;
+  letter-spacing: 0;
+}
+
+.hero-title-wrap {
+  position: relative;
+}
+
+/* Two monumental lines in Ruqaa rather than one long one. */
+:lang(ar) .hero-title {
+  max-width: 6.4em;
+}
+
+/* SplitReveal paints the metal on each emphasised word itself; the <em>'s own text-clipped background
+   is parked so it cannot leak while the words wait below their masks (Chromium paints it offset). */
+.hero-title em.text-molten {
+  background-repeat: no-repeat;
+  background-position: -300vw 0;
+  animation: none;
+}
+
+.hero-desc {
+  margin-top: 1.25rem;
+  max-width: 34rem;
+  font-size: 1rem;
+  line-height: 1.7;
+  color: rgb(247 243 235 / 0.74);
+}
+
+:lang(ar) .hero-desc {
+  font-size: 1.0625rem;
+  line-height: 1.9;
+}
+
+.hero-ctas {
+  margin-top: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+.hero-cta-chat svg {
+  flex-shrink: 0;
+  color: #d4b574;
+  transition: color 0.45s var(--ease-luxe);
+}
+
+.hero-cta-chat:hover svg,
+.hero-cta-chat:focus-visible svg {
+  color: currentColor;
+}
+
+/* Phones: two full-width pills (side by side they would not fit). */
+@media (max-width: 39.99rem) {
+  .hero-ctas > * {
+    flex: 1 1 auto;
+  }
+  .hero-magnet .magnetic-content,
+  .hero-magnet .btn {
+    display: flex;
+    width: 100%;
+  }
+}
+
+/* Short phones: tighter type and buttons so the arch keeps its height. */
+@media (max-width: 39.99rem) and (max-height: 44rem) {
+  .hero-title {
+    font-size: min(12vw, 6.6svh);
+  }
+  :lang(ar) .hero-title {
+    font-size: min(10.5vw, 5.8svh);
+  }
+  .hero-desc {
+    margin-top: 0.9rem;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+  }
+  .hero-ctas {
+    margin-top: 1.1rem;
+    gap: 0.5rem;
+  }
+  .hero-ctas .btn {
+    min-height: 2.75rem;
+    padding-block: 0.6rem;
+  }
+}
+
+/* Pointer light on the headline (hero.tsx, HeroSpecular): a decorative copy in warm light. */
+.hero-spec {
+  --hero-spec-r: 11rem;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  animation: hero-spec-in 1.2s var(--ease-luxe) calc(var(--hero-base, 0s) + 1.9s) both;
+}
+
+.hero-spec .sr-word {
+  transform: none !important;
+  transition: none !important;
+  text-shadow: 0 0 0.32em rgb(242 213 151 / 0.55);
+}
+
+.hero-spec .sr-word,
+.hero-spec .sr-mask,
+.hero-spec em {
+  background: none !important;
+  animation: none !important;
+  color: #ffe6ac !important;
+  -webkit-text-fill-color: #ffe6ac;
+}
+
+@keyframes hero-spec-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* --------------------------------------------------------------------------------------- scroll cue */
+
+.hero-cue-wrap {
+  position: absolute;
+  z-index: 3;
+  bottom: clamp(1.25rem, 3.5svh, 2.25rem);
+  left: 50%;
+  translate: -50% 0;
+  display: none;
+  pointer-events: none;
+}
+
+.hero-cue {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
+  color: rgb(247 243 235 / 0.58);
+}
+
+:lang(ar) .hero-cue {
+  font-size: 0.8125rem;
+  letter-spacing: 0;
+}
+
+.hero-cue-line {
+  position: relative;
+  width: 1px;
+  height: 3.25rem;
+  background: linear-gradient(to bottom, rgb(197 160 89 / 0.6), rgb(197 160 89 / 0.06));
+  /* Vertical clip only: the drop's glow may spill sideways. */
+  clip-path: inset(0 -8px);
+}
+
+/* A molten drop sliding down the hairline. */
+.hero-cue-drop {
+  position: absolute;
+  top: 0;
+  left: -1px;
+  width: 3px;
+  height: 1.1rem;
+  border-radius: 3px;
+  background: linear-gradient(to bottom, rgb(242 213 151 / 0), #f2d597 60%, #fff6dc);
+  box-shadow: 0 0 8px rgb(242 213 151 / 0.7);
+  animation: hero-drop 2.8s var(--ease-pour) infinite;
+}
+
+@keyframes hero-drop {
+  0% {
+    transform: translateY(-110%);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  72% {
+    transform: translateY(3.25rem);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(3.25rem);
+    opacity: 0;
+  }
+}
+
+/* ----------------------------------------------------------------------------- wide (side by side)
+   Desktops, landscape tablets and landscape phones: the copy on the start side, the arch standing on
+   the floor on the end side (left in Arabic, right in English). */
+@media (min-width: 64rem), (min-width: 40rem) and (min-aspect-ratio: 5/4) {
+  .hero-stage {
+    --hero-top: max(5.25rem, 14svh);
+    --hero-gap: 14px;
+    --hero-fade: 0;
+    --hero-arch-w: min(30vw, (var(--hero-stage-h) - var(--hero-top)) * 0.58, 36rem);
+    grid-template-columns: minmax(0, 1fr) var(--hero-arch-w);
+    grid-template-rows: var(--hero-top) minmax(0, 1fr) var(--hero-bar);
+    column-gap: clamp(1.5rem, 4vw, 5rem);
+  }
+
+  .hero-veil {
+    background:
+      linear-gradient(to bottom, rgb(14 7 12 / 0.62), rgb(14 7 12 / 0) 20%),
+      linear-gradient(to top, rgb(14 7 12 / 0.55), rgb(14 7 12 / 0) 26%),
+      radial-gradient(60% 70% at 24% 58%, rgb(14 7 12 / 0.55), rgb(14 7 12 / 0) 70%),
+      linear-gradient(
+        to right,
+        rgb(23 13 20 / 0.9) 0%,
+        rgb(23 13 20 / 0.78) 34%,
+        rgb(23 13 20 / 0.4) 62%,
+        rgb(23 13 20 / 0.16) 100%
+      );
+  }
+
+  [dir="rtl"] .hero-veil {
+    background:
+      linear-gradient(to bottom, rgb(14 7 12 / 0.62), rgb(14 7 12 / 0) 20%),
+      linear-gradient(to top, rgb(14 7 12 / 0.55), rgb(14 7 12 / 0) 26%),
+      radial-gradient(60% 70% at 76% 58%, rgb(14 7 12 / 0.55), rgb(14 7 12 / 0) 70%),
+      linear-gradient(
+        to left,
+        rgb(23 13 20 / 0.9) 0%,
+        rgb(23 13 20 / 0.78) 34%,
+        rgb(23 13 20 / 0.4) 62%,
+        rgb(23 13 20 / 0.16) 100%
+      );
+  }
+
+  .hero-cell {
+    grid-column: 2;
+    grid-row: 2 / 4;
+    justify-self: stretch;
+    width: auto;
+  }
+
+  .hero-copy {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: center;
+    margin-top: 0;
+    padding-bottom: clamp(1.5rem, 7svh, 5rem);
+  }
+
+  .hero-title {
+    font-size: min(9.4vw, 8.5rem, 16svh);
+    line-height: 0.95;
+  }
+
+  :lang(ar) .hero-title {
+    font-size: min(7.4vw, 6.5rem, 12.5svh);
+    line-height: 1.3;
+  }
+
+  .hero-desc {
+    margin-top: clamp(1.25rem, 3.5svh, 2.25rem);
+    max-width: 30rem;
+    font-size: 1.0625rem;
+  }
+
+  :lang(ar) .hero-desc {
+    font-size: 1.125rem;
+  }
+
+  .hero-ctas {
+    margin-top: clamp(1.5rem, 4.5svh, 2.75rem);
+  }
+
+  .hero-cue-wrap {
+    display: block;
+  }
+}
+
+/* Too short for a scroll cue under the calls to action (landscape phones). */
+@media (max-height: 37.5rem) {
+  .hero-cue-wrap {
+    display: none;
+  }
+  /* Keep the glint clear of the header's language toggle that sits right above it. */
+  .hero-stage {
+    --hero-top: 5.75rem;
+  }
+}
+
+/* ------------------------------------------------------------------------------------- entrance */
+
+.hero-in {
+  transition:
+    opacity 0.9s var(--ease-luxe),
+    transform 1.1s var(--ease-luxe);
+  transition-delay: calc(var(--hero-base, 0s) + var(--hero-d, 0s));
+}
+
+.hero:is([data-stage="ssr"], [data-stage="wait"]) .hero-in {
+  opacity: 0;
+  transform: translate3d(0, 1.4rem, 0);
+  transition: none;
+}
+
+/* The field is already there (dimmed) in the server HTML, so a slow hydration never shows an empty
+   screen; it brightens and settles as the entrance starts. */
+.hero:is([data-stage="ssr"], [data-stage="wait"]) .hero-field {
+  opacity: 0.4;
+  transform: scale(1.08);
+  transition: none;
+}
+
+/* Hold the headline's words below their masks until the loader opens (SplitReveal plays on load). */
+.hero[data-stage="wait"] .hero-title .sr-word {
+  transform: translate3d(0, calc(100% + 2 * var(--sr-pad)), 0) rotate(var(--sr-turn)) !important;
+  transition: none !important;
+}
+
+.hero[data-stage="ssr"] .hero-curtain {
+  clip-path: inset(100% 0 0 0);
+}
+
+.hero[data-stage="ssr"] .hero-outline {
+  opacity: 0;
+}
+
+.hero[data-stage="ssr"] :is(.hero-in, .hero-field, .hero-curtain, .hero-outline) {
+  animation: hero-failsafe 0.01s linear 4s forwards;
+}
+
+/* ------------------------------------------------------------------- reduced motion / no JavaScript
+   The finished composition at once: no pin, no entrance, a still molten frame (MoltenGold). */
+@media (prefers-reduced-motion: reduce) {
+  .hero {
+    height: var(--hero-stage-h);
+  }
+  .hero-stage {
+    position: relative;
+  }
+  .hero .hero-in,
+  .hero .hero-field {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+    animation: none !important;
+  }
+  .hero .hero-curtain {
+    clip-path: none !important;
+    animation: none !important;
+  }
+  .hero .hero-outline {
+    opacity: 1 !important;
+    animation: none !important;
+  }
+  .hero-glint-gem {
+    opacity: 0.95;
+    animation: none !important;
+  }
+  .hero-outline-tip,
+  .hero-gleam {
+    display: none;
+  }
+  .hero-cue-drop {
+    animation: none;
+    transform: translateY(1.2rem);
+  }
+}
+
+@media (scripting: none) {
+  .hero {
+    height: var(--hero-stage-h);
+  }
+  .hero-stage {
+    position: relative;
+  }
+  .hero-glint-gem {
+    opacity: 0.95;
+  }
+}

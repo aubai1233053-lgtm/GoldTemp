@@ -1,13 +1,25 @@
 "use client";
 
-import { motion, useMotionValue, useReducedMotion, useScroll, useTransform } from "motion/react";
-import Image from "next/image";
-import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useLenis } from "lenis/react";
+import {
+  motion,
+  motionValue,
+  useMotionValue,
+  useMotionValueEvent,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+  useVelocity,
+} from "motion/react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { SplitReveal } from "@/components/motion/split-reveal";
 import { Eyebrow } from "@/components/ui/typography";
-import { dirOf, pick, type Locale } from "@/i18n/config";
+import { dirOf, type Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n";
 import type { PieceDTO } from "@/lib/types";
+import { FeaturedCard, FeaturedStaticCard, type FeaturedCardMotion } from "./featured-card";
+import { FeaturedCounter } from "./featured-counter";
 
 type FeaturedScrollProps = {
   locale: Locale;
@@ -15,9 +27,30 @@ type FeaturedScrollProps = {
   pieces: PieceDTO[];
 };
 
+/** Desktop: the heading stays on the pinned screen. Below it, the heading scrolls away first. */
+const DESKTOP_QUERY = "(min-width: 64rem)";
+/** Lean of the arches per px/s of strip speed (degrees), and the most they lean. */
+const SKEW_PER_SPEED = 0.0016;
+const MAX_SKEW = 4.5;
+/** Veil over a photo fully out of the lamp's light. */
+const VEIL = 0.42;
+/** How far a photo drifts inside its arch at the viewport's edges (share of the card width). */
+const DRIFT = 0.07;
+
+/** Without JavaScript nothing can drive the strip: let it scroll natively instead. */
+const NOSCRIPT_CSS =
+  "[data-fs-section]{height:auto!important}" +
+  "[data-fs-stage]{position:relative!important;top:auto!important;height:auto!important}" +
+  "[data-fs-body]{height:auto!important;flex:none!important;padding-block:2.5rem 4rem!important}" +
+  "[data-fs-viewport]{overflow-x:auto!important;flex:none!important}" +
+  "[data-fs-meter],[data-featured-counter],.fs-lamp{display:none!important}";
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
 /**
- * Sticky horizontal gallery: vertical scroll drives the jewelry strip sideways.
- * Travel is measured so the strip stops exactly when the last card is fully in view.
+ * "Selected pieces": a pinned stage where vertical scroll drives a row of arch cards sideways. The
+ * strip's travel is measured so it stops exactly when the last card is fully in view, and the scroll
+ * runway is exactly that travel (plus a short beat on the last piece) — no dead space.
  */
 export function FeaturedScroll({ locale, t, pieces }: FeaturedScrollProps) {
   const reduce = useReducedMotion();
@@ -26,171 +59,301 @@ export function FeaturedScroll({ locale, t, pieces }: FeaturedScrollProps) {
   return <FeaturedScrub locale={locale} t={t} pieces={pieces} />;
 }
 
-function FeaturedScrub({ locale, t, pieces }: FeaturedScrollProps) {
-  const containerRef = useRef<HTMLElement>(null);
-  const viewportRef = useRef<HTMLDivElement>(null);
-  const trackRef = useRef<HTMLDivElement>(null);
-  const [maxTravel, setMaxTravel] = useState(0);
-  const travelMv = useMotionValue(0);
+type Geometry = {
+  /** Strip travel, px. */
+  travel: number;
+  /** Phones/tablets: heading height that scrolls out before the stage pins (0 on desktop). */
+  headOut: number;
+  /** Each card's centre at rest (strip not moved), px from the viewport's left edge. */
+  centres: number[];
+  /** Distance between two card centres, px. */
+  pitch: number;
+  /** Card width, px. */
+  width: number;
+  /** Viewport width, px. */
+  viewport: number;
+  /** Where the lamp stands at the start and at the end of the journey (px from the left). */
+  lampFrom: number;
+  lampTo: number;
+};
 
-  const { scrollYProgress } = useScroll({
-    target: containerRef,
-    offset: ["start start", "end end"],
+function FeaturedScrub({ locale, t, pieces }: FeaturedScrollProps) {
+  const count = pieces.length;
+  // Scroll down → the strip slides toward its start edge: left in LTR; right in RTL, where the first
+  // card sits on the right and the rest overflow to the left.
+  const direction = dirOf(locale) === "rtl" ? 1 : -1;
+
+  const sectionRef = useRef<HTMLElement>(null);
+  const headRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLUListElement>(null);
+  const geometry = useRef<Geometry>({
+    travel: 0,
+    headOut: 0,
+    centres: [],
+    pitch: 1,
+    width: 1,
+    viewport: 1,
+    lampFrom: 0,
+    lampTo: 0,
   });
+  const indexRef = useRef(0);
+  const [index, setIndex] = useState(0);
+
+  const x = useMotionValue(0);
+  const lampX = useMotionValue(0);
+  const lampOpacity = useMotionValue(0);
+  const meterX = useMotionValue(`${direction * 100}%`);
+  const cards = useMemo<FeaturedCardMotion[]>(
+    () =>
+      Array.from({ length: count }, () => ({
+        lit: motionValue(1),
+        veil: motionValue(0),
+        caption: motionValue(1),
+        shift: motionValue(0),
+      })),
+    [count],
+  );
+
+  // The arches lean from their base with the strip's speed and settle, springing back, when it stops.
+  // Leaning against the motion (tops trailing) mirrors by itself in RTL, where the speed changes sign.
+  const speed = useVelocity(x);
+  const lean = useTransform(speed, (v) => clamp(v * SKEW_PER_SPEED, -MAX_SKEW, MAX_SKEW));
+  const skew = useSpring(lean, { stiffness: 120, damping: 17, mass: 0.9 });
+
+  /** Reads the section's position and writes every motion value (one layout read per frame). */
+  const update = useCallback(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+    const g = geometry.current;
+    const local = -section.getBoundingClientRect().top - g.headOut;
+    const progress = g.travel > 0 ? clamp(local / g.travel, 0, 1) : 0;
+    const offset = direction * progress * g.travel;
+    x.set(offset);
+    meterX.set(`${direction * (1 - progress) * 100}%`);
+
+    if (g.travel <= 0 || g.centres.length < 2) {
+      // Everything fits on screen: no journey, no lamp, every piece in full light.
+      lampOpacity.set(0);
+      cards.forEach((c) => {
+        c.lit.set(1);
+        c.veil.set(0);
+        c.caption.set(1);
+        c.shift.set(0);
+      });
+      return;
+    }
+
+    // The lamp walks from the first card's centre to the last card's final centre; the card under it
+    // is always the one whose number the counter shows (index = progress × (count − 1)).
+    const lamp = g.lampFrom + (g.lampTo - g.lampFrom) * progress;
+    lampX.set(lamp);
+    lampOpacity.set(1);
+    const half = g.viewport / 2;
+    for (let k = 0; k < cards.length; k++) {
+      const centre = (g.centres[k] ?? 0) + offset;
+      const distance = Math.min(1, Math.abs(centre - lamp) / g.pitch);
+      const lit = 0.5 + 0.5 * Math.cos(Math.PI * distance);
+      const c = cards[k];
+      c.lit.set(lit);
+      c.veil.set((1 - lit) * VEIL);
+      c.caption.set(0.6 + 0.4 * lit);
+      // Window parallax: the photo moves a little slower than its arch.
+      const rel = clamp((centre - half) / (half + g.width / 2), -1, 1);
+      c.shift.set(-rel * DRIFT * g.width);
+    }
+
+    const next = Math.round(progress * (count - 1));
+    if (next !== indexRef.current) {
+      indexRef.current = next;
+      setIndex(next);
+    }
+  }, [cards, count, direction, lampOpacity, lampX, meterX, x]);
+
+  // Measure the strip: exact travel, card centres, lamp path; then size the runway to match.
+  const measure = useCallback(() => {
+    const section = sectionRef.current;
+    const viewport = viewportRef.current;
+    const track = trackRef.current;
+    const head = headRef.current;
+    if (!section || !viewport || !track || !head) return;
+    const viewportWidth = viewport.clientWidth;
+    const travel = Math.max(0, Math.round(track.offsetWidth - viewportWidth));
+    const headOut = window.matchMedia(DESKTOP_QUERY).matches ? 0 : head.offsetHeight;
+    const items = Array.from(track.children) as HTMLElement[];
+    const centres = items.map((li) => track.offsetLeft + li.offsetLeft + li.offsetWidth / 2);
+    const width = items[0]?.offsetWidth || 1;
+    const pitch = centres.length > 1 ? Math.abs(centres[1] - centres[0]) || width : width;
+    geometry.current = {
+      travel,
+      headOut,
+      centres,
+      pitch,
+      width,
+      viewport: viewportWidth,
+      lampFrom: centres[0] ?? 0,
+      lampTo: (centres[centres.length - 1] ?? 0) + direction * travel,
+    };
+    section.style.setProperty("--fs-travel", `${travel}px`);
+    section.style.setProperty("--fs-head-out", `${headOut}px`);
+    update();
+  }, [direction, update]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
     const track = trackRef.current;
-    if (!viewport || !track) return;
-
-    const measure = () => {
-      const next = Math.max(0, track.scrollWidth - viewport.clientWidth);
-      setMaxTravel(next);
-      travelMv.set(next);
-    };
-
+    const head = headRef.current;
+    if (!viewport || !track || !head) return;
     measure();
-    const ro = new ResizeObserver(measure);
+    const ro = new ResizeObserver(() => measure());
     ro.observe(viewport);
     ro.observe(track);
+    ro.observe(head);
     window.addEventListener("resize", measure);
+    let alive = true;
+    void document.fonts?.ready.then(() => {
+      if (alive) measure();
+    });
     return () => {
+      alive = false;
       ro.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [pieces.length, travelMv]);
+  }, [measure]);
 
-  // Scroll down → the strip slides toward its start edge (left in LTR, right in RTL, where the
-  // first card sits on the right), ending exactly when the last card is in view.
-  const direction = dirOf(locale) === "rtl" ? 1 : -1;
-  const xPx = useTransform([scrollYProgress, travelMv], ([progress, travel]) => {
-    return direction * (progress as number) * (travel as number);
-  });
-  const progressWidth = useTransform(scrollYProgress, [0, 1], ["0%", "100%"]);
+  // The strip clips its cards, so the browser's lazy loading would only fetch a photo once its card
+  // slides into view. Load them all (low priority) once the section comes near instead.
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        setNear(true);
+        io.disconnect();
+      },
+      { rootMargin: "120% 0px" },
+    );
+    io.observe(section);
+    return () => io.disconnect();
+  }, []);
 
-  // Scroll runway ≈ sticky viewport + exact pixel travel of the strip.
-  const sectionHeight = `calc(100svh + ${Math.max(maxTravel, 1)}px + 20vh)`;
+  const { scrollY } = useScroll();
+  useMotionValueEvent(scrollY, "change", update);
+
+  // Keyboard: tabbing to a piece scrolls the page to the point where that piece stands in the light.
+  const lenis = useLenis();
+  const focusPiece = useCallback(
+    (k: number) => {
+      const section = sectionRef.current;
+      const g = geometry.current;
+      if (!section || g.travel <= 0) return;
+      const progress = count > 1 ? k / (count - 1) : 0;
+      const top = section.getBoundingClientRect().top + window.scrollY + g.headOut + progress * g.travel;
+      if (Math.abs(top - window.scrollY) < 2) return;
+      if (lenis) lenis.scrollTo(top, { duration: 0.7 });
+      else window.scrollTo({ top, behavior: "auto" });
+    },
+    [count, lenis],
+  );
 
   return (
-    <section ref={containerRef} aria-labelledby="pieces-title" className="relative bg-ink-2" style={{ height: sectionHeight }}>
-      <div className="sticky top-0 flex h-svh flex-col overflow-hidden">
-        <div className="shell relative z-10 shrink-0 pt-24 sm:pt-28">
-          <div className="max-w-2xl">
-            <Eyebrow index={3}>{t.home.piecesEyebrow}</Eyebrow>
-            <h2 id="pieces-title" className="display mt-4 text-4xl text-ivory sm:mt-5 sm:text-5xl xl:text-6xl">
-              {t.home.piecesTitle}
-            </h2>
-            <p className="mt-4 max-w-md text-base leading-[1.75] text-mist [:lang(ar)_&]:text-lg [:lang(ar)_&]:leading-[1.9]">
+    <section
+      ref={sectionRef}
+      aria-labelledby="pieces-title"
+      className="fs-section bg-ink-2"
+      style={{ "--fs-n": count } as CSSProperties}
+      data-fs-section=""
+    >
+      <div className="fs-stage" data-fs-stage="">
+        <div ref={headRef} className="shell shrink-0 pt-24 sm:pt-28 lg:pt-[5.25rem]">
+          <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)_auto] lg:items-end lg:gap-x-12 xl:gap-x-20">
+            <div>
+              <Eyebrow>{t.home.piecesEyebrow}</Eyebrow>
+              <SplitReveal
+                as="h2"
+                id="pieces-title"
+                text={t.home.piecesTitle}
+                className="display mt-4 text-[2.6rem] text-ivory sm:text-5xl xl:text-[4rem] [:lang(ar)_&]:xl:text-[3.6rem]"
+              />
+            </div>
+            <p className="mt-4 max-w-md text-[0.95rem] leading-[1.7] text-mist lg:mt-0 lg:pb-1.5 [:lang(ar)_&]:text-base [:lang(ar)_&]:leading-[1.85]">
               {t.home.piecesText}
             </p>
+            <FeaturedCounter
+              className="hidden lg:flex"
+              current={index + 1}
+              total={count}
+              size="clamp(4rem, 5.6vw, 6rem)"
+              totalSize="1.2rem"
+            />
           </div>
         </div>
 
-        <div ref={viewportRef} className="relative mt-8 min-h-0 flex-1 overflow-hidden sm:mt-10">
-          <div className="flex h-full items-center">
-            <motion.div
-              ref={trackRef}
-              style={{ x: xPx }}
-              className="flex gap-4 ps-[max(1.25rem,calc((100vw-92rem)/2+1.25rem))] pe-[max(1.25rem,calc((100vw-92rem)/2+1.25rem))] sm:gap-5 sm:ps-[max(2rem,calc((100vw-92rem)/2+2rem))] sm:pe-[max(2rem,calc((100vw-92rem)/2+2rem))]"
-            >
-              {pieces.map((piece, i) => {
-                const image = piece.images[0];
-                const title = pick(locale, piece.titleAr, piece.titleEn);
-                const category = piece.collection ? pick(locale, piece.collection.nameAr, piece.collection.nameEn) : null;
-                const alt = image ? pick(locale, image.altAr, image.altEn) || title : title;
+        <div className="fs-body" data-fs-body="">
+          <div ref={viewportRef} className="fs-viewport" data-fs-viewport="">
+            <motion.div aria-hidden="true" className="fs-lamp" style={{ x: lampX, opacity: lampOpacity }} />
+            <motion.ul ref={trackRef} role="list" className="fs-track" style={{ x }}>
+              {pieces.map((piece, i) => (
+                <FeaturedCard
+                  key={piece.id}
+                  piece={piece}
+                  index={i}
+                  locale={locale}
+                  viewLabel={t.ui.view}
+                  motionValues={cards[i]}
+                  skew={skew}
+                  revealDelay={i < 5 ? i * 0.1 : 0}
+                  eager={near}
+                  onKeyboardFocus={focusPiece}
+                />
+              ))}
+            </motion.ul>
+          </div>
 
-                return (
-                  <Link
+          <div className="fs-foot" data-fs-meter="">
+            <FeaturedCounter className="lg:hidden" current={index + 1} total={count} size="3.25rem" totalSize="1rem" />
+            <div className="fs-meter" aria-hidden="true">
+              {count > 1 &&
+                pieces.map((piece, i) => (
+                  <span
                     key={piece.id}
-                    href={`/${locale}/jewelry/${piece.slug}`}
-                    className="group relative h-[min(58svh,32rem)] w-[72vw] shrink-0 overflow-hidden bg-ink sm:w-[38vw] lg:w-[26vw]"
-                  >
-                    <div className="absolute inset-0 overflow-hidden">
-                      {image && (
-                        <Image
-                          src={image.url}
-                          alt={alt}
-                          fill
-                          sizes="(min-width: 1024px) 26vw, (min-width: 640px) 38vw, 72vw"
-                          quality={80}
-                          className="object-cover transition-transform duration-[1.1s] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform group-hover:scale-[1.06] motion-reduce:transition-none"
-                        />
-                      )}
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 bg-ink/0 transition-colors duration-700 group-hover:bg-ink/50"
-                      />
-                      <div
-                        aria-hidden="true"
-                        className="absolute inset-0 bg-gradient-to-t from-[color-mix(in_oklab,var(--color-gold)_22%,var(--color-ink))] via-ink/30 to-transparent opacity-70 transition-opacity duration-700 group-hover:opacity-100 touch:opacity-100"
-                      />
-                      <span className="absolute top-5 start-5 z-[1] font-sans text-[0.65rem] tracking-[0.18em] text-ivory/70 tabular-nums uppercase transition-colors duration-500 group-hover:text-gold">
-                        {i + 1}
-                      </span>
-                    </div>
-                    <div className="absolute inset-x-0 bottom-0 z-[1] p-5 sm:p-6">
-                      {category && (
-                        <p className="eyebrow translate-y-1 text-[0.62rem] text-gold-light/90 opacity-80 transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100 touch:translate-y-0 touch:opacity-100 [:lang(ar)_&]:text-xs">
-                          {category}
-                        </p>
-                      )}
-                      <h3 className="mt-2 font-display text-2xl text-ivory transition-colors duration-500 group-hover:text-gold-light sm:text-3xl [:lang(ar)_&]:text-xl">
-                        {title}
-                      </h3>
-                      <span
-                        aria-hidden="true"
-                        className="mt-3 block h-px w-0 bg-gold transition-[width] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:w-10 touch:w-10"
-                      />
-                    </div>
-                  </Link>
-                );
-              })}
-            </motion.div>
-          </div>
-        </div>
-
-        <div className="shell relative z-10 shrink-0 pb-7 pt-5">
-          <div className="h-px w-full overflow-hidden bg-line">
-            <motion.div style={{ width: progressWidth }} className="h-full origin-left bg-gold rtl:origin-right" />
+                    className="fs-tick"
+                    style={{ insetInlineStart: `${(i / (count - 1)) * 100}%` }}
+                  />
+                ))}
+              <motion.div className="fs-meter-fill" style={{ x: meterX }} />
+            </div>
           </div>
         </div>
       </div>
+
+      <noscript>
+        <style>{NOSCRIPT_CSS}</style>
+      </noscript>
     </section>
   );
 }
 
+/** Reduced motion: the same arch cards standing still in a grid; nothing moves, nothing is hidden. */
 function FeaturedFallback({ locale, t, pieces }: FeaturedScrollProps) {
   return (
-    <section aria-labelledby="pieces-title" className="relative overflow-hidden bg-ink-2 py-24 sm:py-32">
+    <section aria-labelledby="pieces-title" className="relative bg-ink-2 py-24 sm:py-32">
       <div className="shell relative">
         <div className="max-w-2xl">
-          <Eyebrow index={3}>{t.home.piecesEyebrow}</Eyebrow>
-          <h2 id="pieces-title" className="display mt-5 text-4xl text-ivory sm:text-5xl">
+          <Eyebrow>{t.home.piecesEyebrow}</Eyebrow>
+          <h2 id="pieces-title" className="display mt-4 text-[2.6rem] text-ivory sm:text-5xl xl:text-[4rem]">
             {t.home.piecesTitle}
           </h2>
-          <p className="mt-4 max-w-md text-base leading-[1.75] text-mist">{t.home.piecesText}</p>
+          <p className="mt-4 max-w-md text-[0.95rem] leading-[1.7] text-mist [:lang(ar)_&]:text-base [:lang(ar)_&]:leading-[1.85]">
+            {t.home.piecesText}
+          </p>
         </div>
-        <ul className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
-          {pieces.map((piece, i) => {
-            const image = piece.images[0];
-            const title = pick(locale, piece.titleAr, piece.titleEn);
-            const alt = image ? pick(locale, image.altAr, image.altEn) || title : title;
-            return (
-              <li key={piece.id}>
-                <Link href={`/${locale}/jewelry/${piece.slug}`} className="group block">
-                  <div className="frame relative aspect-[4/5]">
-                    {image && (
-                      <Image src={image.url} alt={alt} fill sizes="(min-width:1024px) 18vw, 45vw" className="object-cover" />
-                    )}
-                    <span className="absolute top-4 start-4 font-sans text-[0.65rem] tracking-[0.16em] text-ivory/80 tabular-nums">
-                      {i + 1}
-                    </span>
-                  </div>
-                  <h3 className="mt-4 font-display text-2xl text-ivory">{title}</h3>
-                </Link>
-              </li>
-            );
-          })}
+        <ul role="list" className="mt-14 grid grid-cols-2 gap-x-4 gap-y-12 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-5 lg:gap-x-8 lg:gap-y-16">
+          {pieces.map((piece) => (
+            <FeaturedStaticCard key={piece.id} piece={piece} locale={locale} viewLabel={t.ui.view} />
+          ))}
         </ul>
       </div>
     </section>

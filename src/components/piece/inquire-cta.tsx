@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { WhatsAppIcon } from "@/components/icons/brand-icons";
+import { Magnetic } from "@/components/motion/magnetic";
 import { useI18n } from "@/components/providers";
 import { cn } from "@/lib/utils";
 
@@ -50,11 +51,14 @@ export function InquireCta({ href, note }: Props) {
   return (
     <>
       <div ref={anchorRef} className="mt-10">
-        <a href={href} target="_blank" rel="noopener noreferrer" className="btn btn-gold w-full sm:w-auto min-h-11">
-          <WhatsAppIcon size={16} />
-          {t.piece.inquire}
-        </a>
-        <p className="mt-3 text-xs text-mist">{note}</p>
+        {/* The molten pill: leans toward the pointer, a band of light crosses it now and then. */}
+        <Magnetic strength={0.28} className="piece-cta-magnet flex w-full sm:inline-flex sm:w-auto">
+          <a href={href} target="_blank" rel="noopener noreferrer" className="piece-cta w-full sm:w-auto">
+            <WhatsAppIcon size={18} />
+            {t.piece.inquire}
+          </a>
+        </Magnetic>
+        <p className="mt-4 text-xs text-mist [:lang(ar)_&]:text-[0.8125rem]">{note}</p>
       </div>
 
       <div
@@ -68,10 +72,10 @@ export function InquireCta({ href, note }: Props) {
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          className="btn btn-gold w-full min-h-11"
+          className="piece-cta w-full min-h-12"
           tabIndex={showBar ? 0 : -1}
         >
-          <WhatsAppIcon size={16} />
+          <WhatsAppIcon size={18} />
           {t.piece.inquire}
         </a>
       </div>

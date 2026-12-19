@@ -1,1 +1,436 @@
-/* featured — see DESIGN.md for the owner of this file. */
+/* featured — owner: featured. "Selected pieces" on the homepage (src/components/home/featured-*.tsx).
+   A pinned stage where a row of tall pointed arches glides sideways as the page scrolls, past a lamp:
+   the piece under the lamp is lit (brighter line, no veil, warm light on the wall behind it), the
+   counter rolls to its number and the molten head of the progress line sits right under it.
+
+   Sizes live in custom properties on the section so CSS can estimate the scroll runway before any
+   JavaScript runs (no layout shift on hydration); the component then sets the exact pixel values:
+     --fs-n         number of pieces (inline style)
+     --fs-travel    how far the strip moves, px (set by JS; CSS estimate until then)
+     --fs-head-out  phones/tablets: height of the heading, which scrolls away before the stage pins */
+
+@layer components {
+  .fs-section {
+    --fs-pad: 1.25rem; /* the .shell's inline padding at this size */
+    --fs-gap: 1rem;
+    --fs-ratio: 0.62; /* arch width ÷ height: a tall niche */
+    --fs-card: min(75vw, max(11rem, (100svh - 16.5rem) * var(--fs-ratio)));
+    --fs-rhythm: 1.25rem; /* every other piece sits this much lower */
+    --fs-hold: max(8svh, 4.5rem); /* a beat on the last piece before the page moves on */
+    --fs-edge: max(var(--fs-pad), (100vw - 92rem) / 2 + var(--fs-pad));
+    --fs-travel-estimate: max(
+      0px,
+      var(--fs-n, 1) * var(--fs-card) + (var(--fs-n, 1) - 1) * var(--fs-gap) + 2 * var(--fs-edge) - 100vw
+    );
+    position: relative;
+    height: calc(var(--fs-head-out, 0px) + 100svh + var(--fs-travel, var(--fs-travel-estimate)) + var(--fs-hold));
+  }
+  @media (min-width: 40rem) {
+    .fs-section {
+      --fs-pad: 2rem;
+      --fs-gap: 1.5rem;
+      --fs-card: min(46vw, max(12rem, (100svh - 18rem) * var(--fs-ratio)));
+      --fs-rhythm: 2rem;
+    }
+  }
+  @media (min-width: 64rem) {
+    .fs-section {
+      --fs-pad: 3.5rem;
+      --fs-gap: clamp(2rem, 3.2vw, 3.75rem);
+      --fs-card: clamp(11rem, (100svh - 26rem) * var(--fs-ratio), 24rem);
+      --fs-rhythm: 2.75rem;
+    }
+  }
+  @media (min-width: 112rem) {
+    .fs-section {
+      --fs-card: clamp(11rem, (100svh - 26.5rem) * var(--fs-ratio), 28rem);
+    }
+  }
+
+  /* ---- Stage ----------------------------------------------------------------------------------- */
+  /* Phones/tablets: [heading][100svh body]; pinned with the heading scrolled out above the top.
+     Desktop: one 100svh screen, heading included. */
+  .fs-stage {
+    position: sticky;
+    top: calc(var(--fs-head-out, 0px) * -1);
+    display: flex;
+    flex-direction: column;
+  }
+  .fs-body {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100svh;
+    padding-top: 4rem; /* clears the fixed header */
+  }
+  @media (min-width: 64rem) {
+    .fs-stage {
+      height: 100svh;
+    }
+    .fs-body {
+      flex: 1 1 0;
+      min-height: 0;
+      height: auto;
+      padding-top: 1rem; /* air between the heading and the tallest arches */
+    }
+  }
+
+  .fs-viewport {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    min-height: 0;
+    align-items: center;
+    /* clip, not hidden: the strip can never be scrolled by the browser (focus, find-in-page), only moved. */
+    overflow-x: clip;
+  }
+  .fs-track {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: var(--fs-gap);
+    width: max-content;
+    margin: 0;
+    padding: 0 max(var(--fs-pad), (100% - 92rem) / 2 + var(--fs-pad)) var(--fs-rhythm);
+    list-style: none;
+  }
+
+  /* The lamp: warm light on the wall behind the piece in focus. Placed with a transform (physical px). */
+  .fs-lamp {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: calc(var(--fs-card) * 2.6);
+    height: calc(var(--fs-card) * 2.1);
+    margin-top: calc(var(--fs-card) * -1.05);
+    margin-left: calc(var(--fs-card) * -1.3);
+    pointer-events: none;
+    background: radial-gradient(
+      closest-side,
+      color-mix(in oklab, var(--color-gold) 15%, transparent),
+      color-mix(in oklab, var(--color-gold) 12.5%, transparent) 20%,
+      color-mix(in oklab, var(--color-gold) 8%, transparent) 40%,
+      color-mix(in oklab, var(--color-gold) 4.5%, transparent) 60%,
+      color-mix(in oklab, var(--color-gold) 1.5%, transparent) 80%,
+      transparent
+    );
+    will-change: transform, opacity;
+  }
+  html.light .fs-lamp {
+    background: radial-gradient(
+      closest-side,
+      color-mix(in oklab, var(--color-gold) 20%, transparent),
+      color-mix(in oklab, var(--color-gold) 15.5%, transparent) 20%,
+      color-mix(in oklab, var(--color-gold) 10%, transparent) 40%,
+      color-mix(in oklab, var(--color-gold) 5.5%, transparent) 60%,
+      color-mix(in oklab, var(--color-gold) 2%, transparent) 80%,
+      transparent
+    );
+  }
+
+  /* ---- Cards ----------------------------------------------------------------------------------- */
+  .fs-card {
+    flex: none;
+    width: var(--fs-card);
+  }
+  /* Reduced-motion grid: half-lit lines, every other piece a step lower (on two columns and up). */
+  .fs-card-static {
+    --lit: 0.35;
+  }
+  @media (min-width: 40rem) {
+    .fs-card-static:nth-child(even) {
+      translate: 0 2rem;
+    }
+  }
+  .fs-card[data-odd] {
+    translate: 0 var(--fs-rhythm);
+  }
+  .fs-link {
+    display: block;
+    outline-offset: 0.5rem;
+  }
+  /* Leans from its base with the strip's speed (skewX set by Motion). */
+  .fs-sway {
+    transform-origin: 50% 100%;
+  }
+  .fs-arch {
+    --arch-fill: var(--color-ink-3);
+    width: 100%;
+  }
+  /* Photo layer, wider than the arch so it can drift inside it (window parallax). */
+  .fs-media {
+    position: absolute;
+    inset-block: 0;
+    inset-inline: -8%;
+  }
+  /* Out of the lamp's light (opacity set by Motion). */
+  .fs-veil {
+    position: absolute;
+    inset: 0;
+    background: var(--color-night);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.6s var(--ease-luxe);
+  }
+  /* On pearl a full-strength veil turns photos milky: a lighter one reads as "out of the light". */
+  html.light .fs-veil {
+    background: color-mix(in oklab, var(--color-pearl) 66%, transparent);
+  }
+  /* The niche's hairline brightens to molten under the lamp (--lit 0…1, set by Motion). */
+  .fs-card .arch-outline-svg {
+    color: color-mix(
+      in oklab,
+      var(--color-molten) calc(var(--lit, 0) * 85%),
+      color-mix(in oklab, var(--color-gold) 58%, transparent)
+    );
+    transition: none;
+  }
+  html.light .fs-card .arch-outline-svg {
+    color: color-mix(
+      in oklab,
+      var(--color-gold-dark) calc(var(--lit, 0) * 85%),
+      color-mix(in oklab, var(--color-gold) 60%, transparent)
+    );
+  }
+
+  .fs-caption {
+    margin-top: 1.1rem;
+    padding-inline: 0.25rem;
+    text-align: center;
+  }
+  .fs-caption-inner {
+    transition:
+      opacity 0.9s var(--ease-luxe),
+      transform 1.1s var(--ease-luxe);
+  }
+  .fs-caption-inner:not([data-shown]) {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fs-caption-inner:not([data-shown]) {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  .fs-caption .fs-collection {
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.3;
+    letter-spacing: 0.01em;
+    color: var(--color-gold);
+  }
+  :lang(ar) .fs-caption .fs-collection {
+    font-size: 0.875rem;
+    letter-spacing: 0;
+  }
+  html.light .fs-caption .fs-collection {
+    color: var(--color-gold-dark);
+  }
+  /* Two classes: .display (globals.css) comes later in the cascade. */
+  .fs-caption .fs-title {
+    margin-top: 0.4rem;
+    font-size: 1.45rem;
+    line-height: 1.08;
+    color: var(--color-ivory);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    padding-bottom: 0.08em; /* descenders under the clamp */
+    transition: color var(--dur-fast) var(--ease-luxe);
+  }
+  :lang(ar) .fs-caption .fs-title {
+    font-size: 1.55rem;
+    line-height: 1.45;
+  }
+  @media (min-width: 64rem) {
+    .fs-caption .fs-title {
+      font-size: clamp(1.4rem, 1.6vw, 1.85rem);
+    }
+    :lang(ar) .fs-caption .fs-title {
+      font-size: clamp(1.55rem, 1.8vw, 2rem);
+    }
+  }
+  /* A short gold rule under the title, drawn from the middle on hover / keyboard focus. */
+  .fs-rule {
+    display: block;
+    width: 2.5rem;
+    height: 1px;
+    margin: 0.7rem auto 0;
+    background: var(--color-gold);
+    transform: scaleX(0);
+    transition: transform 0.7s var(--ease-luxe);
+  }
+  .fs-link:focus-visible .fs-rule {
+    transform: scaleX(1);
+  }
+  /* The piece being looked at steps into full light, wherever the lamp is (beats Motion's inline opacity). */
+  .fs-link:focus-visible .fs-veil {
+    opacity: 0 !important;
+  }
+  .fs-link:focus-visible .fs-caption {
+    opacity: 1 !important;
+  }
+  .fs-link:focus-visible .arch-media {
+    scale: 1.06;
+  }
+  .fs-link:focus-visible .arch-outline-svg {
+    color: var(--color-molten);
+  }
+  html.light .fs-link:focus-visible .arch-outline-svg {
+    color: var(--color-gold-dark);
+  }
+  @media (hover: hover) {
+    /* A slow lean into the photo, slower than the generic arch hover. */
+    .fs-link .arch-media {
+      transition-duration: 1.6s;
+    }
+    .fs-link:hover .arch-media {
+      scale: 1.06;
+    }
+    .fs-link:hover .fs-rule {
+      transform: scaleX(1);
+    }
+    .fs-link:hover .fs-veil {
+      opacity: 0 !important;
+    }
+    .fs-link:hover .fs-caption {
+      opacity: 1 !important;
+    }
+    .fs-link:hover .fs-caption .fs-title {
+      color: var(--color-gold-light);
+    }
+    .fs-card .fs-link:hover .arch-outline-svg {
+      color: var(--color-molten);
+    }
+    html.light .fs-card .fs-link:hover .arch-outline-svg {
+      color: var(--color-gold-dark);
+    }
+  }
+
+  /* ---- Counter: an odometer in Bodoni numerals ------------------------------------------------- */
+  .fs-counter {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.6rem;
+    font-family: var(--font-bodoni), "Didot", serif;
+    font-variant-numeric: lining-nums tabular-nums;
+    line-height: 1;
+    color: var(--color-ivory);
+    direction: inherit;
+  }
+  .fs-odo {
+    display: inline-flex;
+    direction: ltr; /* digits read left to right in Arabic too */
+    font-size: var(--fs-odo-size, 3rem);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+  }
+  .fs-odo-slot {
+    display: inline-block;
+    position: relative;
+    width: 0.58em;
+    height: 1.04em;
+    overflow: hidden;
+    text-align: center;
+    /* Digits fade at the top and bottom of their window while they roll. */
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 16%, #000 84%, transparent);
+    mask-image: linear-gradient(to bottom, transparent, #000 16%, #000 84%, transparent);
+  }
+  .fs-odo-reel {
+    display: flex;
+    flex-direction: column;
+    transform: translateY(calc(var(--d, 0) * -1.04em));
+    transition: transform 0.9s var(--ease-luxe);
+  }
+  .fs-odo-reel > span {
+    display: block;
+    height: 1.04em;
+    line-height: 1.04;
+  }
+  .fs-counter-total {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.4em;
+    padding-bottom: 0.2em;
+    font-size: var(--fs-total-size, 1rem);
+    color: var(--color-mist);
+    white-space: nowrap;
+  }
+  .fs-counter-total i {
+    font-style: normal;
+    color: var(--color-gold);
+  }
+
+  /* ---- Progress line --------------------------------------------------------------------------- */
+  .fs-meter {
+    position: relative;
+    height: 1px;
+    flex: 1 1 auto;
+    background: var(--color-line);
+    /* Clip the fill sideways only: the molten head may glow above and below the line. */
+    clip-path: inset(-8px 0);
+  }
+  .fs-meter-fill {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to var(--fs-meter-to, right),
+      color-mix(in oklab, var(--color-gold) 55%, transparent),
+      var(--color-gold)
+    );
+    will-change: transform;
+  }
+  [dir="rtl"] .fs-meter-fill {
+    --fs-meter-to: left;
+  }
+  /* The molten head at the leading end of the fill. */
+  .fs-meter-fill::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    inset-inline-end: -3px;
+    width: 6px;
+    height: 6px;
+    margin-top: -3px;
+    border-radius: 50%;
+    background: var(--color-molten);
+    box-shadow:
+      0 0 6px 1px color-mix(in oklab, var(--color-molten) 80%, transparent),
+      0 0 18px 2px color-mix(in oklab, var(--color-gold) 45%, transparent);
+  }
+  html.light .fs-meter-fill::after {
+    background: var(--color-gold);
+    box-shadow: 0 0 10px 1px color-mix(in oklab, var(--color-gold) 60%, transparent);
+  }
+  .fs-tick {
+    position: absolute;
+    top: -2px;
+    width: 1px;
+    height: 5px;
+    margin-inline-start: -0.5px;
+    background: var(--color-line);
+  }
+  html.light .fs-tick {
+    background: color-mix(in oklab, var(--color-mist) 45%, transparent);
+  }
+
+  /* Desktop: the line spans exactly from the first to the last position of the lamp, so its molten
+     head always sits under the piece in focus. */
+  .fs-foot {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    padding-inline: max(var(--fs-pad), (100% - 92rem) / 2 + var(--fs-pad));
+    padding-block: 1rem max(1.4rem, env(safe-area-inset-bottom));
+  }
+  @media (min-width: 64rem) {
+    .fs-foot {
+      padding-inline: calc(max(var(--fs-pad), (100% - 92rem) / 2 + var(--fs-pad)) + var(--fs-card) / 2);
+      padding-block: 0.5rem 1.75rem;
+    }
+  }
+}

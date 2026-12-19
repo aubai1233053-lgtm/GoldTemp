@@ -12,7 +12,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ArrowLeft, ArrowRight, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useI18n } from "@/components/providers";
 import { format } from "@/i18n/format";
 import { cn } from "@/lib/utils";
@@ -87,6 +87,8 @@ function LightboxDialog({
   const count = items.length;
   const [direction, setDirection] = useState(0);
   const [zoomed, setZoomed] = useState(false);
+  /** Photos whose full file has arrived (their soft preview can fade away). */
+  const [loaded, setLoaded] = useState<ReadonlySet<string>>(() => new Set());
   const [origin, setOrigin] = useState({ x: 50, y: 50 });
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -190,51 +192,67 @@ function LightboxDialog({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.45 }}
-      className="fixed inset-0 z-[100] flex flex-col bg-ink/[0.97] text-ivory backdrop-blur-sm"
+      transition={{ duration: 0.5 }}
+      // Always dark (plum), whatever the theme: .lb re-declares the dark theme tokens for its subtree.
+      className="lb fixed inset-0 isolate z-[100] flex flex-col"
     >
+      {/* Plum backdrop with a faint molten glow pooled behind the photograph */}
+      <div aria-hidden="true" className="lb-backdrop" />
+
       {/* Top bar */}
-      <div className="relative z-20 flex items-center justify-between gap-4 px-4 py-4 sm:px-8">
-        <p className="font-display text-lg tabular-nums text-ivory/80" aria-live="polite">
+      <div className="relative z-20 flex items-center justify-between gap-4 px-4 py-4 sm:px-8 sm:py-5">
+        <p className="font-display text-xl tabular-nums text-ivory/85 [:lang(ar)_&]:font-sans [:lang(ar)_&]:text-lg" aria-live="polite">
           {format(t.lightbox.counter, { n: String(index + 1), total: String(count) })}
         </p>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={() => setZoomed((z) => !z)}
             aria-label={zoomed ? t.lightbox.zoomOut : t.lightbox.zoomIn}
             aria-pressed={zoomed}
-            className="inline-flex size-11 items-center justify-center rounded-full border border-ivory/15 text-ivory/80 transition-colors hover:border-gold hover:text-gold-light"
+            className="lb-btn"
           >
-            {zoomed ? <ZoomOut className="size-5" aria-hidden="true" /> : <ZoomIn className="size-5" aria-hidden="true" />}
+            {zoomed ? <ZoomOut className="size-[1.15rem]" strokeWidth={1.4} aria-hidden="true" /> : <ZoomIn className="size-[1.15rem]" strokeWidth={1.4} aria-hidden="true" />}
           </button>
-          <button
-            ref={closeRef}
-            type="button"
-            onClick={onClose}
-            aria-label={t.lightbox.close}
-            className="inline-flex size-11 items-center justify-center rounded-full border border-ivory/15 text-ivory/80 transition-colors hover:border-gold hover:text-gold-light"
-          >
-            <X className="size-5" aria-hidden="true" />
+          <button ref={closeRef} type="button" onClick={onClose} aria-label={t.lightbox.close} className="lb-btn">
+            <X className="size-[1.15rem]" strokeWidth={1.4} aria-hidden="true" />
           </button>
         </div>
+        {count > 1 && (
+          <span aria-hidden="true" className="lb-progress">
+            <span style={{ transform: `scaleX(${(index + 1) / count})` }} />
+          </span>
+        )}
       </div>
 
       {/* Stage */}
-      <div className="relative min-h-0 flex-1">
+      <motion.div
+        className="relative min-h-0 flex-1"
+        initial={{ opacity: 0, scale: 0.96 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.98 }}
+        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+      >
         <AnimatePresence initial={false} custom={direction * slide} mode="popLayout">
           <motion.div
             key={item.id}
             custom={direction * slide}
             variants={{
-              enter: (d: number) => ({ opacity: 0, x: d * 80 }),
-              center: { opacity: 1, x: 0 },
-              exit: (d: number) => ({ opacity: 0, x: d * -80 }),
+              // Slide and crossfade: the next photo drifts in from its side and settles from a slight
+              // scale while the previous one recedes the other way.
+              enter: (d: number) => ({ opacity: 0, x: d * 64, scale: 0.965 }),
+              center: { opacity: 1, x: 0, scale: 1 },
+              exit: (d: number) => ({
+                opacity: 0,
+                x: d * -48,
+                scale: 0.985,
+                transition: { duration: 0.5, ease: [0.65, 0, 0.35, 1] },
+              }),
             }}
             initial="enter"
             animate="center"
             exit="exit"
-            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
             drag={zoomed || count < 2 ? false : "x"}
             dragConstraints={{ left: 0, right: 0 }}
             dragElastic={0.35}
@@ -281,6 +299,20 @@ function LightboxDialog({
                 transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
                 style={{ transformOrigin: `${origin.x}% ${origin.y}%` }}
               >
+                {/* Soft preview from the thumbnail file (usually cached already) while the full photo loads. */}
+                <Image
+                  src={item.src}
+                  alt=""
+                  aria-hidden="true"
+                  fill
+                  sizes="64px"
+                  quality={70}
+                  className={cn(
+                    "pointer-events-none select-none object-contain blur-2xl transition-opacity duration-700",
+                    loaded.has(item.id) ? "opacity-0" : "opacity-80",
+                  )}
+                  draggable={false}
+                />
                 <Image
                   src={item.src}
                   alt={item.alt}
@@ -290,6 +322,7 @@ function LightboxDialog({
                   className="select-none object-contain"
                   draggable={false}
                   loading="eager"
+                  onLoad={() => setLoaded((set) => (set.has(item.id) ? set : new Set(set).add(item.id)))}
                 />
               </motion.div>
             </div>
@@ -302,55 +335,58 @@ function LightboxDialog({
               type="button"
               onClick={() => go(-1)}
               aria-label={t.lightbox.previous}
-              className="absolute top-1/2 z-10 hidden size-14 -translate-y-1/2 items-center justify-center rounded-full border border-ivory/15 bg-ink/50 text-ivory/80 backdrop-blur transition-colors start-6 hover:border-gold hover:text-gold-light sm:inline-flex"
+              data-dir="prev"
+              className="lb-btn lb-nav absolute top-1/2 z-10 -mt-[1.875rem] hidden start-6 sm:inline-flex"
             >
-              <ChevronLeft className="size-6 rtl:-scale-x-100" aria-hidden="true" />
+              <ArrowLeft className="size-5 rtl:-scale-x-100" strokeWidth={1.3} aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={() => go(1)}
               aria-label={t.lightbox.next}
-              className="absolute top-1/2 z-10 hidden size-14 -translate-y-1/2 items-center justify-center rounded-full border border-ivory/15 bg-ink/50 text-ivory/80 backdrop-blur transition-colors end-6 hover:border-gold hover:text-gold-light sm:inline-flex"
+              data-dir="next"
+              className="lb-btn lb-nav absolute top-1/2 z-10 -mt-[1.875rem] hidden end-6 sm:inline-flex"
             >
-              <ChevronRight className="size-6 rtl:-scale-x-100" aria-hidden="true" />
+              <ArrowRight className="size-5 rtl:-scale-x-100" strokeWidth={1.3} aria-hidden="true" />
             </button>
           </>
         )}
-      </div>
+      </motion.div>
 
       {/* Caption + thumbnails */}
-      <div className="relative z-20 border-t border-ivory/10 bg-ink/80">
-        <div className="flex flex-col gap-3 px-4 pt-4 sm:flex-row sm:items-end sm:justify-between sm:px-8">
+      <div className="lb-panel relative z-20">
+        <div className="flex flex-col gap-3 px-4 pt-5 sm:flex-row sm:items-end sm:justify-between sm:px-8">
           <div className="min-w-0">
-            {item.subtitle && <p className="eyebrow text-[0.62rem] [:lang(ar)_&]:text-xs">{item.subtitle}</p>}
-            {item.title && <p className="mt-1 truncate font-display text-xl text-ivory sm:text-2xl">{item.title}</p>}
+            {item.subtitle && <p className="eyebrow text-[0.8rem] [:lang(ar)_&]:text-sm">{item.subtitle}</p>}
+            {item.title && <p className="mt-1 truncate font-display text-2xl text-ivory sm:text-3xl [:lang(ar)_&]:leading-normal">{item.title}</p>}
             {item.caption && <p className="mt-1 line-clamp-2 text-sm text-mist">{item.caption}</p>}
           </div>
-          <div className="flex shrink-0 items-center gap-6">
+          <div className="flex shrink-0 items-center gap-5">
             {count > 1 && (
               <div className="flex items-center gap-2 sm:hidden">
-                <button type="button" onClick={() => go(-1)} aria-label={t.lightbox.previous} className="inline-flex size-11 items-center justify-center rounded-full border border-ivory/15">
-                  <ChevronLeft className="size-5 rtl:-scale-x-100" aria-hidden="true" />
+                <button type="button" onClick={() => go(-1)} aria-label={t.lightbox.previous} className="lb-btn">
+                  <ArrowLeft className="size-5 rtl:-scale-x-100" strokeWidth={1.3} aria-hidden="true" />
                 </button>
-                <button type="button" onClick={() => go(1)} aria-label={t.lightbox.next} className="inline-flex size-11 items-center justify-center rounded-full border border-ivory/15">
-                  <ChevronRight className="size-5 rtl:-scale-x-100" aria-hidden="true" />
+                <button type="button" onClick={() => go(1)} aria-label={t.lightbox.next} className="lb-btn">
+                  <ArrowRight className="size-5 rtl:-scale-x-100" strokeWidth={1.3} aria-hidden="true" />
                 </button>
               </div>
             )}
             {item.href && (
-              <Link href={item.href} onClick={onClose} className="btn btn-outline min-h-10 px-4 text-[0.7rem]">
+              <Link href={item.href} onClick={onClose} className="btn btn-outline min-h-11 px-5 text-sm">
                 {t.lightbox.viewPiece}
               </Link>
             )}
-            <p className="hidden text-xs text-mist/70 lg:block">{t.lightbox.hint}</p>
+            <p className="hidden text-xs text-ivory/45 lg:block">{t.lightbox.hint}</p>
           </div>
         </div>
         {count > 1 && (
-          <div
+          <motion.div
             ref={thumbsRef}
+            layoutScroll
             role="group"
             aria-label={t.lightbox.thumbnails}
-            className="no-scrollbar flex gap-2 overflow-x-auto px-4 pt-4 pb-[max(env(safe-area-inset-bottom),1rem)] sm:px-8"
+            className="no-scrollbar flex gap-2.5 overflow-x-auto px-4 pt-4 pb-[max(env(safe-area-inset-bottom),1.25rem)] sm:px-8"
           >
             {items.map((thumb, i) => (
               <button
@@ -364,15 +400,17 @@ function LightboxDialog({
                 }}
                 aria-label={format(t.piece.photo, { n: i + 1, total: count })}
                 aria-current={i === index ? "true" : undefined}
-                className={cn(
-                  "relative h-16 w-14 shrink-0 overflow-hidden border transition-all duration-500 sm:h-20 sm:w-16",
-                  i === index ? "border-gold opacity-100" : "border-transparent opacity-45 hover:opacity-90",
-                )}
+                className="lb-thumb"
               >
-                <Image src={thumb.src} alt="" fill sizes="64px" quality={70} className="object-cover" />
+                <span className="absolute inset-0 overflow-hidden bg-ink-2">
+                  <Image src={thumb.src} alt="" fill sizes="64px" quality={70} className="object-cover" />
+                </span>
+                {i === index && (
+                  <motion.span layoutId="lb-thumb-indicator" className="lb-thumb-indicator" transition={{ type: "spring", stiffness: 340, damping: 34 }} />
+                )}
               </button>
             ))}
-          </div>
+          </motion.div>
         )}
       </div>
     </motion.div>
