@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Editorial } from "@/components/home/editorial";
 import { Hero } from "@/components/home/hero";
-import { BrandIntro, CollectionsShowcase, FeaturedPieces, StoreIntro } from "@/components/home/sections";
+import { BrandIntro } from "@/components/home/brand-intro";
+import { CollectionsShowcase } from "@/components/home/collections-showcase";
+import { FeaturedScroll } from "@/components/home/featured-scroll";
+import { StoreIntro } from "@/components/home/store-intro";
 import { VisitStore } from "@/components/site/visit-store";
 import { getDictionary } from "@/i18n";
 import { isLocale, pick } from "@/i18n/config";
@@ -60,7 +63,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
         detailImage={settings.aboutImage2}
       />
       <CollectionsShowcase locale={locale} t={t} collections={collections} pieces={pieces} />
-      <FeaturedPieces locale={locale} t={t} pieces={featured} />
+      <FeaturedScroll locale={locale} t={t} pieces={featured} />
       <Editorial
         chapter={4}
         eyebrow={t.home.editorialEyebrow}

@@ -196,6 +196,13 @@ const en = {
     text: "Please try again in a moment.",
     retry: "Try again",
   },
+  ui: {
+    view: "View",
+    open: "Open",
+    drag: "Drag",
+    zoomHint: "Move over the photo to look closer",
+    marqueeLabel: "Our collections",
+  },
   common: {
     loading: "Loading…",
     viewDetails: "View details",

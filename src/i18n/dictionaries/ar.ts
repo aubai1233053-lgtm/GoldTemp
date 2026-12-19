@@ -196,6 +196,13 @@ const ar: Dictionary = {
     text: "يرجى المحاولة مرة أخرى بعد قليل.",
     retry: "حاول مجدداً",
   },
+  ui: {
+    view: "عرض",
+    open: "افتح",
+    drag: "اسحب",
+    zoomHint: "مرّر المؤشر على الصورة لترى التفاصيل",
+    marqueeLabel: "مجموعاتنا",
+  },
   common: {
     loading: "جارٍ التحميل…",
     viewDetails: "عرض التفاصيل",

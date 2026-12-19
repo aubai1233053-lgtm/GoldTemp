@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Amiri, Cormorant_Garamond, Readex_Pro, Urbanist } from "next/font/google";
+import { Aref_Ruqaa, Bodoni_Moda, Readex_Pro, Urbanist } from "next/font/google";
 import { notFound } from "next/navigation";
 import { Providers } from "@/components/providers";
 import { ThemeScript } from "@/components/theme/theme-script";
@@ -8,11 +8,12 @@ import { dirOf, isLocale, locales, ogLocale } from "@/i18n/config";
 import { siteUrl } from "@/lib/utils";
 import "../globals.css";
 
-const cormorant = Cormorant_Garamond({
+/** Latin display — high-contrast Didone; its hairlines read like engraved gold. */
+const bodoni = Bodoni_Moda({
   subsets: ["latin"],
-  weight: ["300", "400", "500"],
   style: ["normal", "italic"],
-  variable: "--font-cormorant",
+  axes: ["opsz"],
+  variable: "--font-bodoni",
   display: "swap",
 });
 
@@ -23,11 +24,11 @@ const urbanist = Urbanist({
   display: "swap",
 });
 
-/** Classical Naskh for Arabic headlines — counterpart to Cormorant. */
-const amiri = Amiri({
+/** Arabic display — Ruqaa calligraphy, the reed-pen counterpart of the brand's calligraphic wordmark. */
+const ruqaa = Aref_Ruqaa({
   subsets: ["arabic"],
-  weight: ["400"],
-  variable: "--font-amiri",
+  weight: ["400", "700"],
+  variable: "--font-ruqaa",
   display: "swap",
 });
 
@@ -90,7 +91,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[lo
     <html
       lang={locale}
       dir={dirOf(locale)}
-      className={`${cormorant.variable} ${urbanist.variable} ${amiri.variable} ${readex.variable}`}
+      className={`${bodoni.variable} ${urbanist.variable} ${ruqaa.variable} ${readex.variable}`}
       suppressHydrationWarning
     >
       <body id="top">

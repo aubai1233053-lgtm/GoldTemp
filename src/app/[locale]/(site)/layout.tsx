@@ -1,4 +1,5 @@
 import { Footer } from "@/components/site/footer";
+import { GoldCursor } from "@/components/motion/gold-cursor";
 import { Header } from "@/components/site/header";
 import { PageLoader } from "@/components/site/page-loader";
 import { PageLoaderBoot } from "@/components/site/page-loader-boot";
@@ -34,6 +35,11 @@ export default async function SiteLayout({ children, params }: LayoutProps<"/[lo
         </main>
         <Footer locale={locale} t={t} settings={settings} showCredits={samplesInUse.length > 0} />
       </div>
+      <GoldCursor />
+      {/* Without JavaScript, nothing waits for an entrance animation. */}
+      <noscript>
+        <style>{`[data-reveal]{opacity:1!important;transform:none!important;clip-path:none!important;filter:none!important}`}</style>
+      </noscript>
     </SmoothScroll>
   );
 }
