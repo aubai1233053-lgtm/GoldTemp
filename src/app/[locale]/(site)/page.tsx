@@ -3,13 +3,15 @@ import { notFound } from "next/navigation";
 import { Editorial } from "@/components/home/editorial";
 import { Hero } from "@/components/home/hero";
 import { BrandIntro } from "@/components/home/brand-intro";
+import { CollectionsMarquee } from "@/components/home/collections-marquee";
 import { CollectionsShowcase } from "@/components/home/collections-showcase";
 import { FeaturedScroll } from "@/components/home/featured-scroll";
 import { StoreIntro } from "@/components/home/store-intro";
 import { VisitStore } from "@/components/site/visit-store";
 import { getDictionary } from "@/i18n";
 import { isLocale, pick } from "@/i18n/config";
-import { getFeaturedCollections, getFeaturedPieces, getPieces, getSettings } from "@/lib/data/catalog";
+import { whatsappHref } from "@/lib/business";
+import { getCollections, getFeaturedCollections, getFeaturedPieces, getPieces, getSettings } from "@/lib/data/catalog";
 import { jewelryStoreJsonLd, jsonLd, pageMetadata } from "@/lib/seo";
 import { stripEmphasis } from "@/lib/utils";
 
@@ -32,9 +34,10 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const t = getDictionary(locale);
-  const [settings, collections, featured, pieces] = await Promise.all([
+  const [settings, collections, allCollections, featured, pieces] = await Promise.all([
     getSettings(),
     getFeaturedCollections(),
+    getCollections(),
     getFeaturedPieces(10),
     getPieces(),
   ]);
@@ -53,7 +56,10 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
         description={pick(locale, settings.heroDescriptionAr, settings.heroDescriptionEn)}
         image={settings.heroImage}
         imageAlt={heroImageAlt}
+        exploreHref={`/${locale}/collections`}
+        whatsappHref={whatsappHref(settings.whatsapp, t.contact.defaultWhatsappMessage)}
       />
+      <CollectionsMarquee locale={locale} t={t} collections={allCollections} />
       <BrandIntro
         locale={locale}
         t={t}

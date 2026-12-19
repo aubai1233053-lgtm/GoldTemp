@@ -13,13 +13,17 @@ type HeroProps = {
   description: string;
   image: StoredImage | null;
   imageAlt: string;
+  /** Primary call to action: the collections page. */
+  exploreHref: string;
+  /** Secondary call to action: WhatsApp chat with the store (pre-filled message). */
+  whatsappHref: string;
 };
 
 /** Fixed brand plum — never theme `ink` (light mode would turn this cream). */
 const PLUM = "#170D14";
 const PEARL = "#F7F3EB";
 
-export function Hero({ title, description, image, imageAlt }: HeroProps) {
+export function Hero({ title, description, image, imageAlt, exploreHref: _exploreHref, whatsappHref: _whatsappHref }: HeroProps) {
   const { locale } = useI18n();
   const ref = useRef<HTMLElement>(null);
   const reduce = useReducedMotion();
