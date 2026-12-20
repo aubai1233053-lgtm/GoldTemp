@@ -213,7 +213,7 @@ async function PieceContent({ params }: Pick<PageProps<"/[locale]/jewelry/[slug]
                   className={
                     locale === "ar"
                       ? "text-gilded mt-4 w-fit font-[family-name:var(--font-bodoni)] text-2xl italic sm:text-[1.7rem]"
-                      : "text-gilded mt-3 w-fit font-[family-name:var(--font-ruqaa)] text-[1.7rem] leading-[1.5] sm:text-[2rem]"
+                      : "text-gilded mt-3 w-fit font-[family-name:'Khafaji_Digits',var(--font-ruqaa)] text-[1.7rem] leading-[1.5] sm:text-[2rem]"
                   }
                 >
                   {/* The prefix is in the page's language; only the name itself is in the other one. */}

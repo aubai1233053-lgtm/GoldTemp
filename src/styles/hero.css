@@ -885,6 +885,24 @@ html.light .hero .text-molten {
   :root:is([data-loader-seen], [data-loader-opening]) .hero-cue-drop {
     animation: hero-drop 2.8s var(--ease-pour) calc(var(--hero-base) + 2.4s) 3 both;
   }
+
+  /* The cue has done its job once the page moves: it has faded by ~6% of the pin (hero.tsx), and from
+     10vh down it leaves the render tree, so its drop never runs unseen or offscreen. Back at the top it
+     returns with its entrance. A scroll timeline: nothing runs at rest. (The keyframe names no display
+     at its start, so the cue's own display — none on short screens — holds until the end.) */
+  @supports (animation-timeline: scroll()) {
+    .hero-cue-wrap {
+      animation: hero-cue-rest linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 10vh;
+    }
+  }
+}
+
+@keyframes hero-cue-rest {
+  to {
+    display: none;
+  }
 }
 
 /* ------------------------------------------------------------------- reduced motion / no JavaScript

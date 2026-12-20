@@ -328,10 +328,14 @@
   .open-status[data-open] .open-status-dot {
     background-color: var(--color-molten);
     box-shadow: 0 0 10px 1px color-mix(in oklab, var(--color-molten) 70%, transparent);
-    animation: pages-breathe 2.8s var(--ease-soft) infinite;
   }
-  .open-status[data-open] .open-status-dot::after {
-    animation: pages-halo 2.8s var(--ease-luxe) infinite;
+  /* The lit dot breathes a few times once the hours come into view (the table right after its row
+     marks data-drawn when it first scrolls in), then rests lit: it never runs offscreen or for ever. */
+  :where(:has(+ .hours[data-drawn])) > .open-status[data-open] .open-status-dot {
+    animation: pages-breathe 2.8s var(--ease-soft) 3;
+  }
+  :where(:has(+ .hours[data-drawn])) > .open-status[data-open] .open-status-dot::after {
+    animation: pages-halo 2.8s var(--ease-luxe) 3;
   }
   html.light .open-status[data-open] .open-status-dot {
     background-color: #c99a3e;
@@ -1235,14 +1239,15 @@
     filter: none;
   }
 
-  /* Molten light pooled at the threshold and breathing very slowly. */
+  /* Molten light pooled at the threshold, breathing very slowly twice after the doorway has drawn, then
+     at rest (opacity 1, its look before the first breath), so the page goes idle. */
   .doorway-glow {
     position: absolute;
     inset: 0;
     background:
       radial-gradient(90% 46% at 50% 100%, color-mix(in oklab, var(--color-molten) 30%, transparent), transparent 72%),
       radial-gradient(70% 40% at 50% 58%, color-mix(in oklab, var(--color-gold) 16%, transparent), transparent 75%);
-    animation: doorway-breathe 7s var(--ease-soft) 1.8s infinite;
+    animation: doorway-breathe 7s var(--ease-soft) 1.8s 2;
   }
   .doorway-glow--calm {
     background: radial-gradient(90% 46% at 50% 100%, color-mix(in oklab, var(--color-gold) 18%, transparent), transparent 72%);

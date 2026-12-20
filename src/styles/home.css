@@ -184,7 +184,8 @@
     transition: color 0.55s var(--ease-luxe);
   }
   .cm-counter:lang(ar) {
-    font-family: var(--font-ruqaa), var(--font-display);
+    /* Latin digits from the Bodoni cut, never Ruqaa's (its 0 reads as ٥; see globals.css). */
+    font-family: "Khafaji Digits", var(--font-ruqaa), var(--font-display);
     font-style: normal;
     font-size: clamp(1rem, 0.85rem + 0.45vw, 1.375rem);
     line-height: 1.2;
@@ -691,9 +692,10 @@
     .story-doors {
       display: block;
     }
-    /* The scrubbed band replaces Sheen's timed sweep (which could play while the doors are shut). */
+    /* The scrubbed band replaces Sheen's timed sweep (which could play while the doors are shut). Out
+       of the render tree, not just hidden, so that sweep never runs unseen. */
     .story-door-arch .sheen-sweep {
-      visibility: hidden;
+      display: none;
     }
 
     .story-leaf,

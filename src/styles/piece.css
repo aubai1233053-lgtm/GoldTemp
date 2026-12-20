@@ -271,8 +271,11 @@
   .pf .piece-title.display {
     font-size: 2.9rem;
   }
+  /* Ruqaa needs the shared Arabic display leading (globals.css): at 1 its dots and tails of a two-line
+     title collide. More specific than the line-height: 1 rules below, so it holds at every size. */
   .pf .piece-title.display:lang(ar) {
     font-size: 2.6rem;
+    line-height: 1.3;
   }
   @media (min-width: 40rem) {
     .pf .piece-title.display {

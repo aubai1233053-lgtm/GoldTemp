@@ -179,7 +179,9 @@ function MenuRoom({ onClose, links, isActive, whatsappHref, phone, phoneHref, he
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     lenis?.stop();
-    const behind = [document.getElementById("main"), document.querySelector<HTMLElement>("footer.chrome-footer")].filter(
+    // This site's own page and footer (Next may keep the other language's, hidden, in the document).
+    const site = headerRef?.current?.closest("[data-site]") ?? document;
+    const behind = [site.querySelector<HTMLElement>("main"), site.querySelector<HTMLElement>("footer.chrome-footer")].filter(
       (el): el is HTMLElement => !!el && !el.inert,
     );
     behind.forEach((el) => (el.inert = true));

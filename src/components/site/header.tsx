@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Logo } from "@/components/brand/logo";
 import { ChromeMenu, coverWidth } from "@/components/site/chrome-menu";
+import { useParkIdsWhileHidden } from "@/components/site/chrome-page-transition";
 import { LanguageToggle } from "@/components/site/language-toggle";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { useI18n } from "@/components/providers";
@@ -76,8 +77,13 @@ export function Header({ whatsappHref, phone, phoneHref }: HeaderProps) {
     };
   }, []);
 
+  // While Next keeps this language's site hidden (after a switch to the other), its ids are parked.
+  useParkIdsWhileHidden(headerRef, undefined, true);
+
   useEffect(() => {
-    const heroEl = document.querySelector("[data-hero]");
+    // The shown page's hero: Next keeps pages it has hidden in the document, the other language's too.
+    const site = headerRef.current?.closest("[data-site]") ?? document;
+    const heroEl = [...site.querySelectorAll("[data-hero]")].find((el) => el.getClientRects().length > 0);
     if (!heroEl) return;
     // Is the hero under the header? The observed band is the top strip of the screen (about the
     // header's height), so a tall, pinned hero counts for exactly as long as it sits behind the bar.
@@ -290,6 +296,10 @@ export function Header({ whatsappHref, phone, phoneHref }: HeaderProps) {
 /**
  * Reading progress: a molten hairline along the header's bottom edge. When the header tucks away
  * the line stays, riding the very top of the screen.
+ *
+ * Where CSS scroll timelines exist (Chrome, Safari) the line fills from one (chrome.css), with no
+ * script on scroll. Elsewhere the reading position feeds a single variable, written only when its
+ * rounded value changes.
  */
 function ScrollHairline({
   progress,
@@ -300,6 +310,20 @@ function ScrollHairline({
   visible: boolean;
   lifted: boolean;
 }) {
+  const lineRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const line = lineRef.current;
+    if (!line || CSS.supports("animation-timeline: scroll()")) return;
+    let last = -1;
+    const write = (v: number) => {
+      const q = Math.round(v * 1000) / 1000;
+      if (q === last) return;
+      last = q;
+      line.style.setProperty("--chrome-progress", String(q));
+    };
+    write(progress.get());
+    return progress.on("change", write);
+  }, [progress]);
   return (
     <motion.div
       aria-hidden="true"
@@ -309,7 +333,7 @@ function ScrollHairline({
       transition={{ y: { duration: lifted ? 0.5 : 0.7, ease: EASE_LUXE }, opacity: { duration: 0.4 } }}
       style={{ viewTransitionName: "chrome-hairline" }}
     >
-      <motion.div className="chrome-hairline__line h-full w-full" style={{ scaleX: progress }} />
+      <div ref={lineRef} className="chrome-hairline__line h-full w-full" />
     </motion.div>
   );
 }

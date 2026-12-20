@@ -1,6 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import { useId, type CSSProperties } from "react";
 import { PieceCardArch } from "@/components/catalog/piece-card-arch";
 import { pick, type Locale } from "@/i18n/config";
 import type { PieceDTO } from "@/lib/types";
@@ -70,6 +70,25 @@ export function PieceCard({
   const alt = image ? pick(locale, image.altAr, image.altEn) || title : title;
   const revealDelay = delay ?? (typeof index === "number" ? (index % 3) * 0.12 : 0);
   const feature = layout === "feature";
+  const withDescription = Boolean(showDescription && description);
+  const withCta = Boolean(feature && ctaLabel);
+
+  /*
+   * The link is named by the label as it reads on screen — collection, reference, title (then the
+   * description and the call to read more where they show) — so the name holds every visible word, as
+   * speech input expects, without the photograph's long description that the content would add.
+   */
+  const uid = useId();
+  const ids = { collection: `${uid}c`, ref: `${uid}r`, title: `${uid}t`, desc: `${uid}d`, cta: `${uid}a` };
+  const labelledBy = [
+    category && ids.collection,
+    piece.referenceNumber && ids.ref,
+    ids.title,
+    withDescription && ids.desc,
+    withCta && ids.cta,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   const arch = (
     <PieceCardArch
@@ -92,27 +111,41 @@ export function PieceCard({
       <Link
         href={`/${locale}/jewelry/${piece.slug}`}
         className={cn("pc-link group", feature ? "pc-feature" : "block")}
-        aria-label={title}
+        aria-labelledby={labelledBy}
         data-cursor="view"
         data-cursor-label={viewLabel ?? COPY[locale].view}
       >
         {feature ? <div className="pc-feature-media">{arch}</div> : arch}
+        {/* The {" "} between the label's parts render nothing (they sit between blocks / flex items) but
+            keep the words apart in the page's plain text, which checks of the link's name compare it to. */}
         <div className={cn("pc-caption", feature && "pc-feature-caption")} data-reveal="">
           {(category || piece.referenceNumber) && (
             <div className="pc-meta">
-              {category && <p className="pc-collection">{category}</p>}
+              {category && (
+                <p id={ids.collection} className="pc-collection">
+                  {category}
+                </p>
+              )}{" "}
               {piece.referenceNumber && (
                 <p className="pc-ref" title={referenceLabel}>
                   <span className="sr-only">{referenceLabel}: </span>
-                  <span dir="ltr">{piece.referenceNumber}</span>
+                  <span id={ids.ref} dir="ltr">
+                    {piece.referenceNumber}
+                  </span>
                 </p>
               )}
             </div>
-          )}
-          <h3 className="pc-title">{title}</h3>
-          {showDescription && description && <p className="pc-desc">{description}</p>}
-          {feature && ctaLabel && (
-            <span aria-hidden="true" className="pc-cta">
+          )}{" "}
+          <h3 id={ids.title} className="pc-title">
+            {title}
+          </h3>{" "}
+          {withDescription && (
+            <p id={ids.desc} className="pc-desc">
+              {description}
+            </p>
+          )}{" "}
+          {withCta && (
+            <span id={ids.cta} aria-hidden="true" className="pc-cta">
               {ctaLabel}
               <ArrowRight className="size-4 rtl:-scale-x-100" strokeWidth={1.4} />
             </span>

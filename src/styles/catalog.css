@@ -505,6 +505,8 @@
     font-size: 1.75rem;
     line-height: 1.4;
     letter-spacing: 0;
+    /* Ruqaa's narrow space lets its final tails run into the next word: open it up (globals.css). */
+    word-spacing: var(--display-word-space, normal);
   }
   @media (min-width: 64rem) {
     .pc-title {
@@ -908,6 +910,7 @@
     font-size: clamp(1.75rem, 1.35rem + 1.1vw, 2.3rem);
     line-height: 1.35;
     letter-spacing: 0;
+    word-spacing: var(--display-word-space, normal);
   }
   .ct-more {
     display: grid;

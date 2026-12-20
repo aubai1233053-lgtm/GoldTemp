@@ -30,9 +30,11 @@ export type NichePhoto = { url: string };
  * of Abbasid Baghdad — three pointed arches set one inside the other. Their gold lines draw up from
  * the feet one after another, outermost first; the innermost opens onto the house's photographs, which
  * then unveil one over another from the foot of the arch, a few seconds apart, and rest on the last
- * (finite, paused while off screen). A soft molten light falls into it from the apex. As the page
+ * (finite: scrolled away, it skips to that rest; see `done`). A soft molten light falls into it from the apex. As the page
  * scrolls the inner arches lag behind the outer one, so the niche seems to deepen: a CSS scroll-driven
- * animation (chrome.css), so it runs off the main thread and holds no scroll subscription. (Motion's
+ * animation (chrome.css), so it runs off the main thread and holds no scroll subscription; it is
+ * switched off while the niche is well off screen (data-off), where Chrome would still restyle it on
+ * every scroll frame. (Motion's
  * accelerated useScroll({ target }) caches a ViewTimeline per target element for good, which kept
  * every replaced page's whole DOM alive.)
  * Phones do not show it (chrome.css): the title owns the first screen there and the page's own
@@ -41,9 +43,17 @@ export type NichePhoto = { url: string };
 export function ChromeArchMotif({ photos = [] }: { photos?: NichePhoto[] }) {
   const ready = useLoaderGate();
   const ref = useRef<HTMLDivElement>(null);
-  const inView = useInView(ref);
+  // Near the screen (with a margin, so the scroll-driven depth is back on before the niche shows again).
+  const near = useInView(ref, { margin: "200px 0px 200px 0px" });
   const [loaded, setLoaded] = useState(false);
   const [play, setPlay] = useState(false);
+  /**
+   * The photographs' sequence is over and the niche rests on the last one, with no animation left
+   * on it. Scrolled away before the end, it skips straight there: a paused CSS animation is still
+   * restyled on every scroll frame, a finished one costs nothing.
+   */
+  const [done, setDone] = useState(false);
+  if (play && !near && !done) setDone(true);
   const hasPhotos = photos.length > 0;
   return (
     <div
@@ -51,7 +61,11 @@ export function ChromeArchMotif({ photos = [] }: { photos?: NichePhoto[] }) {
       aria-hidden="true"
       className={cn("chrome-ph-motif pointer-events-none absolute", hasPhotos && "chrome-ph-motif--photo")}
       data-play={play || undefined}
-      data-paused={inView ? undefined : ""}
+      data-done={done || undefined}
+      data-off={near ? undefined : ""}
+      onAnimationEnd={(e) => {
+        if (e.animationName === "chrome-niche-settle" && (e.target as Element).closest("[data-last]")) setDone(true);
+      }}
     >
       <ArchFrame
         className="chrome-ph-niche chrome-ph-niche--outer"
@@ -91,7 +105,11 @@ export function ChromeArchMotif({ photos = [] }: { photos?: NichePhoto[] }) {
             <div className="absolute inset-0">
               {photos.map((photo, i) => (
                 <Fragment key={photo.url}>
-                  <div className="chrome-ph-photo absolute inset-0" style={{ "--chrome-i": i } as CSSProperties}>
+                  <div
+                    className="chrome-ph-photo absolute inset-0"
+                    style={{ "--chrome-i": i } as CSSProperties}
+                    data-last={i > 0 && i === photos.length - 1 ? "" : undefined}
+                  >
                     <Image
                       src={photo.url}
                       alt=""

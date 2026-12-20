@@ -177,8 +177,10 @@
     transform: translateY(-4.5px) rotate(-45deg);
   }
 
-  /* Reading progress hairline (molten at the leading end). */
+  /* Reading progress hairline (molten at the leading end). Filled by a scroll timeline where there is
+     one, else by --chrome-progress (header.tsx). */
   .chrome-hairline__line {
+    transform: scaleX(var(--chrome-progress, 0));
     transform-origin: left center;
     background: linear-gradient(
       90deg,
@@ -203,6 +205,12 @@
   }
   html.light[dir="rtl"] .chrome-hairline__line {
     background: linear-gradient(270deg, color-mix(in oklab, var(--color-gold) 50%, transparent), var(--color-gold-dark));
+  }
+  @supports (animation-timeline: scroll()) {
+    .chrome-hairline__line {
+      animation: chrome-progress linear both;
+      animation-timeline: scroll(root block);
+    }
   }
 
   /* ---- Language pill: both languages, the current one on a gold thumb ------------------------ */
@@ -273,16 +281,28 @@
   html.light .chrome-header:not([data-dark]) .chrome-lang__opt.is-current {
     color: var(--color-gold-dark);
   }
+  /* The other language, quieter than the current one: 55% of the pearl text on the dark grounds
+     (5.4:1 or more); ink needs more on pearl to stay legible (68%: 5.4:1 even on the darkest pearl). */
+  .chrome-lang {
+    --chrome-lang-quiet: 55%;
+  }
+  html.light .chrome-header:not([data-dark]) .chrome-lang {
+    --chrome-lang-quiet: 68%;
+  }
   .chrome-lang__opt.is-next {
-    color: color-mix(in oklab, var(--chrome-fg, var(--color-ivory)) 55%, transparent);
+    color: color-mix(in oklab, var(--chrome-fg, var(--color-ivory)) var(--chrome-lang-quiet), transparent);
   }
   .chrome-lang:hover .chrome-lang__opt.is-current,
   .chrome-lang:focus-visible .chrome-lang__opt.is-current {
-    color: color-mix(in oklab, var(--chrome-fg, var(--color-ivory)) 55%, transparent);
+    color: color-mix(in oklab, var(--chrome-fg, var(--color-ivory)) var(--chrome-lang-quiet), transparent);
   }
   .chrome-lang:hover .chrome-lang__opt.is-next,
   .chrome-lang:focus-visible .chrome-lang__opt.is-next {
     color: var(--color-gold);
+  }
+  /* On pearl the thumb's label is the deep gold, as the current one is at rest (gold is 2.2:1 there). */
+  html.light .chrome-header:not([data-dark]) .chrome-lang:is(:hover, :focus-visible) .chrome-lang__opt.is-next {
+    color: var(--color-gold-dark);
   }
 
   /* ---- Theme switch: sun and moon trade places ------------------------------------------------ */
@@ -398,9 +418,12 @@
     letter-spacing: -0.025em;
     transition: color 0.4s var(--ease-luxe);
   }
+  /* Ruqaa stacks some letters high (the lam-meem-jeem of المجموعات) and hangs others low (the yeh of
+     الرئيسية): a taller line keeps neighbours about as clear as the Latin ones (17-24 px of ink gap at
+     360-430 px wide, where 1.45 left 2-3 px), and a height-led size keeps all five on a 360x640 screen. */
   :lang(ar) .chrome-menu__label {
-    font-size: clamp(2.4rem, min(12.5vw, 9.5vh), 4.25rem);
-    line-height: 1.45;
+    font-size: clamp(2.25rem, min(11.5vw, 6.2vh), 4rem);
+    line-height: 1.8;
     letter-spacing: 0;
   }
   .chrome-menu__link:hover .chrome-menu__label:not(.text-molten),
@@ -753,6 +776,15 @@
   }
 }
 
+@keyframes chrome-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
 @keyframes chrome-rise-through {
   0% {
     translate: 0 0;
@@ -874,6 +906,10 @@
       .chrome-ph-motif__light {
         animation-name: chrome-niche-dim;
       }
+      /* Well off screen (past its range, so nothing visible changes) the depth is switched off. */
+      .chrome-ph-motif[data-off] :is(.chrome-ph-niche--mid, .chrome-ph-niche--inner, .chrome-ph-motif__light) {
+        animation: none;
+      }
     }
   }
   .chrome-ph-niche__line--outer {
@@ -917,25 +953,27 @@
       transparent 3.5rem
     );
   }
+  /* At rest (data-done: the sequence has ended, or the visitor scrolled away before its end) the
+     animations are gone and the last photograph simply shows: their final frame, held statically. */
   @media (prefers-reduced-motion: no-preference) {
     .chrome-ph-motif {
       --chrome-niche-first: 3.4s;
       --chrome-niche-step: 3.8s;
     }
-    .chrome-ph-motif[data-play] .chrome-ph-photo:not(:first-child) {
+    .chrome-ph-motif[data-play]:not([data-done]) .chrome-ph-photo:not(:first-child) {
       animation: chrome-niche-unveil 1.6s var(--ease-pour)
         calc(var(--chrome-niche-first) + (var(--chrome-i) - 1) * var(--chrome-niche-step)) both;
     }
-    .chrome-ph-motif[data-play] .chrome-ph-photo:not(:first-child) .chrome-ph-photo__img {
+    .chrome-ph-motif[data-play]:not([data-done]) .chrome-ph-photo:not(:first-child) .chrome-ph-photo__img {
       animation: chrome-niche-settle 3.2s var(--ease-luxe)
         calc(var(--chrome-niche-first) + (var(--chrome-i) - 1) * var(--chrome-niche-step)) both;
     }
-    .chrome-ph-motif[data-play] .chrome-ph-edge {
+    .chrome-ph-motif[data-play]:not([data-done]) .chrome-ph-edge {
       animation: chrome-niche-edge 1.6s var(--ease-pour)
         calc(var(--chrome-niche-first) + (var(--chrome-i) - 1) * var(--chrome-niche-step)) both;
     }
-    .chrome-ph-motif[data-paused] :is(.chrome-ph-photo, .chrome-ph-photo__img, .chrome-ph-edge) {
-      animation-play-state: paused;
+    .chrome-ph-motif[data-done] .chrome-ph-photo:not(:first-child) {
+      clip-path: none;
     }
   }
   /* The photographs sit a little darker than the page's own, so the niche reads as depth. */

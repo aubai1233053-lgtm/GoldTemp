@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Search, X } from "lucide-react";
 import { EmptyNiche } from "@/components/catalog/empty-niche";
 import { PieceCard } from "@/components/catalog/piece-card";
@@ -71,28 +71,61 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
   const searchId = useId();
   const arriveCount = useWallColumns() * ARRIVE_ROWS;
 
-  // Restore filter/search from the URL (shareable links), then keep the URL in sync.
-  useEffect(() => {
+  /** The filter and search on screen, as of the last commit (read by the restore below). */
+  const shown = useRef({ active: ALL, query: "" });
+  /**
+   * The filter and search an address asked for, from the moment they are restored until they have
+   * rendered. Until then the state still holds the previous values, and writing those to the address
+   * bar would drop the link's parameters for a moment. A visitor's own filtering clears it (`touch`).
+   */
+  const arrival = useRef<{ active: string; query: string } | null>(null);
+  const touch = () => {
+    arrival.current = null;
+    setInteracted(true);
+  };
+
+  // Restore filter/search from the URL (shareable links) after hydration, and again whenever a link
+  // brings the catalogue a new address without remounting it (fresh props); then keep the URL in sync.
+  // A layout effect: the restored wall replaces the default one in the same synchronous pass, before
+  // paint, so the default wall's cards are taken down before their scroll tracking has started
+  // (from a passive effect, Motion could try to start a parallax arch whose element had just left).
+  useLayoutEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const c = params.get("collection");
-    const q = params.get("q");
-    const restoreCollection = c && collections.some((col) => col.slug === c) ? c : null;
-    /* eslint-disable react-hooks/set-state-in-effect -- one-time sync from the URL after hydration */
-    if (restoreCollection) setActive(restoreCollection);
-    if (q) setQuery(q);
-    if (restoreCollection || q) setEpoch((e) => e + 1);
-    /* eslint-enable react-hooks/set-state-in-effect */
+    const next = {
+      active: c && collections.some((col) => col.slug === c) ? c : ALL,
+      query: params.get("q") ?? "",
+    };
+    const now = shown.current;
+    if (next.active === now.active && next.query.trim() === now.query.trim()) return;
+    arrival.current = next;
+    setActive(next.active);
+    setQuery(next.query);
+    setInteracted(false); // a new address opens like a first visit: the pieces reveal, nothing "arrives"
+    setEpoch((e) => e + 1);
   }, [collections]);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
+    shown.current = { active, query };
+    const pending = arrival.current;
+    if (pending) {
+      if (active !== pending.active || query !== pending.query) return;
+      arrival.current = null;
+    }
+    // While the deferred search still lags the field, wait for it: it lands a render later.
+    if (query !== deferredQuery) return;
+    const current = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(current);
     if (active === ALL) params.delete("collection");
     else params.set("collection", active);
     if (deferredQuery.trim()) params.set("q", deferredQuery.trim());
     else params.delete("q");
     const qs = params.toString();
-    window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
-  }, [active, deferredQuery]);
+    // Already what the address bar says (as on arrival by a shared link): leave it exactly as written.
+    if (qs === current.toString()) return;
+    const { pathname, hash } = window.location;
+    window.history.replaceState(null, "", `${pathname}${qs ? `?${qs}` : ""}${hash}`);
+  }, [active, query, deferredQuery]);
 
   const index = useMemo(
     () =>
@@ -147,13 +180,13 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
   const gildRound = settled && settled.key === resultKey ? settled.round : undefined;
 
   const reset = () => {
-    setInteracted(true);
+    touch();
     setActive(ALL);
     setQuery("");
   };
 
   const choose = (slug: string, chip: HTMLElement) => {
-    setInteracted(true);
+    touch();
     setActive(slug);
     // Where the chips scroll sideways (phones, tablets), bring the chosen one fully into view —
     // moving only the row, never the page.
@@ -168,7 +201,7 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
   };
 
   const clearSearch = () => {
-    setInteracted(true);
+    touch();
     setQuery("");
     inputRef.current?.focus();
   };
@@ -249,13 +282,13 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
             type="search"
             value={query}
             onChange={(e) => {
-              setInteracted(true);
+              touch();
               setQuery(e.target.value);
             }}
             onKeyDown={(e) => {
               if (e.key === "Escape" && query) {
                 e.preventDefault();
-                setInteracted(true);
+                touch();
                 setQuery("");
               }
             }}

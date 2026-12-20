@@ -37,6 +37,7 @@ function KeyedByPath({ children }: { children: ReactNode }) {
   const [page, setPage] = useState(() => ({ section: sectionOf(pathname), key: pathname }));
   if (pathname !== page.key && sectionOf(pathname) === page.section) setPage({ section: page.section, key: pathname });
 
+  useParkIdsWhileHidden(pageRef, page.key);
   useArrivalFocus(page.key, pageRef);
   useReleaseReplaced(page.key, pageRef);
 
@@ -45,6 +46,43 @@ function KeyedByPath({ children }: { children: ReactNode }) {
       {children}
     </Boundary>
   );
+}
+
+/**
+ * Next keeps pages it has hidden (display: none) in the document: the last pages of other sections,
+ * and after a language switch the other language's whole site. Their ids then existed twice (#main,
+ * #hero-title, #site-links…) and the hidden copy could come first, so the skip link, aria-labelledby
+ * or label[for] could resolve to an invisible element. While its root is hidden, a keeper parks the
+ * ids inside it (data-chrome-id) and puts them back when it shows again, before paint.
+ * - The page's keeper (KeyedByPath) looks after the page; the layout's (Header, `site`) looks after
+ *   the rest of its [data-site] shell and leaves the pages (.chrome-page) to theirs, so a page that
+ *   stays hidden when its language comes back keeps its ids parked.
+ * - Each keeper restores only what it parked. A replaced page (removed, not hidden) is left alone.
+ */
+export function useParkIdsWhileHidden(ref: RefObject<Element | null>, key?: string, site = false) {
+  const parked = useRef<Element[]>([]);
+  useLayoutEffect(() => {
+    for (const el of parked.current) {
+      const id = el.getAttribute("data-chrome-id");
+      el.removeAttribute("data-chrome-id");
+      if (id && !el.id) el.id = id;
+    }
+    parked.current = [];
+    const root = site ? ref.current?.closest("[data-site]") : ref.current;
+    if (!root) return;
+    return () => {
+      // After the commit, once React has hidden (or removed) it.
+      queueMicrotask(() => {
+        if (!root.isConnected || root.getClientRects().length > 0) return;
+        for (const el of root.querySelectorAll("[id]")) {
+          if (site && el.closest(".chrome-page")) continue;
+          el.setAttribute("data-chrome-id", el.id);
+          el.removeAttribute("id");
+          parked.current.push(el);
+        }
+      });
+    };
+  }, [ref, key, site]);
 }
 
 /**
@@ -89,8 +127,10 @@ function useArrivalFocus(key: string, pageRef: RefObject<HTMLDivElement | null>)
     const active = document.activeElement as HTMLElement | null;
     const lost = !active || active === document.body || !active.isConnected || active.getClientRects().length === 0;
     if (!lost) return;
+    // This page's own <main> (a hidden copy of the other language's site has one too).
+    const main = pageRef.current?.closest<HTMLElement>("main") ?? null;
     const heading = pageRef.current?.querySelector<HTMLElement>("h1");
-    const target = heading && !controlBefore(heading) ? heading : document.getElementById("main");
+    const target = heading && !controlBefore(heading, main) ? heading : main;
     if (!target) return;
     if (!target.hasAttribute("tabindex")) {
       target.setAttribute("tabindex", "-1");
@@ -104,8 +144,7 @@ function useArrivalFocus(key: string, pageRef: RefObject<HTMLDivElement | null>)
 }
 
 /** Whether a visible control comes before `el` inside <main> (in tab order, roughly). */
-function controlBefore(el: HTMLElement) {
-  const main = document.getElementById("main");
+function controlBefore(el: HTMLElement, main: HTMLElement | null) {
   if (!main) return false;
   for (const c of main.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, [tabindex]")) {
     if (c === el || !(c.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) break;

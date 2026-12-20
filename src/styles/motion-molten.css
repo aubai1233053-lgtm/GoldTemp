@@ -93,11 +93,13 @@
   animation: molten-loader-mark 0.9s var(--ease-luxe) 0.1s both;
 }
 
+/* Masked by a 320 px silhouette of the emblem (public/brand/logo-mask-320.webp, 15 KB; the same alpha
+   as /brand/logo.png, 375 KB): the mark is at most ~6rem wide, so this stays sharp at 3x. */
 .molten-loader__mark--cut {
   background: #170d14;
   opacity: 0.94;
-  -webkit-mask: url("/brand/logo.png") center / contain no-repeat;
-  mask: url("/brand/logo.png") center / contain no-repeat;
+  -webkit-mask: url("/brand/logo-mask-320.webp") center / contain no-repeat;
+  mask: url("/brand/logo-mask-320.webp") center / contain no-repeat;
 }
 
 /* The rising level. The outer box moves up with a wavy top edge; the inner box moves down by the
