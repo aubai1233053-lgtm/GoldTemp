@@ -106,6 +106,180 @@
   }
 
   /* ==========================================================================================
+     The lead (collection pages; wall.ts wallLead): the wall is built from full rows of three, and
+     what does not fill a row opens it instead of trailing alone at the foot — one piece as a feature
+     (its label beside the arch), two as a pair of large arches hung at different heights.
+     Mirrors the page header above it: there the photograph stands at the end side, here at the start.
+     ========================================================================================== */
+
+  .catalog-wall--after-lead {
+    margin-top: 6rem;
+  }
+  @media (min-width: 64rem) {
+    .catalog-wall--after-lead {
+      margin-top: clamp(7rem, 9vw, 10rem);
+    }
+  }
+
+  /* ---- One piece over: a whole vitrine for it ----------------------------------------------- */
+
+  .pc-link.pc-feature {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pc-feature-media {
+    width: 88%;
+    min-width: 0;
+  }
+  .pc-feature-caption {
+    min-width: 0;
+    margin-top: 2rem;
+  }
+  @media (min-width: 40rem) {
+    .pc-link.pc-feature {
+      grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+      column-gap: clamp(2.5rem, 6vw, 4.5rem);
+      align-items: end;
+    }
+    .pc-feature-media {
+      width: auto;
+    }
+    .pc-feature-caption {
+      margin-top: 0;
+      padding-bottom: 1rem;
+    }
+  }
+  @media (min-width: 64rem) {
+    .pc-link.pc-feature {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: clamp(1.25rem, 2.2vw, 2rem);
+    }
+    .pc-feature-media {
+      grid-column: 1 / span 5;
+    }
+    .pc-feature-caption {
+      grid-column: 7 / span 5;
+      padding-bottom: clamp(2.5rem, 5vw, 5rem);
+    }
+  }
+  .pc-feature .pc-meta {
+    max-width: 28rem;
+  }
+  .pc-feature .pc-title {
+    margin-top: 1rem;
+    font-size: clamp(2.375rem, 1.7rem + 2.3vw, 4rem);
+    line-height: 1.02;
+    letter-spacing: -0.025em;
+  }
+  :lang(ar) .pc-feature .pc-title {
+    font-size: clamp(2.25rem, 1.7rem + 1.8vw, 3.5rem);
+    line-height: 1.4;
+    letter-spacing: 0;
+  }
+  .pc-feature .pc-desc {
+    display: block;
+    max-width: 42ch;
+    margin-top: 1.25rem;
+    overflow: visible;
+    -webkit-line-clamp: unset;
+    line-clamp: none;
+    font-size: 1rem;
+    line-height: 1.75;
+  }
+  :lang(ar) .pc-feature .pc-desc {
+    margin-top: 1.5rem;
+    font-size: 1.0625rem;
+    line-height: 1.9;
+  }
+  /* "View details": a hairline under it draws from the reading start and the arrow leans on hover. */
+  .pc-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    margin-top: 2rem;
+    padding-bottom: 0.35rem;
+    font-size: 0.9375rem;
+    color: var(--color-gold-light);
+    background: linear-gradient(currentColor, currentColor) no-repeat 0 100% / 1.5rem 1px;
+    transition: background-size 0.8s var(--ease-luxe);
+  }
+  :lang(ar) .pc-cta {
+    font-size: 1rem;
+  }
+  [dir="rtl"] .pc-cta {
+    background-position: 100% 100%;
+  }
+  html.light .pc-cta {
+    color: var(--color-gold-dark);
+  }
+  .pc-cta svg {
+    transition: translate 0.6s var(--ease-luxe);
+  }
+  .pc-link:focus-visible .pc-cta {
+    background-size: 100% 1px;
+  }
+  @media (hover: hover) {
+    .pc-link:hover .pc-cta {
+      background-size: 100% 1px;
+    }
+    .pc-link:hover .pc-cta svg {
+      translate: 0.3rem 0;
+    }
+    [dir="rtl"] .pc-link:hover .pc-cta svg {
+      translate: -0.3rem 0;
+    }
+  }
+
+  /* ---- Two pieces over: a pair of large arches, the second hung lower ------------------------ */
+
+  .catalog-pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 3.75rem;
+  }
+  .catalog-pair > * {
+    width: 84%;
+    min-width: 0;
+  }
+  .catalog-pair > :nth-child(2) {
+    justify-self: end;
+  }
+  @media (min-width: 40rem) {
+    .catalog-pair {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: clamp(2rem, 5vw, 4rem);
+      padding-bottom: 14cqi;
+    }
+    .catalog-pair > * {
+      width: auto;
+    }
+    .catalog-pair > :nth-child(2) {
+      justify-self: stretch;
+      translate: 0 14cqi;
+    }
+  }
+  @media (min-width: 64rem) {
+    .catalog-pair {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: clamp(1.25rem, 2.2vw, 2rem);
+      padding-bottom: 11cqi;
+    }
+    .catalog-pair > :first-child {
+      grid-column: 1 / span 5;
+    }
+    .catalog-pair > :nth-child(2) {
+      grid-column: 8 / span 5;
+      translate: 0 11cqi;
+    }
+    .catalog-pair .pc-title {
+      font-size: clamp(1.875rem, 1.2rem + 1.1vw, 2.375rem);
+    }
+    :lang(ar) .catalog-pair .pc-title {
+      font-size: clamp(1.875rem, 1.3rem + 0.9vw, 2.25rem);
+    }
+  }
+
+  /* ==========================================================================================
      PieceCard
      ========================================================================================== */
 
@@ -432,10 +606,10 @@
     z-index: 1;
   }
   .catalog-chip-count {
-    font-size: 0.6875rem;
+    font-size: 0.8125rem;
     color: var(--color-mist);
     font-variant-numeric: tabular-nums;
-    transform: translateY(-0.4em);
+    transform: translateY(-0.3em);
     transition: color 0.45s var(--ease-luxe);
   }
   .catalog-chip[aria-pressed="true"] .catalog-chip-count {
@@ -537,19 +711,15 @@
     padding-inline: 1.75rem 2.75rem;
     border: 0;
     background: transparent;
-    font-size: 0.9375rem;
+    /* Never under 16px: iOS Safari zooms the page into any smaller field when it takes focus. */
+    font-size: max(1rem, 16px);
     color: var(--color-ivory);
     outline: none;
   }
-  :lang(ar) .catalog-search-input {
-    font-size: 1rem;
-  }
+  /* Solid mist: 4.5:1 or better on both themes (focus is marked by the gold line drawing under it). */
   .catalog-search-input::placeholder {
-    color: color-mix(in oklab, var(--color-mist) 85%, transparent);
-    transition: opacity 0.4s var(--ease-luxe);
-  }
-  .catalog-search-input:focus::placeholder {
-    opacity: 0.55;
+    color: var(--color-mist);
+    opacity: 1;
   }
   .catalog-search-input::-webkit-search-cancel-button,
   .catalog-search-input::-webkit-search-decoration {

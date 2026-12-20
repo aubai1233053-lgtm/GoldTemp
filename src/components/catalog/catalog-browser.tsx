@@ -348,7 +348,7 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
 
 /**
  * "26 pieces", with the figure set large and rolling to its new value (up when the list grows, down
- * when it shrinks). Screen readers get the plain sentence through a polite live region.
+ * when it shrinks). Screen readers get the plain sentence as the results' heading, a polite live region.
  */
 function ResultCount({ locale, n, label }: { locale: Locale; n: number; label: string }) {
   const [prev, setPrev] = useState(n);
@@ -365,9 +365,11 @@ function ResultCount({ locale, n, label }: { locale: Locale; n: number; label: s
 
   return (
     <div>
-      <p className="sr-only" aria-live="polite">
+      {/* The results' heading for screen-reader navigation (h1 page title → h2 "26 pieces" → h3 cards),
+          and a polite live region announcing the new count as the visitor filters. */}
+      <h2 className="sr-only" aria-live="polite">
         {label}
-      </p>
+      </h2>
       <p className="catalog-count" aria-hidden="true">
         {at >= 0 ? (
           <>

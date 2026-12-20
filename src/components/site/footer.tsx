@@ -5,6 +5,7 @@ import { Logo } from "@/components/brand/logo";
 import { BrandIcon, SOCIAL_LABELS, WhatsAppIcon } from "@/components/icons/brand-icons";
 import { Magnetic } from "@/components/motion/magnetic";
 import { ChromeBackToTop } from "@/components/site/chrome-back-to-top";
+import { ChromeFooterFrame } from "@/components/site/chrome-footer-frame";
 import { ChromeWordmark } from "@/components/site/chrome-wordmark";
 import { Emphasis, Eyebrow } from "@/components/ui/typography";
 import { pick, type Locale } from "@/i18n/config";
@@ -20,7 +21,9 @@ async function CopyrightYear() {
 
 /**
  * The finale: an invitation to get in touch (WhatsApp, phone), the site's links and the address,
- * then the house's name as a huge wordmark filled with molten gold, and the small print.
+ * then the house's name as a huge wordmark filled with molten gold, and the small print. Pages that
+ * already end on their own contact calls to action (home, about, contact) get the compact finale
+ * without the invitation (ChromeFooterFrame).
  */
 export function Footer({
   locale,
@@ -45,13 +48,13 @@ export function Footer({
   const chat = whatsappHref(settings.whatsapp, t.contact.defaultWhatsappMessage);
 
   return (
-    <footer className="chrome-footer relative isolate mt-auto overflow-clip">
+    <ChromeFooterFrame>
       <div aria-hidden="true" className="chrome-footer__glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-[38rem]" />
 
-      <div className="shell pt-20 sm:pt-28 lg:pt-32">
-        <div className="grid gap-x-10 gap-y-14 lg:grid-cols-12">
+      <div className="chrome-footer__head shell">
+        <div className="chrome-footer__grid">
           {/* Invitation */}
-          <div className="lg:col-span-6">
+          <div className="chrome-footer__invite">
             <Eyebrow>{t.footer.contact}</Eyebrow>
             <p className="display mt-6 max-w-[15ch] text-[2.5rem] text-ivory sm:text-[3.5rem] lg:text-[4.25rem] [:lang(ar)_&]:max-w-[13ch]">
               <Emphasis text={t.contact.title} />
@@ -71,9 +74,9 @@ export function Footer({
           </div>
 
           {/* Explore */}
-          <nav aria-label={t.footer.explore} className="lg:col-span-2 lg:col-start-8">
+          <nav id="site-links" aria-label={t.footer.explore} className="chrome-footer__explore">
             <p className="chrome-footer__label">{t.footer.explore}</p>
-            <ul className="mt-4">
+            <ul className="chrome-footer__links mt-4">
               {links.map((link) => (
                 <li key={link.href}>
                   <Link href={link.href} className="chrome-footer__link">
@@ -85,7 +88,7 @@ export function Footer({
           </nav>
 
           {/* Visit and follow */}
-          <div className="flex flex-col gap-10 lg:col-span-3">
+          <div className="chrome-footer__visit">
             <div>
               <p className="chrome-footer__label">{t.contact.address}</p>
               <div className="mt-5 flex items-start gap-4">
@@ -158,6 +161,6 @@ export function Footer({
           </div>
         </div>
       </div>
-    </footer>
+    </ChromeFooterFrame>
   );
 }

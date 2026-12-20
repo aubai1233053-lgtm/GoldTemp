@@ -12,10 +12,24 @@ import "../globals.css";
 /** Latin display — high-contrast Didone; its hairlines read like engraved gold. */
 const bodoni = Bodoni_Moda({
   subsets: ["latin"],
-  style: ["normal", "italic"],
+  style: ["normal"],
   axes: ["opsz"],
   variable: "--font-bodoni",
   display: "swap",
+});
+
+/**
+ * Bodoni italic, for *emphasis* only: the same family name, so `font-style: italic` on --font-bodoni
+ * finds it. Not preloaded (50 KB that most first screens never draw; the English hero's emphasis
+ * first shows under the intro loader); the browser fetches it when italic text appears.
+ */
+const bodoniItalic = Bodoni_Moda({
+  subsets: ["latin"],
+  style: ["italic"],
+  axes: ["opsz"],
+  variable: "--font-bodoni-italic",
+  display: "swap",
+  preload: false,
 });
 
 const urbanist = Urbanist({
@@ -25,16 +39,24 @@ const urbanist = Urbanist({
   display: "swap",
 });
 
-/** Arabic display — Ruqaa calligraphy, the reed-pen counterpart of the brand's calligraphic wordmark. */
+/**
+ * Arabic display — Ruqaa calligraphy, the reed-pen counterpart of the brand's calligraphic wordmark.
+ * Regular only: display type is set at 400 and nothing drew the 700 (46 KB). Preloaded, because the
+ * default (Arabic) locale's headlines need it at first paint.
+ */
 const ruqaa = Aref_Ruqaa({
   subsets: ["arabic"],
-  weight: ["400", "700"],
+  weight: ["400"],
   variable: "--font-ruqaa",
   display: "swap",
 });
 
+/**
+ * Arabic body. Only its Arabic subset is preloaded: Latin body text is Urbanist in English, and the few
+ * Latin characters in Arabic copy (phone numbers, names) fetch the Latin subset when they appear.
+ */
 const readex = Readex_Pro({
-  subsets: ["arabic", "latin"],
+  subsets: ["arabic"],
   weight: ["300", "400", "500"],
   variable: "--font-readex",
   display: "swap",
@@ -92,7 +114,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[lo
     <html
       lang={locale}
       dir={dirOf(locale)}
-      className={`${bodoni.variable} ${urbanist.variable} ${ruqaa.variable} ${readex.variable}`}
+      className={`${bodoni.variable} ${bodoniItalic.variable} ${urbanist.variable} ${ruqaa.variable} ${readex.variable}`}
       suppressHydrationWarning
     >
       <body id="top">

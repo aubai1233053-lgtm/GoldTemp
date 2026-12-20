@@ -1,15 +1,19 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { inView } from "motion/react";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, type CSSProperties } from "react";
 import { BrandMark } from "@/components/brand/logo";
-import { ArchFrame, ArchImage, archMaskPath } from "@/components/motion/arch";
 
 /* ==========================================================================
    The Colonnade — the homepage collections as an arcade of tall pointed arches.
-   Desktop (wide + hover): one row of arches (two rows above MAX_PER_ROW); the arch under the pointer
-   or keyboard focus widens (flex-grow), lights up and gilds its outline — all CSS, see colonnade.css.
+   Desktop (wide + hover): one row of arches (two rows above MAX_PER_ROW). One arch stands open — the one
+   under the pointer, else the one with keyboard focus, else the resting one (data-rest: the first arch
+   once the row has risen, then the last one looked at). It is wider, lit, gilded and captioned; the
+   others narrow and step back. The layout never changes: every slot keeps its width, the arches slide
+   (translate) and each arch's shape is a clip-path polygon whose width eases (colonnade.css). So the
+   widening costs no layout and no layout shift.
    Phones, tablets and touch screens: a horizontal scroll-snap row with a progress hint. The arch that
    settles at the start of the row is "lit" (data-lit): its gilded line climbs to the apex, its photo
    brightens and the others step back — the touch counterpart of hovering. Photos drift inside their
@@ -22,8 +26,11 @@ export type ColonnadeItem = {
   name: string;
   /** Localised piece count, e.g. "4 pieces". */
   count: string;
-  /** ratio = width / height of the photo, for `sizes`. */
-  cover: { url: string; alt: string; ratio: number } | null;
+  /**
+   * The cover photo, decorative here: the link is named by the collection's name and count, so the photo
+   * has an empty alt. ratio = width / height of the photo, for `sizes`.
+   */
+  cover: { url: string; ratio: number } | null;
 };
 
 type ColonnadeArcadeProps = {
@@ -49,19 +56,10 @@ function splitRows<T>(items: T[]): T[][] {
   return rows;
 }
 
-/** How much the hovered arch grows relative to the others: more arches, more contrast. */
+/** How much the open arch's slot grows relative to the others: more arches, more contrast. */
 function openFactor(n: number): number {
   return Math.min(3.4, Math.max(1.8, 0.35 * n + 0.6));
 }
-
-/**
- * The site's pointed arch as a CSS mask image, built from the same geometry as `.arch-mask`
- * (archMaskPath), for the gilded ring and the focus line (colonnade.css: --col-arch). Pure maths, so the
- * server and the client produce the same string.
- */
-const ARCH_MASK = `url("data:image/svg+xml,${encodeURIComponent(
-  `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 1000' width='100' height='1000'><path d='${archMaskPath("pointed")}'/></svg>`,
-)}")`;
 
 /**
  * The photo covers a tall arch, so the browser needs the image's width at the arch's HEIGHT
@@ -84,30 +82,28 @@ function sizesFor(ratio: number): string {
   ].join(", ");
 }
 
-/** After the entrance (ms from data-in): the first arch lights only once the row has risen. */
-const LIGHT_AFTER = 1100;
+/** After the entrance (ms from data-in): the first arch opens (lights) only once the row has risen. */
+const LIGHT_AFTER = 1000;
+/** Same, when the row was already on screen at hydration and so never rose: a short beat, then it opens. */
+const LIGHT_UNARMED = 450;
 
 export function ColonnadeArcade({ items, exploreLabel, cursorLabel, hintLabel }: ColonnadeArcadeProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const hintRef = useRef<HTMLDivElement>(null);
 
-  // Reveal delays are read once, when each arch mounts. They never reach the DOM, so reading the
-  // viewport in the initialiser cannot cause a hydration mismatch. Arcade: a left-to-right (start to
-  // end) sequence; scroll row: only the first arches on screen are staggered, later ones open as they
-  // are swiped into view.
-  const [arcade] = useState(() => typeof window !== "undefined" && window.matchMedia(ARCADE_QUERY).matches);
-
   // The arches rise in sequence the first time the colonnade comes into view (CSS does the motion).
   // "armed" lowers them only once JavaScript runs, so without it nothing is ever displaced.
-  // Scroll row: progress thumb (transform only), whether there is anything to scroll at all, and which
-  // arch is lit (the one with keyboard focus, else the one whose start edge is nearest the snap line).
+  // Arcade: which arch rests open (data-rest). Scroll row: progress thumb (transform only), whether there
+  // is anything to scroll at all, and which arch is lit (the one with keyboard focus, else the one whose
+  // start edge is nearest the snap line).
   useEffect(() => {
     const stage = stageRef.current;
     const scroller = scrollerRef.current;
     const hint = hintRef.current;
     if (!stage || !scroller || !hint) return;
     const cells = Array.from(scroller.querySelectorAll<HTMLElement>(".colonnade-cell"));
+    const rows = Array.from(scroller.querySelectorAll<HTMLElement>(".colonnade-row"));
     const arcadeQuery = window.matchMedia(ARCADE_QUERY);
     const reduceQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
@@ -119,6 +115,15 @@ export function ColonnadeArcade({ items, exploreLabel, cursorLabel, hintLabel }:
     let focused: number | null = null;
     let rtl = false;
     let pad = 0;
+    /** Last --col-drift written per arch: arches far off the row clamp to ±1 and are not written again. */
+    const drift = cells.map(() => "");
+
+    /** Arcade: the arch that stays open while nothing is hovered or focused (one per row). */
+    const rest = (cell: HTMLElement) => {
+      if (cell.hasAttribute("data-rest")) return;
+      cell.parentElement?.querySelector(":scope > [data-rest]")?.removeAttribute("data-rest");
+      cell.setAttribute("data-rest", "");
+    };
 
     const light = (next: number | "all" | null) => {
       if (next === lit) return;
@@ -154,7 +159,10 @@ export function ColonnadeArcade({ items, exploreLabel, cursorLabel, hintLabel }:
         const middle = box.left + box.width / 2;
         rects.forEach((rect, i) => {
           const t = (rect.left + rect.width / 2 - middle) / (box.width / 2 + rect.width / 2);
-          cells[i].style.setProperty("--col-drift", (-Math.max(-1, Math.min(1, t))).toFixed(3));
+          const value = (-Math.max(-1, Math.min(1, t))).toFixed(3);
+          if (value === drift[i]) return;
+          drift[i] = value;
+          cells[i].style.setProperty("--col-drift", value);
         });
       }
       if (!canLight) return light(null);
@@ -184,9 +192,14 @@ export function ColonnadeArcade({ items, exploreLabel, cursorLabel, hintLabel }:
       const cell = target.closest<HTMLElement>(".colonnade-cell");
       const i = cell ? cells.indexOf(cell) : -1;
       focused = i >= 0 && target.matches(":focus-visible") ? i : null;
-      // The browser leaves a half-visible arch where it is: bring the focused one fully into the row.
-      if (cell && focused !== null && !arcadeQuery.matches) {
-        cell.scrollIntoView({ block: "nearest", inline: "start", behavior: reduceQuery.matches ? "auto" : "smooth" });
+      if (cell && focused !== null) {
+        if (arcadeQuery.matches) {
+          // The arch keyboard focus opened stays open when focus moves on.
+          if (!reduceQuery.matches) rest(cell);
+        } else {
+          // The browser leaves a half-visible arch where it is: bring the focused one fully into the row.
+          cell.scrollIntoView({ block: "nearest", inline: "start", behavior: reduceQuery.matches ? "auto" : "smooth" });
+        }
       }
       schedule();
     };
@@ -195,21 +208,40 @@ export function ColonnadeArcade({ items, exploreLabel, cursorLabel, hintLabel }:
       focused = null;
       schedule();
     };
+    // Arcade: the arch the pointer last rested on stays open after the pointer leaves the row.
+    const onPointerOver = (event: PointerEvent) => {
+      if (event.pointerType === "touch" || !arcadeQuery.matches || reduceQuery.matches) return;
+      const cell = (event.target as Element).closest<HTMLElement>(".colonnade-cell");
+      if (cell) rest(cell);
+    };
 
-    stage.setAttribute("data-armed", "");
+    // Arm the entrance only while the colonnade is still off screen: if it is already in view when the
+    // page hydrates (a slow phone, a restored scroll position), the visitor is looking at it, and hiding
+    // it to play the rise would read as a flicker.
+    const stageBox = stage.getBoundingClientRect();
+    const armed = stageBox.top >= window.innerHeight || stageBox.bottom <= 0;
+    if (armed) stage.setAttribute("data-armed", "");
     measure();
     update();
     const stopInView = inView(
       stage,
       () => {
         stage.setAttribute("data-in", "");
-        // Reduced motion: nothing rises, so there is nothing to wait for.
+        // Reduced motion: nothing rises, so there is nothing to wait for; nor when the row never armed.
         lightTimer = setTimeout(
           () => {
             canLight = true;
+            // Arcade: the first arch of each row opens by itself (unless the pointer chose one already),
+            // so the colonnade shows what it does before anyone hovers it. Not under reduced motion.
+            if (!reduceQuery.matches) {
+              rows.forEach((row) => {
+                const first = row.firstElementChild;
+                if (first instanceof HTMLElement && !row.querySelector(":scope > [data-rest]")) rest(first);
+              });
+            }
             schedule();
           },
-          reduceQuery.matches ? 0 : LIGHT_AFTER,
+          reduceQuery.matches ? 0 : armed ? LIGHT_AFTER : LIGHT_UNARMED,
         );
       },
       { amount: 0.2 },
@@ -217,6 +249,7 @@ export function ColonnadeArcade({ items, exploreLabel, cursorLabel, hintLabel }:
     scroller.addEventListener("scroll", schedule, { passive: true });
     scroller.addEventListener("focusin", onFocusIn);
     scroller.addEventListener("focusout", onFocusOut);
+    scroller.addEventListener("pointerover", onPointerOver);
     arcadeQuery.addEventListener("change", remeasure);
     const ro = new ResizeObserver(remeasure);
     ro.observe(scroller);
@@ -227,6 +260,7 @@ export function ColonnadeArcade({ items, exploreLabel, cursorLabel, hintLabel }:
       scroller.removeEventListener("scroll", schedule);
       scroller.removeEventListener("focusin", onFocusIn);
       scroller.removeEventListener("focusout", onFocusOut);
+      scroller.removeEventListener("pointerover", onPointerOver);
       arcadeQuery.removeEventListener("change", remeasure);
       ro.disconnect();
     };
@@ -236,38 +270,27 @@ export function ColonnadeArcade({ items, exploreLabel, cursorLabel, hintLabel }:
   let index = 0;
 
   return (
-    <div
-      ref={stageRef}
-      className="colonnade-stage"
-      data-rows={rows.length}
-      style={{ "--col-arch": ARCH_MASK } as CSSProperties}
-    >
+    <div ref={stageRef} className="colonnade-stage" data-rows={rows.length}>
       <div ref={scrollerRef} className="colonnade-scroller">
         {rows.map((row, r) => {
           const open = openFactor(row.length);
           const rowStyle = {
             "--col-n": row.length,
-            "--col-open": open,
-            // Share of the row the open arch takes: sizes its caption up front, so the text never reflows
-            // while the arch widens.
+            // Share of the row the open arch's slot takes (colonnade.css derives every width from it).
             "--col-k": (open / (row.length - 1 + open)).toFixed(4),
           } as CSSProperties;
           return (
             <ul key={r} role="list" className="colonnade-row" style={rowStyle}>
-              {row.map((item) => {
-                const i = index++;
-                const delay = arcade ? 0.12 + i * 0.08 : i < 3 ? 0.1 + i * 0.1 : 0.05;
-                return (
-                  <ColonnadeArch
-                    key={item.id}
-                    item={item}
-                    index={i}
-                    delay={delay}
-                    exploreLabel={exploreLabel}
-                    cursorLabel={cursorLabel}
-                  />
-                );
-              })}
+              {row.map((item, j) => (
+                <ColonnadeArch
+                  key={item.id}
+                  item={item}
+                  index={index++}
+                  slot={j}
+                  exploreLabel={exploreLabel}
+                  cursorLabel={cursorLabel}
+                />
+              ))}
             </ul>
           );
         })}
@@ -291,85 +314,92 @@ export function ColonnadeArcade({ items, exploreLabel, cursorLabel, hintLabel }:
 function ColonnadeArch({
   item,
   index,
-  delay,
+  slot,
   exploreLabel,
   cursorLabel,
 }: {
   item: ColonnadeItem;
+  /** Position in the whole colonnade (entrance order). */
   index: number;
-  delay: number;
+  /** Position within its row (the arcade's geometry). */
+  slot: number;
   exploreLabel: string;
   cursorLabel: string;
 }) {
-  const overlay = (
-    <>
-      <span aria-hidden="true" className="colonnade-veil" />
-      <span aria-hidden="true" className="colonnade-shade" />
-      <span aria-hidden="true" className="colonnade-foot" />
-      <span aria-hidden="true" className="colonnade-glow" />
-      {/* Idle desktop label: the name set vertically, like the spine of a book. */}
-      <span aria-hidden="true" className="colonnade-spine">
-        <span className="colonnade-spine-name">{item.name}</span>
-        <span className="colonnade-spine-count">{item.count}</span>
-      </span>
-      <div className="colonnade-caption">
-        <span className="colonnade-count">{item.count}</span>
-        <h3 className="colonnade-name display">{item.name}</h3>
-        <span className="colonnade-explore">
-          {exploreLabel}
-          <span aria-hidden="true" className="colonnade-explore-line" />
-        </span>
-      </div>
-    </>
-  );
+  const id = useId();
+  const nameId = `${id}-name`;
+  const countId = `${id}-count`;
 
   return (
-    <li className="colonnade-cell" style={{ "--i": index } as CSSProperties}>
-      <Link href={item.href} className="colonnade-arch" data-cursor-label={cursorLabel}>
+    <li className="colonnade-cell" style={{ "--i": index, "--col-j": slot } as CSSProperties}>
+      {/* Named "Rings, 4 pieces": the destination first, then what it holds. */}
+      <Link
+        href={item.href}
+        className="colonnade-arch"
+        aria-labelledby={`${nameId} ${countId}`}
+        data-cursor-label={cursorLabel}
+      >
         <div className="colonnade-rise" data-reveal="">
-          {item.cover ? (
-            <ArchImage
-              src={item.cover.url}
-              alt={item.cover.alt}
-              sizes={sizesFor(item.cover.ratio)}
-              quality={80}
-              className="colonnade-frame"
-              windowClassName="colonnade-window"
-              outlineClassName="colonnade-outline"
-              delay={delay}
-              amount={0.1}
-            >
-              {overlay}
-            </ArchImage>
-          ) : (
-            <ArchFrame
-              className="colonnade-frame"
-              windowClassName="colonnade-window"
-              outlineClassName="colonnade-outline"
-              delay={delay}
-              amount={0.1}
-              overlay={overlay}
-            >
-              <span className="colonnade-mark">
-                <BrandMark />
+          {/* The arch: as wide as the open arch, its visible shape clipped by colonnade.css. */}
+          <div className="colonnade-frame">
+            <div className="colonnade-window">
+              <div className="colonnade-media">
+                {item.cover ? (
+                  <Image src={item.cover.url} alt="" fill sizes={sizesFor(item.cover.ratio)} quality={80} className="object-cover" />
+                ) : (
+                  <span className="colonnade-mark">
+                    <BrandMark />
+                  </span>
+                )}
+              </div>
+              <span aria-hidden="true" className="colonnade-veil" />
+              <span aria-hidden="true" className="colonnade-shade" />
+              <span aria-hidden="true" className="colonnade-foot" />
+              <span aria-hidden="true" className="colonnade-glow" />
+              {/* Closed desktop label: the name set vertically, like the spine of a book. */}
+              <span aria-hidden="true" className="colonnade-spine">
+                <span className="colonnade-spine-name">{item.name}</span>
+                <span className="colonnade-spine-count">{item.count}</span>
               </span>
-            </ArchFrame>
-          )}
-          {/* Gilded line that draws from both feet to the apex when the arch opens. */}
-          <span aria-hidden="true" className="colonnade-ring">
-            <span className="colonnade-tip">
-              <span className="colonnade-tip-light" />
+              <div className="colonnade-caption">
+                <span id={countId} className="colonnade-count">
+                  {item.count}
+                </span>
+                <h3 id={nameId} className="colonnade-name display">
+                  {item.name}
+                </h3>
+                <span className="colonnade-explore">
+                  {exploreLabel}
+                  <span aria-hidden="true" className="colonnade-explore-line" />
+                </span>
+              </div>
+            </div>
+            {/* The arch's hairline, drawn from both feet to the apex as the arch rises. */}
+            <span aria-hidden="true" className="colonnade-line">
+              <span className="colonnade-band" />
             </span>
-          </span>
-          <span aria-hidden="true" className="colonnade-ring colonnade-bloom">
-            <span className="colonnade-tip">
-              <span className="colonnade-tip-light" />
+            {/* Gilded line that climbs from both feet to the apex when the arch opens, and its bloom. */}
+            <span aria-hidden="true" className="colonnade-ring">
+              <span className="colonnade-band">
+                <span className="colonnade-tip">
+                  <span className="colonnade-tip-light" />
+                </span>
+              </span>
             </span>
-          </span>
-          {/* Keyboard focus: a second arch line outside the first, like a mihrab niche. */}
-          <span aria-hidden="true" className="colonnade-focus" />
-          {/* Light spilling from the open arch onto the floor. */}
-          <span aria-hidden="true" className="colonnade-floor" />
+            <span aria-hidden="true" className="colonnade-ring colonnade-bloom">
+              <span className="colonnade-band">
+                <span className="colonnade-tip">
+                  <span className="colonnade-tip-light" />
+                </span>
+              </span>
+            </span>
+            {/* Keyboard focus: a second arch line outside the first, like a mihrab niche. */}
+            <span aria-hidden="true" className="colonnade-focus colonnade-band" />
+            {/* Light spilling from the open arch onto the floor. */}
+            <span aria-hidden="true" className="colonnade-floor" />
+          </div>
+          {/* Arcade: the pointer's target — the arch's current slot, so neighbours abut with no dead gap. */}
+          <span aria-hidden="true" className="colonnade-hit" />
         </div>
       </Link>
     </li>

@@ -20,7 +20,8 @@ export default async function SiteLayout({ children, params }: LayoutProps<"/[lo
 
   return (
     <SmoothScroll>
-      <div className="flex min-h-dvh flex-col">
+      {/* data-site: the public site's shell; globals.css gives it the Ruqaa display face (the dashboard keeps a plain one). */}
+      <div className="flex min-h-dvh flex-col" data-site="">
         <PageLoaderBoot />
         <PageLoader />
         <a

@@ -68,27 +68,31 @@
   .chrome-mark.is-compact {
     scale: 0.84;
   }
-  .chrome-mark::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    -webkit-mask: url("/brand/logo.png") center / contain no-repeat;
-    mask: url("/brand/logo.png") center / contain no-repeat;
-    background: linear-gradient(105deg, transparent 38%, rgb(255 246 220 / 0.95) 50%, transparent 62%) 100% 0 / 320% 100%
-      no-repeat;
-    opacity: 0;
-    transition:
-      background-position 0s linear 0.6s,
-      opacity 0.4s var(--ease-luxe);
-  }
-  .chrome-logo:hover .chrome-mark::after,
-  .chrome-logo:focus-visible .chrome-mark::after {
-    background-position: 0% 0;
-    opacity: 1;
-    transition:
-      background-position 1.2s var(--ease-pour),
-      opacity 0.2s var(--ease-luxe);
+  /* The sweep is masked by a 7 KB silhouette of the emblem (public/brand/logo-mask-160.webp), only
+     on devices that hover, so phones never fetch it. */
+  @media (hover: hover) {
+    .chrome-mark::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      -webkit-mask: url("/brand/logo-mask-160.webp") center / contain no-repeat;
+      mask: url("/brand/logo-mask-160.webp") center / contain no-repeat;
+      background: linear-gradient(105deg, transparent 38%, rgb(255 246 220 / 0.95) 50%, transparent 62%) 100% 0 / 320%
+        100% no-repeat;
+      opacity: 0;
+      transition:
+        background-position 0s linear 0.6s,
+        opacity 0.4s var(--ease-luxe);
+    }
+    .chrome-logo:hover .chrome-mark::after,
+    .chrome-logo:focus-visible .chrome-mark::after {
+      background-position: 0% 0;
+      opacity: 1;
+      transition:
+        background-position 1.2s var(--ease-pour),
+        opacity 0.2s var(--ease-luxe);
+    }
   }
 
   /* Navigation: sentence case; the current page is marked by a molten drop that glides between links. */
@@ -217,6 +221,13 @@
     color: var(--chrome-fg, var(--color-ivory));
     transition: border-color 0.45s var(--ease-luxe);
   }
+  /* A 44 px tall hit area around the 36 px pill (touch guideline), without changing how it looks. */
+  .chrome-lang::before {
+    content: "";
+    position: absolute;
+    inset-block: -5px;
+    inset-inline: 0;
+  }
   .chrome-lang:hover,
   .chrome-lang:focus-visible {
     border-color: color-mix(in oklab, var(--color-gold) 80%, transparent);
@@ -286,6 +297,13 @@
     transition:
       color 0.45s var(--ease-luxe),
       opacity 0.3s;
+  }
+  /* 44 px hit area around the 40 px button. */
+  .chrome-theme::before {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
   }
   .chrome-theme:hover,
   .chrome-theme:focus-visible {
@@ -450,6 +468,85 @@
     background-color: var(--color-ink-2);
     border-top: 1px solid color-mix(in oklab, var(--color-line) 70%, transparent);
   }
+  /* Layout. Full finale: the invitation (heading, WhatsApp, phone) | links | address and follow.
+     Compact finale (data-compact: home, about, contact already end on their own calls to action):
+     no invitation; the links run as one line of display type, the address and follow beside them. */
+  .chrome-footer__head {
+    padding-top: 5rem;
+  }
+  .chrome-footer__grid {
+    display: grid;
+    column-gap: 2.5rem;
+    row-gap: 3.5rem;
+  }
+  .chrome-footer__visit {
+    display: flex;
+    flex-direction: column;
+    gap: 2.5rem;
+  }
+  @media (min-width: 40rem) {
+    .chrome-footer__head {
+      padding-top: 7rem;
+    }
+  }
+  @media (min-width: 64rem) {
+    .chrome-footer__head {
+      padding-top: 8rem;
+    }
+    .chrome-footer__grid {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+    .chrome-footer__invite {
+      grid-column: span 6 / span 6;
+    }
+    .chrome-footer__explore {
+      grid-column: 8 / span 2;
+    }
+    .chrome-footer__visit {
+      grid-column: span 3 / span 3;
+    }
+  }
+
+  .chrome-footer[data-compact] .chrome-footer__invite {
+    display: none;
+  }
+  .chrome-footer[data-compact] .chrome-footer__head {
+    padding-top: 3.75rem;
+  }
+  .chrome-footer[data-compact] .chrome-footer__grid {
+    row-gap: 2.75rem;
+  }
+  .chrome-footer[data-compact] .chrome-footer__links {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 2.25rem;
+  }
+  @media (min-width: 40rem) {
+    .chrome-footer[data-compact] .chrome-footer__head {
+      padding-top: 5rem;
+    }
+    .chrome-footer[data-compact] .chrome-footer__links {
+      column-gap: 2.75rem;
+    }
+    .chrome-footer[data-compact] .chrome-footer__visit {
+      flex-direction: row;
+      flex-wrap: wrap;
+      column-gap: 4rem;
+    }
+  }
+  @media (min-width: 64rem) {
+    .chrome-footer[data-compact] .chrome-footer__head {
+      padding-top: 6rem;
+    }
+    .chrome-footer[data-compact] .chrome-footer__explore {
+      grid-column: 1 / span 7;
+    }
+    .chrome-footer[data-compact] .chrome-footer__visit {
+      grid-column: 8 / span 5;
+      column-gap: 3rem;
+    }
+  }
+
   /* Warm light falling from above the invitation. */
   .chrome-footer__glow {
     background: radial-gradient(44rem 24rem at 16% 0%, color-mix(in oklab, var(--color-gold) 11%, transparent), transparent 70%);
@@ -558,7 +655,9 @@
   .chrome-footer__top:hover .chrome-footer__top-icon svg {
     animation: chrome-rise-through 0.7s var(--ease-luxe);
   }
-  body[data-chrome-focus]:focus {
+  /* Reading start points that receive focus from script (after back to top, and the new page's
+     heading after a client navigation): not controls, so no focus ring. */
+  [data-chrome-focus]:focus {
     outline: none;
   }
 
@@ -688,30 +787,47 @@
     }
   }
 
-  /* Niche motif (no photograph): three nested pointed arches at the end side, their feet fading
-     out toward the bottom of the header. Phones: a small hallmark in the top corner, above the
-     eyebrow's line and clear of the title (the eyebrow is start-aligned and short). */
+  /* Niche motif (no photograph of the page's own): three nested pointed arches at the end side, the
+     innermost opening onto the house's photographs, their feet fading out toward the bottom of the
+     header. Phones (under 40rem) do not show it: a corner-sized niche read as a stray outline, and
+     the title owns the screen there (a soft light stands in, .chrome-ph-glow--phone). */
   .chrome-ph-motif {
-    top: 4.5rem;
-    inset-inline-end: 1.25rem;
-    width: 4.75rem;
+    display: none;
     aspect-ratio: 3 / 4;
-    -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent);
-    mask-image: linear-gradient(to bottom, #000 62%, transparent);
   }
   @media (min-width: 40rem) {
     .chrome-ph-motif {
+      display: block;
+      container-type: inline-size;
       top: 6.5rem;
       inset-inline-end: 4%;
       width: min(26rem, 40vw);
+      /* Never past the header's foot (a short header, e.g. the catalogue's, would cut the photograph
+         off at the filter bar): the niche gets shorter, its fade stays inside. */
+      max-height: calc(100% - 6.5rem);
       -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent 80%);
       mask-image: linear-gradient(to bottom, #000 40%, transparent 80%);
+    }
+    /* With photographs the niche fades later, so the photograph reads before it dissolves. */
+    .chrome-ph-motif--photo {
+      -webkit-mask-image: linear-gradient(to bottom, #000 52%, transparent 88%);
+      mask-image: linear-gradient(to bottom, #000 52%, transparent 88%);
+    }
+    .chrome-ph-glow--phone {
+      display: none;
+    }
+    /* The title and intro keep clear of the niche (it starts at about 56% of the width here). */
+    .chrome-ph-text {
+      max-width: min(48rem, calc(56vw - 5.5rem));
     }
   }
   @media (min-width: 64rem) {
     .chrome-ph-motif {
       inset-inline-end: 7%;
       width: min(28rem, 31vw);
+    }
+    .chrome-ph-text {
+      max-width: min(48rem, calc(62vw - 5.5rem));
     }
   }
   .chrome-ph-niche {
@@ -721,18 +837,43 @@
   .chrome-ph-niche--outer {
     inset: 0;
   }
-  /* Each step in: 7% of the width at the sides, a little more at the pointed apex so the gap reads even. */
+  /* Each step in: 7% of the width at the sides, a little more at the pointed apex so the gap reads even
+     (in width units, so a niche shortened by its header keeps the same steps). */
   .chrome-ph-niche--mid {
     inset-inline: 7%;
     top: 5.8%;
+    top: 7.73cqi;
   }
   .chrome-ph-niche--inner {
     inset-inline: 14%;
     top: 11.6%;
+    top: 15.47cqi;
   }
-  @media (prefers-reduced-motion: reduce) {
-    .chrome-ph-niche {
-      transform: none !important;
+  /* Depth on scroll: while the niche passes the top of the screen (its view timeline's exit-crossing
+     range, the old "start start" → "end start"), the middle arch sinks 7% and the inner one 15% of
+     their own heights, and the light in it dims. CSS scroll-driven, so it runs on the compositor;
+     browsers without view timelines keep the niche still. Reduced motion: still. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .chrome-ph-motif {
+        view-timeline: --chrome-niche block;
+      }
+      .chrome-ph-niche--mid,
+      .chrome-ph-niche--inner,
+      .chrome-ph-motif__light {
+        animation: chrome-niche-deepen linear both;
+        animation-timeline: --chrome-niche;
+        animation-range: exit-crossing 0% exit-crossing 100%;
+      }
+      .chrome-ph-niche--mid {
+        --chrome-depth: 7%;
+      }
+      .chrome-ph-niche--inner {
+        --chrome-depth: 15%;
+      }
+      .chrome-ph-motif__light {
+        animation-name: chrome-niche-dim;
+      }
     }
   }
   .chrome-ph-niche__line--outer {
@@ -755,6 +896,56 @@
   }
   .chrome-ph-motif__window {
     --arch-fill: transparent;
+  }
+  .chrome-ph-motif__window--photo {
+    --arch-fill: color-mix(in oklab, var(--color-ink-2) 80%, var(--color-gold) 6%);
+  }
+  /* Photographs after the first wait below the foot of the arch; once the niche has opened
+     (data-play) each rises in turn, a few seconds apart, settling from a slight zoom with a line of
+     light on its rising edge, and the sequence rests on the last one. */
+  .chrome-ph-photo:not(:first-child) {
+    clip-path: inset(100% 0 0 0);
+  }
+  .chrome-ph-edge {
+    opacity: 0;
+    translate: 0 100%;
+    background: linear-gradient(
+      to bottom,
+      rgb(255 241 207 / 0.95) 0,
+      rgb(242 213 151 / 0.5) 1.5px,
+      rgb(242 213 151 / 0.14) 8px,
+      transparent 3.5rem
+    );
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .chrome-ph-motif {
+      --chrome-niche-first: 3.4s;
+      --chrome-niche-step: 3.8s;
+    }
+    .chrome-ph-motif[data-play] .chrome-ph-photo:not(:first-child) {
+      animation: chrome-niche-unveil 1.6s var(--ease-pour)
+        calc(var(--chrome-niche-first) + (var(--chrome-i) - 1) * var(--chrome-niche-step)) both;
+    }
+    .chrome-ph-motif[data-play] .chrome-ph-photo:not(:first-child) .chrome-ph-photo__img {
+      animation: chrome-niche-settle 3.2s var(--ease-luxe)
+        calc(var(--chrome-niche-first) + (var(--chrome-i) - 1) * var(--chrome-niche-step)) both;
+    }
+    .chrome-ph-motif[data-play] .chrome-ph-edge {
+      animation: chrome-niche-edge 1.6s var(--ease-pour)
+        calc(var(--chrome-niche-first) + (var(--chrome-i) - 1) * var(--chrome-niche-step)) both;
+    }
+    .chrome-ph-motif[data-paused] :is(.chrome-ph-photo, .chrome-ph-photo__img, .chrome-ph-edge) {
+      animation-play-state: paused;
+    }
+  }
+  /* The photographs sit a little darker than the page's own, so the niche reads as depth. */
+  .chrome-ph-motif__veil {
+    background:
+      linear-gradient(to bottom, rgb(14 7 12 / 0.32), transparent 30%),
+      linear-gradient(to top, rgb(14 7 12 / 0.4), transparent 45%);
+  }
+  html.light .chrome-ph-motif__veil {
+    background: linear-gradient(to bottom, rgb(28 22 19 / 0.18), transparent 35%);
   }
   /* Light falling into the niche from its apex: brightest at the top, gone by mid-height. */
   .chrome-ph-motif__light {
@@ -780,6 +971,57 @@
   }
   .chrome-ph-arch__veil {
     background: linear-gradient(to top, rgb(14 7 12 / 0.28), transparent 35%);
+  }
+}
+
+@keyframes chrome-niche-deepen {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 0 var(--chrome-depth, 0%);
+  }
+}
+
+@keyframes chrome-niche-dim {
+  from {
+    opacity: 1;
+  }
+  80%,
+  to {
+    opacity: 0.3;
+  }
+}
+
+@keyframes chrome-niche-unveil {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes chrome-niche-settle {
+  from {
+    scale: 1.12;
+  }
+  to {
+    scale: 1;
+  }
+}
+
+@keyframes chrome-niche-edge {
+  0% {
+    opacity: 1;
+    translate: 0 100%;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 0;
   }
 }
 

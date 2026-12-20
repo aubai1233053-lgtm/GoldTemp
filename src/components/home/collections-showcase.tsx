@@ -47,12 +47,9 @@ export function CollectionsShowcase({
       href: `/${locale}/collections/${collection.slug}`,
       name,
       count: plural(locale, collection.itemCount, t.collections.count),
+      // The cover is decorative inside the link (named by the collection's name and count), so no alt.
       cover: cover
-        ? {
-            url: cover.url,
-            alt: pick(locale, cover.altAr, cover.altEn) || name,
-            ratio: cover.width > 0 && cover.height > 0 ? cover.width / cover.height : 1.4,
-          }
+        ? { url: cover.url, ratio: cover.width > 0 && cover.height > 0 ? cover.width / cover.height : 1.4 }
         : null,
     };
   });

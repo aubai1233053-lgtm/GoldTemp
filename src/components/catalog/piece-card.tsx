@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { PieceCardArch } from "@/components/catalog/piece-card-arch";
@@ -31,6 +32,14 @@ type PieceCardProps = {
   entrance?: "reveal" | "arrive";
   /** While set, one band of light runs round the arch — again each time the value changes. */
   gild?: number;
+  /**
+   * "card" (default): the arch with a short label under it. "feature": the lead of a small collection —
+   * a larger arch with its label set beside it (below it on phones), the whole description and a
+   * call to read more (`ctaLabel`). Layout in catalog.css ("The lead").
+   */
+  layout?: "card" | "feature";
+  /** Words of the feature's call to read more (e.g. "View details"); feature layout only. */
+  ctaLabel?: string;
 };
 
 /**
@@ -51,6 +60,8 @@ export function PieceCard({
   viewLabel,
   entrance,
   gild,
+  layout = "card",
+  ctaLabel,
 }: PieceCardProps) {
   const image = piece.images[0];
   const title = pick(locale, piece.titleAr, piece.titleEn);
@@ -58,27 +69,35 @@ export function PieceCard({
   const description = pick(locale, piece.descriptionAr, piece.descriptionEn);
   const alt = image ? pick(locale, image.altAr, image.altEn) || title : title;
   const revealDelay = delay ?? (typeof index === "number" ? (index % 3) * 0.12 : 0);
+  const feature = layout === "feature";
+
+  const arch = (
+    <PieceCardArch
+      slug={piece.slug}
+      src={image?.url ?? null}
+      alt={alt}
+      sizes={sizes}
+      eager={eager}
+      delay={revealDelay}
+      entrance={entrance}
+      gildKey={gild}
+    />
+  );
 
   return (
-    <article className={cn("piece-card", className)} style={{ "--pc-delay": `${revealDelay}s` } as CSSProperties}>
+    <article
+      className={cn("piece-card", feature && "piece-card--feature", className)}
+      style={{ "--pc-delay": `${revealDelay}s` } as CSSProperties}
+    >
       <Link
         href={`/${locale}/jewelry/${piece.slug}`}
-        className="pc-link group block"
+        className={cn("pc-link group", feature ? "pc-feature" : "block")}
         aria-label={title}
         data-cursor="view"
         data-cursor-label={viewLabel ?? COPY[locale].view}
       >
-        <PieceCardArch
-          slug={piece.slug}
-          src={image?.url ?? null}
-          alt={alt}
-          sizes={sizes}
-          eager={eager}
-          delay={revealDelay}
-          entrance={entrance}
-          gildKey={gild}
-        />
-        <div className="pc-caption" data-reveal="">
+        {feature ? <div className="pc-feature-media">{arch}</div> : arch}
+        <div className={cn("pc-caption", feature && "pc-feature-caption")} data-reveal="">
           {(category || piece.referenceNumber) && (
             <div className="pc-meta">
               {category && <p className="pc-collection">{category}</p>}
@@ -92,6 +111,12 @@ export function PieceCard({
           )}
           <h3 className="pc-title">{title}</h3>
           {showDescription && description && <p className="pc-desc">{description}</p>}
+          {feature && ctaLabel && (
+            <span aria-hidden="true" className="pc-cta">
+              {ctaLabel}
+              <ArrowRight className="size-4 rtl:-scale-x-100" strokeWidth={1.4} />
+            </span>
+          )}
         </div>
       </Link>
     </article>

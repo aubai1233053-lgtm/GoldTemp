@@ -1,231 +1,132 @@
 /* featured — owner: featured. "Selected pieces" on the homepage (src/components/home/featured-*.tsx).
-   A pinned stage where a row of tall pointed arches glides sideways as the page scrolls, past a lamp:
-   the piece under the lamp is lit (brighter line, no veil, warm light on the wall behind it), the
-   counter rolls to its number and the molten head of the progress line sits right under it.
 
-   Sizes live in custom properties on the section so CSS can estimate the scroll runway before any
-   JavaScript runs (no layout shift on hydration); the component then sets the exact pixel value:
-     --fs-n         number of pieces (inline style)
-     --fs-travel    how far the strip moves, px (set by JS; CSS estimate until then)
-   The runway is a real element after the stage (.fs-runway), so the section's height is plain flow
-   (heading + pinned screen + runway) and never depends on JavaScript measuring the heading. */
+   The vitrine: a pinned screen where the page's scroll brings the pieces, one at a time, into a large lit
+   niche at the start of the row. The others wait in line beside it, half size, on the same baseline, like
+   pieces in a jeweller's case. They recede under a veil and leave the light toward the start edge. The
+   name of the piece in the light is set large above the queue and changes with the counter. On touch
+   screens a sideways swipe also moves the line.
+
+   Three layouts share one markup:
+     - vitrine (VITRINE media below, scripts running, motion allowed, viewport taller than 33rem): pinned
+       screen; every card is placed with one transform written by featured-scroll.tsx. Until scripts
+       take over (data-fs-live), the same first state is drawn here from --k, so nothing moves on
+       hydration.
+     - flat (no JavaScript, or a short viewport: landscape phones, 200% zoom): a native horizontal row
+       that scrolls and snaps, every piece with its caption; no pin.
+     - still (prefers-reduced-motion): a grid, every piece with its caption; nothing moves.
+
+   Sizes (on .fs-section; the unitless ratios are read back by the script, keep them unitless):
+     --fs-w      width of the piece in the light (every card is laid out at this size, so it is sharp there)
+     --fs-h      its height (--fs-w / --fs-ratio)
+     --fs-small  scale of the pieces waiting in line
+     --fs-g1     gap between the lit piece and the queue (× --fs-w)
+     --fs-g2     gap between two pieces in the queue (× --fs-w)
+     --fs-step   scroll distance from one piece to the next
+     --fs-edge   the .shell's inline edge (resolves against the element using it: the full-width row) */
 
 @layer components {
   .fs-section {
     --fs-pad: 1.25rem; /* the .shell's inline padding at this size */
-    --fs-gap: 1rem;
-    --fs-ratio: 0.62; /* arch width ÷ height: a tall niche */
-    --fs-card: min(75vw, max(11rem, (100svh - 16.5rem) * var(--fs-ratio)));
-    --fs-rhythm: 1.25rem; /* every other piece sits this much lower */
-    --fs-hold: max(8svh, 4.5rem); /* a beat on the last piece before the page moves on */
-    --fs-edge: max(var(--fs-pad), (100vw - 92rem) / 2 + var(--fs-pad));
-    --fs-travel-estimate: max(
-      0px,
-      var(--fs-n, 1) * var(--fs-card) + (var(--fs-n, 1) - 1) * var(--fs-gap) + 2 * var(--fs-edge) - 100vw
-    );
+    --fs-edge: max(var(--fs-pad), (100% - 92rem) / 2 + var(--fs-pad));
+    --fs-ratio: 0.62; /* arch width ÷ height: a tall niche (FEATURED_RATIO in featured-card.tsx) */
+    --fs-small: 0.5;
+    --fs-g1: 0.12;
+    --fs-g2: 0.07;
+    --fs-dir: 1;
     position: relative;
+    padding-bottom: 4.5rem;
   }
-  /* The scroll distance the pinned screen stays for: the strip's travel plus a beat on the last piece. */
-  .fs-runway {
-    height: calc(var(--fs-travel, var(--fs-travel-estimate)) + var(--fs-hold));
-    pointer-events: none;
+  [dir="rtl"] .fs-section {
+    --fs-dir: -1;
   }
   @media (min-width: 40rem) {
     .fs-section {
       --fs-pad: 2rem;
-      --fs-gap: 1.5rem;
-      --fs-card: min(46vw, max(12rem, (100svh - 18rem) * var(--fs-ratio)));
-      --fs-rhythm: 2rem;
     }
   }
   @media (min-width: 64rem) {
     .fs-section {
       --fs-pad: 3.5rem;
-      --fs-gap: clamp(2rem, 3.2vw, 3.75rem);
-      --fs-card: clamp(11rem, (100svh - 26rem) * var(--fs-ratio), 24rem);
-      --fs-rhythm: 2.75rem;
-    }
-  }
-  @media (min-width: 112rem) {
-    .fs-section {
-      --fs-card: clamp(11rem, (100svh - 26.5rem) * var(--fs-ratio), 28rem);
+      padding-bottom: 6rem;
     }
   }
 
-  /* ---- Stage ----------------------------------------------------------------------------------- */
-  /* Phones/tablets: the stage box dissolves (display: contents), so the heading scrolls by in the flow
-     and the 100svh body pins on its own. Desktop: one pinned 100svh screen, heading included. */
-  .fs-stage {
-    display: contents;
-  }
+  /* ---- Flat (also the base): a native row ------------------------------------------------------ */
   .fs-body {
-    position: sticky;
-    top: 0;
-    display: flex;
-    flex-direction: column;
-    height: 100svh;
-    padding-top: 4rem; /* clears the fixed header */
+    padding-top: 2.25rem;
   }
-  @media (min-width: 64rem) {
-    .fs-stage {
-      position: sticky;
-      top: 0;
-      display: flex;
-      flex-direction: column;
-      height: 100svh;
-    }
-    .fs-body {
-      position: relative;
-      top: auto;
-      flex: 1 1 0;
-      min-height: 0;
-      height: auto;
-      padding-top: 1rem; /* air between the heading and the tallest arches */
-    }
-  }
-
   .fs-viewport {
     position: relative;
-    display: flex;
-    flex: 1 1 0;
-    min-height: 0;
-    align-items: center;
-    /* clip, not hidden: the strip can never be scrolled by the browser (focus, find-in-page), only moved. */
-    overflow-x: clip;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: var(--fs-edge);
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--color-gold) 45%, transparent) transparent;
+  }
+  .fs-scene,
+  .fs-box {
+    display: contents;
   }
   .fs-track {
     position: relative;
     display: flex;
     align-items: flex-start;
-    gap: var(--fs-gap);
+    gap: 1.25rem;
     width: max-content;
     margin: 0;
-    padding: 0 max(var(--fs-pad), (100% - 92rem) / 2 + var(--fs-pad)) var(--fs-rhythm);
+    padding: 0.5rem var(--fs-edge) 1.25rem;
     list-style: none;
   }
-
-  /* The lamp: warm light on the wall behind the piece in focus. A zero-size anchor that Motion places
-     (x, y: physical px) on the centre of the lit arch; it carries a wide wall wash and, closer in, a
-     blurred halo in the shape of the niche itself, so the arch seems to glow from within. */
-  .fs-lamp {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 0;
-    height: 0;
-    pointer-events: none;
-    will-change: transform, opacity;
-    --fs-arch-h: calc(var(--fs-card) / var(--fs-ratio));
-  }
-  .fs-lamp-wash {
-    position: absolute;
-    left: calc(var(--fs-card) * -1.4);
-    top: calc(var(--fs-arch-h) * -0.8);
-    width: calc(var(--fs-card) * 2.8);
-    height: calc(var(--fs-arch-h) * 1.6);
-    background: radial-gradient(
-      closest-side,
-      color-mix(in oklab, var(--color-gold) 14%, transparent),
-      color-mix(in oklab, var(--color-gold) 10%, transparent) 30%,
-      color-mix(in oklab, var(--color-gold) 5%, transparent) 60%,
-      color-mix(in oklab, var(--color-gold) 1.5%, transparent) 85%,
-      transparent
-    );
-  }
-  .fs-lamp-halo {
-    position: absolute;
-    left: calc(var(--fs-card) * -0.6);
-    top: calc(var(--fs-arch-h) * -0.54);
-    width: calc(var(--fs-card) * 1.2);
-    height: calc(var(--fs-arch-h) * 1.08);
-    filter: blur(calc(var(--fs-card) * 0.075));
-  }
-  .fs-lamp-halo > span {
-    position: absolute;
-    inset: 0;
-    /* Hottest at the crown, as if lit from above, fading down the jambs. */
-    background: linear-gradient(
-      to bottom,
-      color-mix(in oklab, var(--color-molten) 34%, transparent),
-      color-mix(in oklab, var(--color-gold) 20%, transparent) 38%,
-      color-mix(in oklab, var(--color-gold) 7%, transparent) 75%,
-      transparent
-    );
-  }
-  html.light .fs-lamp-wash {
-    background: radial-gradient(
-      closest-side,
-      color-mix(in oklab, var(--color-gold) 20%, transparent),
-      color-mix(in oklab, var(--color-gold) 14%, transparent) 30%,
-      color-mix(in oklab, var(--color-gold) 7%, transparent) 60%,
-      color-mix(in oklab, var(--color-gold) 2%, transparent) 85%,
-      transparent
-    );
-  }
-  html.light .fs-lamp-halo > span {
-    background: linear-gradient(
-      to bottom,
-      color-mix(in oklab, var(--color-gold) 42%, transparent),
-      color-mix(in oklab, var(--color-gold) 24%, transparent) 38%,
-      color-mix(in oklab, var(--color-gold) 8%, transparent) 75%,
-      transparent
-    );
-  }
-
-  /* ---- Cards ----------------------------------------------------------------------------------- */
   .fs-card {
     flex: none;
-    width: var(--fs-card);
+    width: clamp(8.5rem, (100svh - 10rem) * var(--fs-ratio), 15rem);
+    scroll-snap-align: start;
   }
-  .fs-card[data-odd] {
-    translate: 0 var(--fs-rhythm);
+  .fs-name,
+  .fs-lamp,
+  .fs-foot,
+  .fs-runway {
+    display: none;
   }
+
+  /* ---- Cards ------------------------------------------------------------------------------------ */
   .fs-link {
     display: block;
     outline-offset: 0.5rem;
-  }
-  /* Leans from its base with the strip's speed (skewX set by Motion). */
-  .fs-sway {
-    transform-origin: 50% 100%;
   }
   .fs-arch {
     --arch-fill: var(--color-ink-3);
     width: 100%;
   }
-  /* Photo layer, wider than the arch so it can drift inside it (window parallax). */
   .fs-media {
     position: absolute;
-    inset-block: 0;
-    inset-inline: -8%;
+    inset: 0;
   }
-  /* Out of the lamp's light (opacity set by Motion). */
+  /* Out of the light: a veil over the photo only, never over text (featured-scroll lights one card). */
   .fs-veil {
     position: absolute;
     inset: 0;
     background: var(--color-night);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.6s var(--ease-luxe);
+    transition: opacity 0.7s var(--ease-luxe);
   }
-  /* On pearl too, out of the light means in shade (a milky veil read as "disabled"): a lighter shadow. */
+  /* On pearl, out of the light means in shade (a milky veil read as "disabled"): a lighter shadow. */
   html.light .fs-veil {
     background: color-mix(in oklab, var(--color-on-gold) 48%, transparent);
   }
-  /* The niche's hairline brightens to molten under the lamp (--lit 0…1, set by Motion). */
   .fs-card .arch-outline-svg {
-    color: color-mix(
-      in oklab,
-      var(--color-molten) calc(var(--lit, 0) * 85%),
-      color-mix(in oklab, var(--color-gold) 58%, transparent)
-    );
-    transition: none;
+    color: color-mix(in oklab, var(--color-gold) 62%, transparent);
+    transition: color 0.7s var(--ease-luxe);
   }
   html.light .fs-card .arch-outline-svg {
-    color: color-mix(
-      in oklab,
-      var(--color-gold-dark) calc(var(--lit, 0) * 85%),
-      color-mix(in oklab, var(--color-gold) 60%, transparent)
-    );
+    color: color-mix(in oklab, var(--color-gold) 70%, var(--color-gold-dark));
+  }
+  /* Once the arch has drawn and opened, drop the reveal's blended light and glowing tip: they are
+     invisible from then on but would keep their compositing cost. */
+  .fs-card[data-settled] :is(.arch-gleam, .arch-outline-tip) {
+    display: none;
   }
 
   .fs-caption {
@@ -241,12 +142,6 @@
   .fs-caption-inner:not([data-shown]) {
     opacity: 0;
     transform: translateY(0.75rem);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .fs-caption-inner:not([data-shown]) {
-      opacity: 1;
-      transform: none;
-    }
   }
   .fs-caption .fs-collection {
     font-family: var(--font-sans);
@@ -265,29 +160,16 @@
   }
   /* Two classes: .display (globals.css) comes later in the cascade. */
   .fs-caption .fs-title {
-    margin-top: 0.4rem;
-    font-size: 1.45rem;
-    line-height: 1.08;
+    margin-top: 0.35rem;
+    font-size: 1.2rem;
+    line-height: 1.12;
     color: var(--color-ivory);
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
-    padding-bottom: 0.08em; /* descenders under the clamp */
+    padding-bottom: 0.08em; /* descenders */
     transition: color var(--dur-fast) var(--ease-luxe);
   }
   :lang(ar) .fs-caption .fs-title {
-    font-size: 1.55rem;
-    line-height: 1.45;
-  }
-  @media (min-width: 64rem) {
-    .fs-caption .fs-title {
-      font-size: clamp(1.4rem, 1.6vw, 1.85rem);
-    }
-    :lang(ar) .fs-caption .fs-title {
-      font-size: clamp(1.55rem, 1.8vw, 2rem);
-    }
+    font-size: 1.3rem;
+    line-height: 1.5;
   }
   /* A short gold rule under the title, drawn from the middle on hover / keyboard focus. */
   .fs-rule {
@@ -299,23 +181,17 @@
     transform: scaleX(0);
     transition: transform 0.7s var(--ease-luxe);
   }
-  .fs-link:focus-visible .fs-rule {
-    transform: scaleX(1);
-  }
-  /* The piece being looked at steps into full light, wherever the lamp is (beats Motion's inline opacity). */
-  .fs-link:focus-visible .fs-veil {
-    opacity: 0 !important;
-  }
-  .fs-link:focus-visible .fs-caption {
-    opacity: 1 !important;
-  }
-  .fs-link:focus-visible .arch-media {
-    scale: 1.06;
-  }
+
   /* Keyboard focus follows the niche instead of a box: the hairline doubles in weight and burns molten
-     (with a glow), the title gilds and its rule draws. Forced visible even mid-entrance. */
+     (with a glow), the photo steps out of the shade, the title gilds and its rule draws. */
   .fs-link:focus-visible {
     outline: none;
+  }
+  .fs-link:focus-visible .fs-veil {
+    opacity: 0;
+  }
+  .fs-link:focus-visible .arch-media {
+    scale: 1.05;
   }
   .fs-link:focus-visible .arch-outline {
     opacity: 1 !important;
@@ -335,6 +211,7 @@
   .fs-link:focus-visible .fs-rule {
     width: 3.5rem;
     height: 2px;
+    transform: scaleX(1);
   }
   /* Forced colours flatten the molten line and drop its glow: give focus back a plain outline there. */
   @media (forced-colors: active) {
@@ -348,16 +225,13 @@
       transition-duration: 1.6s;
     }
     .fs-link:hover .arch-media {
-      scale: 1.06;
+      scale: 1.05;
+    }
+    .fs-link:hover .fs-veil {
+      opacity: 0;
     }
     .fs-link:hover .fs-rule {
       transform: scaleX(1);
-    }
-    .fs-link:hover .fs-veil {
-      opacity: 0 !important;
-    }
-    .fs-link:hover .fs-caption {
-      opacity: 1 !important;
     }
     .fs-link:hover .fs-caption .fs-title {
       color: var(--color-gold-light);
@@ -374,7 +248,7 @@
   .fs-counter {
     display: flex;
     align-items: flex-end;
-    gap: 0.6rem;
+    gap: 0.55rem;
     font-family: var(--font-bodoni), "Didot", serif;
     font-variant-numeric: lining-nums tabular-nums;
     line-height: 1;
@@ -424,150 +298,31 @@
     color: var(--color-gold);
   }
 
-  /* ---- Progress line --------------------------------------------------------------------------- */
-  .fs-meter {
-    position: relative;
-    height: 1px;
-    flex: 1 1 auto;
-    background: var(--color-line);
-    /* Clip the fill sideways only: the molten head may glow above and below the line. */
-    clip-path: inset(-8px 0);
-  }
-  .fs-meter-fill {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-      to var(--fs-meter-to, right),
-      color-mix(in oklab, var(--color-gold) 55%, transparent),
-      var(--color-gold)
-    );
-    will-change: transform;
-  }
-  [dir="rtl"] .fs-meter-fill {
-    --fs-meter-to: left;
-  }
-  /* The molten head at the leading end of the fill. */
-  .fs-meter-fill::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    inset-inline-end: -3px;
-    width: 6px;
-    height: 6px;
-    margin-top: -3px;
-    border-radius: 50%;
-    background: var(--color-molten);
-    box-shadow:
-      0 0 6px 1px color-mix(in oklab, var(--color-molten) 80%, transparent),
-      0 0 18px 2px color-mix(in oklab, var(--color-gold) 45%, transparent);
-  }
-  html.light .fs-meter-fill::after {
-    background: var(--color-gold);
-    box-shadow: 0 0 10px 1px color-mix(in oklab, var(--color-gold) 60%, transparent);
-  }
-  .fs-tick {
-    position: absolute;
-    top: -2px;
-    width: 1px;
-    height: 5px;
-    margin-inline-start: -0.5px;
-    background: var(--color-line);
-  }
-  html.light .fs-tick {
-    background: color-mix(in oklab, var(--color-mist) 45%, transparent);
-  }
-
-  /* Desktop: the line spans exactly from the first to the last position of the lamp, so its molten
-     head always sits under the piece in focus. */
-  .fs-foot {
-    display: flex;
-    align-items: center;
-    gap: 1.25rem;
-    padding-inline: max(var(--fs-pad), (100% - 92rem) / 2 + var(--fs-pad));
-    padding-block: 1rem max(1.4rem, env(safe-area-inset-bottom));
-  }
-  @media (min-width: 64rem) {
-    .fs-foot {
-      padding-inline: calc(max(var(--fs-pad), (100% - 92rem) / 2 + var(--fs-pad)) + var(--fs-card) / 2);
-      padding-block: 0.5rem 1.75rem;
-    }
-  }
-
-  /* ---- Reduced motion: the same markup stands still as a grid ------------------------------------
-     Switched here rather than in React so the server HTML and the first client render match. The
-     component stops writing motion under the same query; the !important rules also beat any inline
-     transform Motion may already have written. Nothing is hidden, nothing moves. */
+  /* ---- Still: reduced motion, a grid that never moves ------------------------------------------- */
   @media (prefers-reduced-motion: reduce) {
-    .fs-section {
-      padding-bottom: 6rem;
-    }
-    .fs-runway {
-      display: none;
-    }
-    .fs-stage {
-      position: relative;
-      top: auto;
-      height: auto;
-    }
-    .fs-body {
-      position: relative;
-      top: auto;
-      flex: none;
-      height: auto;
-      padding-top: 3.5rem;
-    }
     .fs-viewport {
-      display: block;
-      flex: none;
       overflow: visible;
+      scroll-snap-type: none;
     }
     .fs-track {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 3rem 1rem;
       width: auto;
+      padding-block: 0;
       transform: none !important;
     }
     .fs-card {
       width: auto;
-    }
-    .fs-card[data-odd] {
-      translate: none;
-    }
-    .fs-sway,
-    .fs-media {
       transform: none !important;
     }
-    .fs-media {
-      inset-inline: 0;
-    }
-    .fs-veil {
-      opacity: 0 !important;
-    }
-    .fs-caption {
-      opacity: 1 !important;
+    .fs-caption-inner:not([data-shown]) {
+      opacity: 1;
+      transform: none;
     }
     .fs-caption-inner,
     .fs-rule {
       transition: none;
-    }
-    /* Narrow grid columns: never cut a piece's name short — smaller type, no line clamp. */
-    .fs-caption .fs-title {
-      display: block;
-      overflow: visible;
-      -webkit-line-clamp: unset;
-      line-clamp: none;
-      font-size: 1.2rem;
-      line-height: 1.12;
-    }
-    :lang(ar) .fs-caption .fs-title {
-      font-size: 1.3rem;
-      line-height: 1.5;
-    }
-    .fs-lamp,
-    .fs-foot,
-    .fs-section [data-featured-counter] {
-      display: none !important;
     }
   }
   @media (prefers-reduced-motion: reduce) and (min-width: 40rem) {
@@ -575,7 +330,7 @@
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 4rem 1.5rem;
     }
-    /* Every other piece a step lower, like the strip's rhythm. */
+    /* Every other piece a step lower, like pieces set out on a shelf. */
     .fs-card:nth-child(even) {
       translate: 0 2rem;
     }
@@ -596,6 +351,445 @@
     }
     :lang(ar) .fs-caption .fs-title {
       font-size: clamp(1.4rem, 1.65vw, 2rem);
+    }
+  }
+
+  /* ==============================================================================================
+     Vitrine. Keep this query identical to VITRINE_QUERY in featured-scroll.tsx.
+     ============================================================================================== */
+  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (height > 33rem) {
+    .fs-section {
+      --fs-w: min(66vw, (100svh - 17rem) * var(--fs-ratio));
+      --fs-h: calc(var(--fs-w) / var(--fs-ratio));
+      --fs-step: clamp(15rem, 34svh, 22rem);
+      --fs-hold: max(8svh, 4.5rem);
+      padding-bottom: 0;
+    }
+    /* The scroll distance the screen stays pinned for: one step per piece after the first (its height,
+       which the script reads as the travel), then a beat on the last piece (its padding). */
+    .fs-runway {
+      display: block;
+      box-sizing: content-box;
+      height: calc((var(--fs-n, 1) - 1) * var(--fs-step));
+      padding-bottom: var(--fs-hold);
+      pointer-events: none;
+    }
+
+    /* Phones/tablets: the stage box dissolves (display: contents), so the heading scrolls by in the flow
+       and the 100svh body pins on its own. Desktop: one pinned 100svh screen, heading included. */
+    .fs-stage {
+      display: contents;
+    }
+    .fs-body {
+      position: sticky;
+      top: 0;
+      display: flex;
+      flex-direction: column;
+      height: 100svh;
+      padding-top: 4rem; /* clears the fixed header */
+    }
+    .fs-viewport {
+      display: flex;
+      flex: 1 1 0;
+      min-height: 0;
+      align-items: center;
+      /* clip, not hidden: the row can never be scrolled by the browser (focus, find-in-page), only moved.
+         Vertical pans scroll the page; sideways swipes are turned into that scroll by the script. */
+      overflow: visible;
+      overflow-x: clip;
+      scroll-snap-type: none;
+      touch-action: pan-y;
+    }
+    .fs-scene {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+    }
+    .fs-box {
+      position: relative;
+      display: block;
+      height: var(--fs-h);
+    }
+    .fs-track {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: auto;
+      padding: 0;
+      /* The row leans from its baseline with the speed of the line (skewX set by Motion). */
+      transform-origin: 50% 100%;
+      will-change: transform;
+    }
+
+    /* Every card is laid out at the lit size, at the start edge, standing on the baseline; the script
+       moves and scales it with one transform. Until it does, the first state comes from here: the first
+       piece in the light, the rest in line beside it. */
+    .fs-card {
+      position: absolute;
+      bottom: 0;
+      inset-inline-start: var(--fs-edge);
+      width: var(--fs-w);
+      scroll-snap-align: none;
+      transform-origin: 0% 100%;
+      will-change: transform;
+    }
+    [dir="rtl"] .fs-card {
+      transform-origin: 100% 100%;
+    }
+    .fs-card:not(:first-child) {
+      translate: calc(
+          var(--fs-dir) * var(--fs-w) *
+            (1 + var(--fs-g1) + (var(--k, 1) - 1) * (var(--fs-small) + var(--fs-g2)))
+        )
+        0;
+      scale: var(--fs-small);
+    }
+    .fs-section[data-fs-live] .fs-card {
+      translate: none;
+      scale: none;
+    }
+    /* Names live in the large type above the queue (aria-hidden there; the links carry them). */
+    .fs-caption {
+      display: none;
+    }
+    .fs-card:not([data-active]) .fs-veil {
+      opacity: 0.5;
+    }
+    html.light .fs-card:not([data-active]) .fs-veil {
+      opacity: 0.75;
+    }
+    .fs-card[data-active] .arch-outline-svg {
+      color: color-mix(in oklab, var(--color-molten) 88%, transparent);
+    }
+    html.light .fs-card[data-active] .arch-outline-svg {
+      color: var(--color-gold-dark);
+    }
+
+    /* The lamp: warm light on the wall behind the lit niche, which seems to glow from within. Static;
+       the script only dims it a little while one piece hands the light to the next. */
+    .fs-lamp {
+      display: block;
+      position: absolute;
+      bottom: 0;
+      inset-inline-start: var(--fs-edge);
+      width: var(--fs-w);
+      height: var(--fs-h);
+      pointer-events: none;
+      will-change: opacity;
+    }
+    /* The lamp comes on as the niche in the light opens (data-open on its card), not before: a glow
+       with no niche reads as a stain. Browsers without :has() simply keep it on. */
+    .fs-lamp-on {
+      position: absolute;
+      inset: 0;
+      transition: opacity 1.6s var(--ease-luxe) 0.35s;
+    }
+    @supports selector(:has(*)) {
+      .fs-box:not(:has(> .fs-track > .fs-card[data-active][data-open])) .fs-lamp-on {
+        opacity: 0;
+      }
+    }
+    .fs-lamp-wash {
+      position: absolute;
+      inset: -45% -110%;
+      background: radial-gradient(
+        closest-side,
+        color-mix(in oklab, var(--color-gold) 14%, transparent),
+        color-mix(in oklab, var(--color-gold) 9%, transparent) 32%,
+        color-mix(in oklab, var(--color-gold) 4%, transparent) 62%,
+        color-mix(in oklab, var(--color-gold) 1.2%, transparent) 85%,
+        transparent
+      );
+    }
+    .fs-lamp-halo {
+      position: absolute;
+      inset: -4% -10% 0;
+      filter: blur(calc(var(--fs-w) * 0.07));
+    }
+    .fs-lamp-halo > span {
+      position: absolute;
+      inset: 0;
+      /* Hottest at the crown, as if lit from above, fading down the jambs. */
+      background: linear-gradient(
+        to bottom,
+        color-mix(in oklab, var(--color-molten) 34%, transparent),
+        color-mix(in oklab, var(--color-gold) 18%, transparent) 38%,
+        color-mix(in oklab, var(--color-gold) 6%, transparent) 75%,
+        transparent
+      );
+    }
+    html.light .fs-lamp-wash {
+      background: radial-gradient(
+        closest-side,
+        color-mix(in oklab, var(--color-gold) 20%, transparent),
+        color-mix(in oklab, var(--color-gold) 13%, transparent) 32%,
+        color-mix(in oklab, var(--color-gold) 6%, transparent) 62%,
+        color-mix(in oklab, var(--color-gold) 2%, transparent) 85%,
+        transparent
+      );
+    }
+    html.light .fs-lamp-halo > span {
+      background: linear-gradient(
+        to bottom,
+        color-mix(in oklab, var(--color-gold) 40%, transparent),
+        color-mix(in oklab, var(--color-gold) 22%, transparent) 38%,
+        color-mix(in oklab, var(--color-gold) 7%, transparent) 75%,
+        transparent
+      );
+    }
+
+    /* ---- The name of the piece in the light ----------------------------------------------------- */
+    .fs-name {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+      column-gap: 1.5rem;
+      padding-inline: var(--fs-edge);
+      margin-bottom: clamp(1rem, 3svh, 1.75rem);
+      pointer-events: none;
+    }
+    .fs-name-stack {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .fs-ni {
+      grid-area: 1 / 1;
+      align-self: end;
+      min-width: 0;
+    }
+    .fs-ni-col {
+      font-size: 0.8125rem;
+      font-weight: 500;
+      line-height: 1.3;
+      letter-spacing: 0.01em;
+      color: var(--color-gold);
+      opacity: 0;
+      transform: translateY(0.5rem);
+      transition:
+        opacity 0.35s var(--ease-luxe),
+        transform 0.45s var(--ease-luxe);
+    }
+    :lang(ar) .fs-ni-col {
+      font-size: 0.875rem;
+      letter-spacing: 0;
+    }
+    html.light .fs-ni-col {
+      color: var(--color-gold-dark);
+    }
+    .fs-ni-title {
+      --fs-name-pad: 0.3em;
+      margin-top: 0.35rem;
+      font-size: var(--fs-name-size, 2.2rem);
+      line-height: 1.04;
+      color: var(--color-ivory);
+      text-wrap: balance;
+    }
+    :lang(ar) .fs-ni-title {
+      --fs-name-pad: 0.5em;
+      font-size: calc(var(--fs-name-size, 2.2rem) * 0.94);
+      line-height: 1.38;
+    }
+    /* Each word rises from behind its own mask (padded so Ruqaa marks and Bodoni descenders never clip,
+       and pulled back with negative margins so the line box does not change). */
+    .fs-nw {
+      display: inline-block;
+      overflow: clip;
+      padding: var(--fs-name-pad) 0.12em;
+      margin: calc(var(--fs-name-pad) * -1) -0.12em;
+      vertical-align: top;
+    }
+    .fs-nw > span {
+      display: inline-block;
+      white-space: pre; /* keeps the word's trailing space in the display face */
+      /* 2D on purpose: a 3D transform would keep every parked word on its own compositor layer. */
+      transform: translateY(calc(100% + 2 * var(--fs-name-pad)));
+    }
+    /* Pieces already passed park their words above, so scrolling back brings a name down into place. */
+    .fs-ni[data-side="past"] .fs-nw > span {
+      transform: translateY(calc(-100% - 2 * var(--fs-name-pad)));
+    }
+    /* The name leaving the light, quickly; the arriving one, word by word. Idle names jump unseen (and
+       are transparent: Ruqaa tails and dots reach past any mask padding). */
+    .fs-ni {
+      opacity: 0;
+    }
+    .fs-ni[data-state="now"] {
+      opacity: 1;
+    }
+    .fs-ni[data-state="leaving"] {
+      transition: opacity 0.45s linear;
+    }
+    .fs-ni[data-state="leaving"] .fs-nw > span {
+      transition: transform 0.45s cubic-bezier(0.55, 0, 0.75, 0.3);
+    }
+    .fs-ni[data-state="now"] .fs-ni-col {
+      opacity: 1;
+      transform: none;
+      transition-duration: 0.8s;
+      transition-delay: 0.18s;
+    }
+    .fs-ni[data-state="now"] .fs-nw > span {
+      transform: none;
+      transition: transform 0.95s var(--ease-luxe) calc(0.16s + var(--i, 0) * 0.06s);
+    }
+    .fs-name .fs-counter {
+      padding-bottom: 0.15em;
+    }
+
+    /* ---- Foot: counter, progress line and, on touch screens, the swipe hint under it --------------- */
+    .fs-foot {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-areas: "count meter" "count hint";
+      align-items: center;
+      column-gap: 1.25rem;
+      padding-inline: var(--fs-edge);
+      padding-block: 1rem max(1.25rem, env(safe-area-inset-bottom));
+    }
+    .fs-foot > .fs-counter {
+      grid-area: count;
+    }
+    .fs-meter {
+      grid-area: meter;
+      position: relative;
+      height: 1px;
+      background: var(--color-line);
+      /* Clip the fill sideways only: the molten head may glow above and below the line. */
+      clip-path: inset(-8px 0);
+    }
+    .fs-meter-fill {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        to var(--fs-meter-to, right),
+        color-mix(in oklab, var(--color-gold) 55%, transparent),
+        var(--color-gold)
+      );
+      transform: translateX(calc(var(--fs-dir) * -100%));
+      will-change: transform;
+    }
+    [dir="rtl"] .fs-meter-fill {
+      --fs-meter-to: left;
+    }
+    /* The molten head at the leading end of the fill. */
+    .fs-meter-fill::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      inset-inline-end: -3px;
+      width: 6px;
+      height: 6px;
+      margin-top: -3px;
+      border-radius: 50%;
+      background: var(--color-molten);
+      box-shadow:
+        0 0 6px 1px color-mix(in oklab, var(--color-molten) 80%, transparent),
+        0 0 18px 2px color-mix(in oklab, var(--color-gold) 45%, transparent);
+    }
+    html.light .fs-meter-fill::after {
+      background: var(--color-gold);
+      box-shadow: 0 0 10px 1px color-mix(in oklab, var(--color-gold) 60%, transparent);
+    }
+    .fs-tick {
+      position: absolute;
+      top: -2px;
+      width: 1px;
+      height: 5px;
+      margin-inline-start: -0.5px;
+      background: var(--color-line);
+    }
+    html.light .fs-tick {
+      background: color-mix(in oklab, var(--color-mist) 45%, transparent);
+    }
+    .fs-hint {
+      grid-area: hint;
+      justify-self: end;
+      display: none;
+      margin-top: 0.55rem;
+      align-items: center;
+      gap: 0.55rem;
+      font-size: 0.8125rem;
+      color: var(--color-mist);
+      white-space: nowrap;
+    }
+    :lang(ar) .fs-hint {
+      font-size: 0.875rem;
+    }
+    .fs-hint svg {
+      width: 1.3rem;
+      height: 0.65rem;
+      color: var(--color-gold);
+      scale: var(--fs-dir) 1;
+    }
+    @media (pointer: coarse) {
+      .fs-hint {
+        display: inline-flex;
+      }
+    }
+  }
+
+  /* Phones and tablets: the name sits above the row; the counter stays in the foot. */
+  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (height > 33rem) and (max-width: 63.99rem) {
+    .fs-name .fs-counter {
+      display: none;
+    }
+    .fs-section {
+      --fs-w: min(70vw, (100svh - 17rem) * var(--fs-ratio));
+      --fs-g1: 0.1;
+      --fs-name-size: clamp(2rem, 9.4vw, 3rem);
+    }
+  }
+  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (height > 33rem) and (min-width: 40rem) {
+    .fs-section {
+      --fs-w: min(50vw, (100svh - 18.5rem) * var(--fs-ratio));
+    }
+  }
+
+  /* Desktop: one pinned screen with the heading; the name stands above the queue, the counter beside it. */
+  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (height > 33rem) and (min-width: 64rem) {
+    .fs-section {
+      --fs-w: min(30rem, 30vw, (100svh - 18rem) * var(--fs-ratio));
+      --fs-name-size: min(5.25rem, 4.4vw, var(--fs-h) * 0.14);
+    }
+    .fs-stage {
+      position: sticky;
+      top: 0;
+      display: flex;
+      flex-direction: column;
+      height: 100svh;
+    }
+    .fs-body {
+      position: relative;
+      top: auto;
+      flex: 1 1 0;
+      min-height: 0;
+      height: auto;
+      padding-top: 1rem;
+    }
+    /* Above the queue from its second piece on: the next piece grows into the light through the space
+       above the first, so the name never sits in its way. */
+    .fs-name {
+      position: absolute;
+      z-index: 1;
+      inset-inline: calc(var(--fs-edge) + var(--fs-w) * (1 + var(--fs-g1) + var(--fs-small) + var(--fs-g2)))
+        var(--fs-edge);
+      bottom: calc(var(--fs-h) * var(--fs-small) + clamp(1.25rem, 3.6svh, 2.5rem));
+      margin: 0;
+      padding: 0;
+    }
+    .fs-foot > .fs-counter {
+      display: none;
+    }
+    .fs-foot {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "meter hint";
+      padding-block: 0.5rem 1.6rem;
+    }
+    .fs-hint {
+      margin-top: 0;
     }
   }
 }

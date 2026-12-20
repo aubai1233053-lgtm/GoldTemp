@@ -197,6 +197,134 @@
     mix-blend-mode: screen;
   }
 
+  /* ---------------------------------------------------------------- Piece: layout
+     Stacked on phones and tablets; niche (7/12) beside the details (5/12, sticky) from 64rem. A phone
+     held sideways (short and wide) puts them side by side too, the niche sized to the screen's height,
+     so the first screen shows the whole piece beside its name instead of only the tip of the arch. */
+  .piece-article {
+    padding-top: 7rem;
+    padding-bottom: 7rem;
+  }
+  .piece-crumbs {
+    margin-bottom: 2rem;
+  }
+  .piece-layout {
+    display: grid;
+    gap: 3.5rem;
+  }
+  @media (min-width: 40rem) {
+    .piece-article {
+      padding-top: 9rem;
+    }
+    .piece-crumbs {
+      margin-bottom: 2.5rem;
+    }
+  }
+  @media (min-width: 64rem) {
+    .piece-article {
+      padding-top: 8rem;
+      padding-bottom: 6rem;
+    }
+    .piece-crumbs {
+      margin-bottom: 2rem;
+    }
+    .piece-layout {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 4rem;
+    }
+    .piece-layout-media {
+      grid-column: span 7 / span 7;
+    }
+    .piece-layout-info {
+      grid-column: span 5 / span 5;
+    }
+    .piece-info {
+      position: sticky;
+      top: 7rem;
+    }
+  }
+
+  /* Tap targets (44px tall on touch screens) that keep the text where it was: padding, taken back by
+     negative margins. */
+  .piece-crumb {
+    display: inline-block;
+    min-width: 2.75rem;
+    padding: 0.875rem 0.5rem;
+    margin: -0.875rem -0.5rem;
+    text-align: center;
+  }
+  .piece-eyebrow-link {
+    display: inline-block;
+    padding: 0.625rem 0.625rem;
+    margin: -0.625rem -0.625rem;
+  }
+  .link-line.piece-phone {
+    min-height: 2.75rem;
+    margin-block: -0.5rem;
+    padding-block: 0.5rem;
+  }
+  .link-line.piece-phone::after {
+    bottom: 0.5rem;
+  }
+
+  /* The title: big display type, a size down in Arabic (Ruqaa runs larger). */
+  .pf .piece-title.display {
+    font-size: 2.9rem;
+  }
+  .pf .piece-title.display:lang(ar) {
+    font-size: 2.6rem;
+  }
+  @media (min-width: 40rem) {
+    .pf .piece-title.display {
+      font-size: 3.75rem;
+      line-height: 1;
+    }
+    .pf .piece-title.display:lang(ar) {
+      font-size: 3.4rem;
+    }
+  }
+  @media (min-width: 80rem) {
+    .pf .piece-title.display {
+      font-size: 4.5rem;
+    }
+    .pf .piece-title.display:lang(ar) {
+      font-size: 3.75rem;
+    }
+  }
+
+  /* A phone held sideways. */
+  @media (orientation: landscape) and (max-height: 32rem) and (min-width: 40rem) and (max-width: 63.99rem) {
+    .piece-article {
+      padding-top: 5.25rem;
+    }
+    .piece-crumbs {
+      margin-bottom: 1.25rem;
+    }
+    .piece-layout {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      column-gap: 2.5rem;
+      align-items: start;
+    }
+    /* The niche stays in view while the details scroll past it. */
+    .piece-layout-media {
+      position: sticky;
+      top: 4.5rem;
+    }
+    /* The niche fits under the header with its ledge in view; thumbnails ride the rail beside it. */
+    .piece-layout .piece-stage,
+    .piece-layout .piece-controls,
+    .piece-layout .piece-caption {
+      width: min(100%, max(11rem, calc((100svh - 7.5rem) * 0.8 - 24px)));
+    }
+    .pf .piece-title.display {
+      font-size: 2.6rem;
+      line-height: 1;
+    }
+    .pf .piece-title.display:lang(ar) {
+      font-size: 2.4rem;
+    }
+  }
+
   /* ---------------------------------------------------------------- Piece: the niche */
   .piece-gallery {
     display: grid;
@@ -218,8 +346,8 @@
     width: auto;
   }
   /* Phones: three photos make the thumbnails more compact so the control keeps one line beside them;
-     four or more send the control to its own row. */
-  @media (max-width: 63.99rem) {
+     four or more send the control to its own row. (Not on a phone held sideways: the rail below.) */
+  @media (max-width: 39.99rem), (max-width: 63.99rem) and (orientation: portrait), (max-width: 63.99rem) and (min-height: 32.01rem) {
     .piece-thumbs:has(> li:nth-child(3)) {
       gap: 0.6rem;
     }
@@ -230,7 +358,8 @@
       grid-column: 1 / -1;
     }
   }
-  @media (min-width: 64rem) {
+  /* The rail: thumbnails in a column beside the niche (desktop, and a phone held sideways). */
+  @media (min-width: 64rem), (orientation: landscape) and (max-height: 32rem) and (min-width: 40rem) {
     .piece-gallery.has-thumbs {
       grid-template-columns: 4.25rem minmax(0, 1fr);
       column-gap: 2rem;
@@ -240,15 +369,17 @@
     .piece-gallery.has-thumbs > .piece-caption {
       grid-column: 2;
     }
-    /* At least wide enough for the hint and the control on one line, even when a short screen narrows the niche. */
-    .piece-gallery > .piece-controls,
-    .piece-gallery.has-thumbs > .piece-controls {
-      width: min(100%, max(28rem, calc((100svh - 16rem) * 0.8)));
-    }
     .piece-gallery.has-thumbs > .piece-thumbs {
       grid-column: 1;
       grid-row: 1;
       align-self: center;
+    }
+  }
+  @media (min-width: 64rem) {
+    /* At least wide enough for the hint and the control on one line, even when a short screen narrows the niche. */
+    .piece-gallery > .piece-controls,
+    .piece-gallery.has-thumbs > .piece-controls {
+      width: min(100%, max(28rem, calc((100svh - 16rem) * 0.8)));
     }
   }
 
@@ -266,7 +397,7 @@
   }
   /* Beside the text, the niche stands in the middle of its column (not pinned to the rail with a dead
      gap toward the title when the screen height limits its size). */
-  @media (min-width: 64rem) {
+  @media (min-width: 64rem), (orientation: landscape) and (max-height: 32rem) and (min-width: 40rem) {
     .piece-gallery > :is(.piece-stage, .piece-controls, .piece-caption) {
       justify-self: center;
     }
@@ -344,10 +475,18 @@
   /* Hint and fullscreen control under the niche. */
   .piece-controls {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
+    gap: 0 1rem;
     min-height: 2.75rem;
+  }
+  /* A narrow window with a mouse (the loupe hint is shown): hint and control take their own row under
+     the thumbnails, the control wrapping under the hint rather than squeezing it a word per line. */
+  @media (max-width: 39.99rem) {
+    .piece-gallery.has-thumbs:has(.piece-hint) > .piece-controls {
+      grid-column: 1 / -1;
+    }
   }
   .piece-hint {
     display: inline-flex;
@@ -405,7 +544,7 @@
     pointer-events: none;
     background: linear-gradient(90deg, transparent, var(--color-line) 18%, var(--color-line) 82%, transparent);
   }
-  @media (min-width: 64rem) {
+  @media (min-width: 64rem), (orientation: landscape) and (max-height: 32rem) and (min-width: 40rem) {
     .piece-gallery.has-thumbs > .piece-thumbs::before {
       inset-inline: auto;
       inset-inline-start: 0;
@@ -430,7 +569,7 @@
     opacity: 0.5;
     transition: opacity 0.5s var(--ease-luxe);
   }
-  @media (min-width: 64rem) {
+  @media (min-width: 64rem), (orientation: landscape) and (max-height: 32rem) and (min-width: 40rem) {
     .piece-thumb {
       width: 3.35rem;
     }
@@ -467,7 +606,7 @@
     background: linear-gradient(90deg, var(--color-gold-dark), var(--color-gold), var(--color-gold-dark));
     box-shadow: 0 0 8px color-mix(in oklab, var(--color-gold) 55%, transparent);
   }
-  @media (min-width: 64rem) {
+  @media (min-width: 64rem), (orientation: landscape) and (max-height: 32rem) and (min-width: 40rem) {
     .piece-gallery.has-thumbs .piece-thumb-indicator {
       inset-inline: auto;
       inset-inline-start: -0.9rem;
@@ -606,7 +745,8 @@
       transparent 100%
     );
     transform: translateX(-130%) skewX(-18deg);
-    animation: piece-cta-shimmer 5.5s var(--ease-pour) 1.2s infinite;
+    /* A few passes, then it rests (hover and focus still sweep it): nothing keeps running for good. */
+    animation: piece-cta-shimmer 5.5s var(--ease-pour) 1.2s 3;
   }
   [dir="rtl"] .piece-cta::before {
     animation-name: piece-cta-shimmer-rtl;
@@ -669,6 +809,62 @@
   /* Its depth: the pill (Magnetic wrapper) leans less than its content. */
   .piece-cta-magnet {
     border-radius: 999px;
+  }
+
+  /* The bar that stands in for the pill on phones and tablets while it is off screen. Page-content level
+     (z-index under 30): the open mobile menu (40) and the header (50) cover it. No backdrop blur: the
+     bar is nearly opaque, and a blur under a fixed bar is recomputed on every scrolled frame. */
+  .piece-cta-bar {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 29;
+    padding: 0.75rem 1rem max(env(safe-area-inset-bottom), 0.75rem);
+    border-top: 1px solid color-mix(in oklab, var(--color-line) 80%, transparent);
+    background-color: color-mix(in oklab, var(--color-ink) 96%, transparent);
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .piece-cta-bar .piece-cta {
+    width: 100%;
+    min-height: 3.25rem;
+  }
+  .piece-cta-bar[data-shown="false"] {
+    transform: translateY(100%);
+    pointer-events: none;
+  }
+  /* Its shimmer only runs while the bar is up. */
+  .piece-cta-bar[data-shown="false"] .piece-cta::before {
+    animation-play-state: paused;
+  }
+  @media (min-width: 64rem) {
+    .piece-cta-bar {
+      display: none;
+    }
+  }
+  /* Focus never lands under the bar: scrolling to a focused element keeps clear of its height. */
+  @media (max-width: 63.99rem) {
+    html:has(.piece-cta-bar) {
+      scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    }
+  }
+  /* A phone held sideways: a floating pill at the end of the line instead of a full-width bar, so it
+     never covers the niche. */
+  @media (orientation: landscape) and (max-height: 32rem) and (min-width: 40rem) {
+    .piece-cta-bar {
+      inset-inline-start: auto;
+      padding-inline: 1.25rem;
+      border-top: 0;
+      background: none;
+    }
+    .piece-cta-bar .piece-cta {
+      width: auto;
+      min-height: 2.75rem;
+      padding: 0.55rem 1.6rem;
+      box-shadow:
+        inset 0 1px 0 color-mix(in oklab, #fff6dc 70%, transparent),
+        inset 0 -1px 0 color-mix(in oklab, var(--color-gold-dark) 70%, transparent),
+        0 12px 30px -10px rgb(14 7 12 / 0.7);
+    }
   }
 
   /* ---------------------------------------------------------------- Piece: previous / next */
@@ -771,22 +967,32 @@
     transform: translateX(-0.6rem);
   }
 
-  /* ---------------------------------------------------------------- Gallery: the living wall */
+  /* ---------------------------------------------------------------- Gallery: the living wall
+     Rooms: a band of drifting columns (.gw-band), a feature niche with its label (.gw-feature), the
+     next band, the next feature on the other side… */
   .gw {
     --gw-gap: 0.75rem;
+    --gw-dim: 0.5;
     display: flex;
-    gap: var(--gw-gap);
-    align-items: flex-start;
+    flex-direction: column;
+  }
+  html.light .gw {
+    --gw-dim: 0.6;
   }
   @media (min-width: 40rem) {
     .gw {
-      --gw-gap: 1.25rem;
+      --gw-gap: 1.5rem;
     }
   }
   @media (min-width: 64rem) {
     .gw {
-      --gw-gap: 2rem;
+      --gw-gap: 2.5rem;
     }
+  }
+  .gw-band {
+    display: flex;
+    gap: var(--gw-gap);
+    align-items: flex-start;
   }
   .gw-group,
   .gw-col {
@@ -814,6 +1020,24 @@
       padding-top: 2rem;
     }
   }
+  /* While the drift runs (JavaScript, motion allowed), the moving columns are compositor layers: a
+     drift moves them, it never repaints the arches inside. Columns on a desktop, pairs on phones. */
+  @media (min-width: 64rem) {
+    .gw[data-drift] .gw-col {
+      will-change: transform;
+    }
+  }
+  @media (max-width: 63.99rem) {
+    .gw[data-drift] .gw-group {
+      will-change: transform;
+    }
+  }
+  /* While the page scrolls the wall ignores the pointer (set by the wall): arches sliding under a resting
+     mouse would otherwise restart hover zooms, captions and the dimming on every frame. */
+  .gw[data-scrolling] {
+    pointer-events: none;
+  }
+
   .gw-item {
     position: relative;
     display: block;
@@ -822,21 +1046,15 @@
     cursor: zoom-in;
     transition: opacity 0.9s var(--ease-luxe) 0.12s;
   }
-  /* An exhibition: the other niches dim a little while you look at one (or focus it with the keyboard).
-     The short delay keeps a passing pointer from flickering the wall. Hover only where hover is real
-     (a tap leaves :hover stuck on touch screens). */
-  .gw {
-    --gw-dim: 0.5;
-  }
-  html.light .gw {
-    --gw-dim: 0.6;
-  }
+  /* An exhibition: the other niches of the room dim a little while you look at one (or focus it with
+     the keyboard). The short delay keeps a passing pointer from flickering the wall. Hover only where
+     hover is real (a tap leaves :hover stuck on touch screens). */
   @media (hover: hover) and (pointer: fine) {
-    .gw:has(.gw-item:hover) .gw-item:not(:hover) {
+    .gw-band:has(.gw-item:hover) .gw-item:not(:hover) {
       opacity: var(--gw-dim);
     }
   }
-  .gw:has(.gw-item:focus-visible) .gw-item:not(:focus-visible) {
+  .gw-band:has(.gw-item:focus-visible) .gw-item:not(:focus-visible) {
     opacity: var(--gw-dim);
   }
   .gw-arch {
@@ -847,6 +1065,32 @@
   }
   html.light .gw-arch .arch-outline-svg {
     color: color-mix(in oklab, var(--color-gold) 70%, transparent);
+  }
+  /* Each niche is lit from above: on the dark wall a plum veil settles pale grounds — cloth, paper —
+     into the niche instead of glaring as bright tablets: barely there at the crown, deepest at the feet
+     (dark photographs hardly change). Looking at one (hover, focus) lifts its veil. Plain alpha, no
+     blend mode: every arch window would otherwise be blended again each time it repaints. */
+  html:not(.light) .gw-arch .arch-window::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(
+      120% 80% at 50% 26%,
+      rgb(23 13 20 / 0.06) 0%,
+      rgb(23 13 20 / 0.15) 42%,
+      rgb(23 13 20 / 0.4) 82%,
+      rgb(23 13 20 / 0.5) 100%
+    );
+    transition: opacity 0.9s var(--ease-luxe);
+  }
+  @media (hover: hover) {
+    html:not(.light) .gw-item:hover .gw-arch .arch-window::after {
+      opacity: 0;
+    }
+  }
+  html:not(.light) .gw-item:focus-visible .gw-arch .arch-window::after {
+    opacity: 0;
   }
   .gw-caption {
     position: absolute;
@@ -862,9 +1106,10 @@
     opacity: 0;
     transition: opacity 0.7s var(--ease-luxe);
   }
+  /* A 2D offset: a 3D one would make every caption line of the wall its own compositor layer. */
   .gw-caption > * {
-    transform: translate3d(0, 0.6rem, 0);
-    transition: transform 0.8s var(--ease-luxe);
+    translate: 0 0.6rem;
+    transition: translate 0.8s var(--ease-luxe);
   }
   .gw-item:hover .gw-caption,
   .gw-item:focus-visible .gw-caption {
@@ -872,7 +1117,7 @@
   }
   .gw-item:hover .gw-caption > *,
   .gw-item:focus-visible .gw-caption > * {
-    transform: none;
+    translate: none;
   }
   .gw-caption-sub {
     font-size: 0.75rem;
@@ -886,6 +1131,148 @@
   }
   :lang(ar) .gw-caption-title {
     line-height: 1.5;
+  }
+
+  /* The feature: twice a column's width (half the wall on a desktop, aligned with its columns), as tall
+     as the screen allows, the label beside it at its feet; phones stack the label under the niche. */
+  .gw-feature {
+    display: grid;
+    row-gap: 2rem;
+    margin-block: 5.5rem;
+  }
+  @media (min-width: 40rem) {
+    .gw-feature {
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      column-gap: clamp(2.5rem, 6vw, 5rem);
+      align-items: end;
+      margin-block: 7rem;
+    }
+    .gw-feature[data-side="end"] {
+      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    }
+    .gw-feature[data-side="end"] > .gw-feature-item {
+      order: 2;
+      justify-self: end;
+    }
+    /* Mirrored, the label still stands beside its niche, not across the room from it. */
+    .gw-feature[data-side="end"] > .gw-feature-label {
+      justify-self: end;
+    }
+  }
+  @media (min-width: 64rem) {
+    .gw-feature,
+    .gw-feature[data-side="end"] {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      column-gap: var(--gw-gap);
+      margin-block: 9rem;
+    }
+  }
+  .gw-feature-item {
+    isolation: isolate;
+    width: min(100%, calc((100svh - 8rem) * var(--gw-r, 0.8)));
+    min-width: min(100%, 16rem);
+  }
+  .gw-feature-arch {
+    --arch-stroke: 1px;
+  }
+  .gw-feature-arch .arch-outline-svg {
+    color: color-mix(in oklab, var(--color-gold) 70%, transparent);
+  }
+  /* The lamp above the niche (as on the piece page): light, not paint; it warms when you look. */
+  .gw-feature-halo {
+    position: absolute;
+    inset: -12% -24% 6%;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(44% 26% at 50% 28%, color-mix(in oklab, var(--color-molten) 15%, transparent), transparent 72%),
+      radial-gradient(56% 44% at 50% 56%, color-mix(in oklab, var(--color-gold) 6%, transparent), transparent 75%);
+    opacity: 0.85;
+    transition: opacity 1.1s var(--ease-luxe);
+  }
+  html.light .gw-feature-halo {
+    background:
+      radial-gradient(44% 26% at 50% 28%, color-mix(in oklab, var(--color-gold) 24%, transparent), transparent 72%),
+      radial-gradient(56% 44% at 50% 56%, color-mix(in oklab, var(--color-gold) 9%, transparent), transparent 75%);
+  }
+  .gw-feature-item:hover .gw-feature-halo,
+  .gw-feature-item:focus-visible .gw-feature-halo {
+    opacity: 1;
+  }
+  /* The ledge it stands on. */
+  .gw-feature-item::after {
+    content: "";
+    position: absolute;
+    inset-inline: -10%;
+    bottom: -1px;
+    height: 1px;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklab, var(--color-gold) 50%, transparent) 30%,
+      color-mix(in oklab, var(--color-gold) 50%, transparent) 70%,
+      transparent
+    );
+  }
+  .gw-feature-label {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    max-width: 34rem;
+  }
+  @media (min-width: 40rem) {
+    .gw-feature-label {
+      padding-bottom: clamp(1rem, 4vw, 3.5rem);
+    }
+  }
+  .gw-feature-title {
+    margin-top: 1.25rem;
+    font-size: clamp(2.4rem, 1.5rem + 3vw, 4.75rem);
+    color: var(--color-ivory);
+  }
+  .gw-feature-title.display:lang(ar) {
+    font-size: clamp(2.2rem, 1.4rem + 2.4vw, 4rem);
+    line-height: 1.35;
+  }
+  .gw-feature-caption {
+    margin-top: 1.25rem;
+    max-width: 30rem;
+    font-size: 0.9375rem;
+    line-height: 1.75;
+    color: var(--color-mist);
+  }
+  :lang(ar) .gw-feature-caption {
+    font-size: 1rem;
+    line-height: 1.9;
+  }
+  .link-line.gw-feature-link {
+    margin-top: 1.25rem;
+    min-height: 2.75rem;
+    padding-block: 0.5rem;
+    font-size: 0.9375rem;
+    color: var(--color-gold-light);
+    transition: color var(--dur-fast) var(--ease-luxe);
+  }
+  html.light .gw-feature-link {
+    color: var(--color-gold-dark);
+  }
+  .link-line.gw-feature-link::after {
+    bottom: 0.5rem;
+  }
+  .gw-feature-link:hover {
+    color: var(--color-ivory);
+  }
+  .gw-feature-link svg {
+    transition: translate 0.6s var(--ease-luxe);
+  }
+  .gw-feature-link:hover svg,
+  .gw-feature-link:focus-visible svg {
+    translate: 0.3rem 0;
+  }
+  [dir="rtl"] .gw-feature-link:hover svg,
+  [dir="rtl"] .gw-feature-link:focus-visible svg {
+    translate: -0.3rem 0;
   }
   /* The photograph count: the last beat of the page header, held (like the piece page's first screen)
      until the intro loader opens, so it never plays unseen behind it or shows up alone. */
@@ -930,8 +1317,8 @@
       radial-gradient(55% 45% at 50% 46%, color-mix(in oklab, var(--color-molten) 9%, transparent), transparent 70%),
       radial-gradient(90% 60% at 50% 110%, color-mix(in oklab, var(--color-gold) 7%, transparent), transparent 70%),
       rgb(14 7 12 / 0.96);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
+    /* No backdrop blur: at 96% the page behind barely shows, and a blur would be recomputed whenever
+       anything behind the viewer moves. */
   }
   /* The photograph's own box: as large as the stage allows at the photo's ratio (--lb-r), centred. */
   .lb-stage {
@@ -1065,9 +1452,15 @@
     .lb-nav svg {
       transform: none !important;
     }
-    .gw-item {
+    .gw-item,
+    .gw-arch .arch-window::after,
+    .gw-feature-halo {
       transition-duration: 0.2s;
       transition-delay: 0s;
+    }
+    .gw-caption > *,
+    .gw-feature-link svg {
+      translate: none !important;
     }
     .gw-count {
       animation: none;

@@ -6,7 +6,7 @@ import { CollectionRail } from "@/components/catalog/collection-rail";
 import { CollectionTile } from "@/components/catalog/collection-tile";
 import { EmptyNiche } from "@/components/catalog/empty-niche";
 import { PieceCard } from "@/components/catalog/piece-card";
-import { wallAttrs, wallGridAttrs, wallSlots } from "@/components/catalog/wall";
+import { wallAttrs, wallGridAttrs, wallLead, wallSlots } from "@/components/catalog/wall";
 import { PageHeader } from "@/components/site/page-header";
 import { Eyebrow } from "@/components/ui/typography";
 import { getDictionary, plural } from "@/i18n";
@@ -14,8 +14,48 @@ import { isLocale, pick } from "@/i18n/config";
 import { coverFor } from "@/lib/catalog-helpers";
 import { getCollectionBySlug, getCollections, getPieces } from "@/lib/data/catalog";
 import { breadcrumbJsonLd, jsonLd, pageMetadata } from "@/lib/seo";
+import type { ImageDTO, PieceDTO, StoredImage } from "@/lib/types";
 
 const PLACEHOLDER = "__none__";
+
+/** Card sizes for the lead of the page (catalog.css, "The lead"): about 5 of 12 columns on desktop. */
+const FEATURE_SIZES = "(min-width: 1536px) 560px, (min-width: 64rem) 38vw, (min-width: 40rem) 52vw, 88vw";
+const PAIR_SIZES = "(min-width: 1536px) 560px, (min-width: 64rem) 38vw, (min-width: 40rem) 45vw, 84vw";
+
+type Photo = { url: string; width: number; height: number };
+
+/**
+ * Is the cover this photograph? The same file always is (a collection without a cover borrows its first
+ * piece's photo). A cover that was not uploaded (no storage key: the sample covers, copies of a piece's
+ * photo under another name) also is when it has the very same pixel size. Uploaded covers are matched by
+ * file only: uploads share a few standard sizes, so equal sizes say nothing about them.
+ */
+function isCoverPhoto(cover: StoredImage, img: Photo) {
+  if (cover.url === img.url) return true;
+  return !cover.key && cover.width > 0 && cover.width === img.width && cover.height === img.height;
+}
+
+function toStored(img: ImageDTO): StoredImage {
+  return { url: img.url, key: null, width: img.width, height: img.height, altAr: img.altAr, altEn: img.altEn };
+}
+
+/**
+ * The header's photograph: never the same picture as a card on the page. The collection's cover, unless a
+ * card shows it — then another view of one of its pieces that no card shows (preferring pieces further
+ * down), or else, when that card opens the page (`front`: the lead or the first row), no photograph at all:
+ * the header keeps its gold niche and the first piece below carries the picture. Only a card far down the
+ * page with no other photo available lets the cover stay.
+ */
+function headerImage(cover: StoredImage | null, pieces: PieceDTO[], front: number): StoredImage | null {
+  if (!cover) return null;
+  const shown = pieces.findIndex((p) => p.images[0] && isCoverPhoto(cover, p.images[0]));
+  if (shown < 0) return cover;
+  const spares = (list: PieceDTO[]) => list.flatMap((p) => p.images.slice(1)).filter((img) => !isCoverPhoto(cover, img));
+  const spare = spares(pieces.slice(front))[0] ?? spares(pieces.slice(0, front))[0];
+  if (spare) return toStored(spare);
+  return shown < front ? null : cover;
+}
+
 
 export async function generateStaticParams() {
   const collections = await getCollections();
@@ -80,8 +120,12 @@ async function CollectionContent({ params }: Pick<PageProps<"/[locale]/collectio
   const pieces = allPieces.filter((p) => p.collection?.id === collection.id);
   const others = collections.filter((c) => c.id !== collection.id);
   const name = pick(locale, collection.nameAr, collection.nameEn);
-  const cover = coverFor(collection, allPieces);
-  const slots = wallSlots(pieces.length);
+  // Full rows of three; one or two pieces over lead the wall as a feature or a pair (wall.ts).
+  const lead = wallLead(pieces.length);
+  const leading = pieces.slice(0, lead);
+  const rest = pieces.slice(lead);
+  const slots = wallSlots(rest.length);
+  const image = headerImage(coverFor(collection, allPieces), pieces, lead || 3);
 
   return (
     <>
@@ -101,8 +145,10 @@ async function CollectionContent({ params }: Pick<PageProps<"/[locale]/collectio
         eyebrow={t.collections.title}
         title={name}
         intro={pick(locale, collection.descriptionAr, collection.descriptionEn)}
-        image={cover}
-        imageAlt={cover ? pick(locale, cover.altAr, cover.altEn) || name : ""}
+        image={image}
+        imageAlt={image ? pick(locale, image.altAr, image.altEn) || name : ""}
+        // Without a photograph of its own the header keeps an empty gold niche, not other collections' photos.
+        niche={image ? undefined : []}
       >
         <p
           className="animate-fade-up mt-8 inline-flex items-center gap-3 text-sm text-gold-light light:text-gold-dark [:lang(ar)_&]:text-base"
@@ -113,24 +159,62 @@ async function CollectionContent({ params }: Pick<PageProps<"/[locale]/collectio
         </p>
       </PageHeader>
 
-      <section aria-label={t.collections.piecesInCollection} className="shell pt-16 pb-28 sm:pt-24 lg:pb-36">
+      <section aria-labelledby="collection-pieces" className="shell pt-16 pb-28 sm:pt-24 lg:pb-36">
+        <h2 id="collection-pieces" className="sr-only">
+          {t.collections.piecesInCollection}
+        </h2>
         {pieces.length > 0 ? (
-          <div className="catalog-wall">
-            <div className="catalog-grid" {...wallGridAttrs(slots)}>
-              {pieces.map((piece, i) => (
-                <div key={piece.id} {...wallAttrs(slots[i])}>
-                  <PieceCard
-                    piece={piece}
-                    locale={locale}
-                    referenceLabel={t.piece.reference}
-                    viewLabel={t.ui.view}
-                    index={i}
-                    eager={i < 2}
-                  />
+          <>
+            {lead === 1 && (
+              <PieceCard
+                layout="feature"
+                piece={leading[0]}
+                locale={locale}
+                referenceLabel={t.piece.reference}
+                viewLabel={t.ui.view}
+                ctaLabel={t.common.viewDetails}
+                sizes={FEATURE_SIZES}
+                index={0}
+                eager
+              />
+            )}
+            {lead === 2 && (
+              <div className="catalog-wall">
+                <div className="catalog-pair">
+                  {leading.map((piece, i) => (
+                    <PieceCard
+                      key={piece.id}
+                      piece={piece}
+                      locale={locale}
+                      referenceLabel={t.piece.reference}
+                      viewLabel={t.ui.view}
+                      sizes={PAIR_SIZES}
+                      index={i}
+                      eager
+                    />
+                  ))}
                 </div>
-              ))}
-            </div>
-          </div>
+              </div>
+            )}
+            {rest.length > 0 && (
+              <div className={lead > 0 ? "catalog-wall catalog-wall--after-lead" : "catalog-wall"}>
+                <div className="catalog-grid" {...wallGridAttrs(slots)}>
+                  {rest.map((piece, i) => (
+                    <div key={piece.id} {...wallAttrs(slots[i])}>
+                      <PieceCard
+                        piece={piece}
+                        locale={locale}
+                        referenceLabel={t.piece.reference}
+                        viewLabel={t.ui.view}
+                        index={i}
+                        eager={lead === 0 && i < 2}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
         ) : (
           <div className="flex flex-col items-center py-20 text-center">
             <EmptyNiche reveal="view" />

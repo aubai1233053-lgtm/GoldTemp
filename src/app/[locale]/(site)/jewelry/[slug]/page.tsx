@@ -77,15 +77,19 @@ function NeighbourLink({ piece, locale, label, direction }: { piece: PieceDTO; l
 /** Mirrors the piece layout while the slug-specific content streams in during client navigation. */
 function PieceSkeleton() {
   return (
-    <div className="shell pt-28 pb-20 sm:pt-36 lg:pt-32" aria-hidden="true">
-      <div className="skeleton mb-8 h-4 w-56 sm:mb-10 lg:mb-8" />
-      <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
-        <div className="lg:col-span-7">
-          <div className="piece-stage">
-            <div className="skeleton arch-mask aspect-[4/5] w-full" />
+    <div className="piece-article shell" aria-hidden="true">
+      <div className="piece-crumbs">
+        <div className="skeleton h-4 w-56" />
+      </div>
+      <div className="piece-layout">
+        <div className="piece-layout-media">
+          <div className="piece-gallery">
+            <div className="piece-stage">
+              <div className="skeleton arch-mask aspect-[4/5] w-full" />
+            </div>
           </div>
         </div>
-        <div className="flex flex-col gap-5 lg:col-span-5">
+        <div className="piece-layout-info flex flex-col gap-5">
           <div className="skeleton h-3 w-28" />
           <div className="skeleton mt-4 h-16 w-3/4" />
           <div className="skeleton h-5 w-1/2" />
@@ -153,14 +157,14 @@ async function PieceContent({ params }: Pick<PageProps<"/[locale]/jewelry/[slug]
 
       {/* .pf: the first screen's entrance is CSS keyframes (piece.css), so it plays as soon as the intro
           loader opens (or at first paint), never waiting for hydration. */}
-      <article className="pf shell overflow-x-clip pt-28 pb-28 sm:pt-36 lg:pt-32 lg:pb-24">
-        <nav aria-label="Breadcrumb" className="mb-8 text-xs text-mist sm:mb-10 lg:mb-8">
-          <ol className="flex flex-wrap items-center gap-2">
+      <article className="pf piece-article shell overflow-x-clip">
+        <nav aria-label="Breadcrumb" className="piece-crumbs text-xs text-mist">
+          <ol className="flex flex-wrap items-center gap-x-2 gap-y-3">
             {crumbs.map((c, i) => (
               <li key={c.path} className="flex items-center gap-2">
                 {i > 0 && <span aria-hidden="true" className="text-gold/50">/</span>}
                 {i < crumbs.length - 1 ? (
-                  <Link href={c.path} className="-my-2 inline-block py-2 transition-colors hover:text-gold-light">
+                  <Link href={c.path} className="piece-crumb transition-colors hover:text-gold-light">
                     {c.name}
                   </Link>
                 ) : (
@@ -173,16 +177,16 @@ async function PieceContent({ params }: Pick<PageProps<"/[locale]/jewelry/[slug]
           </ol>
         </nav>
 
-        <div className="grid gap-14 lg:grid-cols-12 lg:gap-16">
-          <div className="lg:col-span-7">
+        <div className="piece-layout">
+          <div className="piece-layout-media">
             <PieceGallery items={items} slug={piece.slug} />
           </div>
 
-          <div className="lg:col-span-5">
-            <div className="lg:sticky lg:top-28" style={{ "--pf-cta": `${1.15 + details.length * 0.1}s` } as CSSProperties}>
+          <div className="piece-layout-info">
+            <div className="piece-info" style={{ "--pf-cta": `${1.15 + details.length * 0.1}s` } as CSSProperties}>
               <div data-pf="rise" data-reveal="" style={{ "--pf-d": "0.1s" } as CSSProperties}>
                 {piece.collection && collectionName ? (
-                  <Link href={`/${locale}/collections/${piece.collection.slug}`} className="inline-block transition-opacity hover:opacity-80">
+                  <Link href={`/${locale}/collections/${piece.collection.slug}`} className="piece-eyebrow-link transition-opacity hover:opacity-80">
                     <Eyebrow>{collectionName}</Eyebrow>
                   </Link>
                 ) : (
@@ -197,7 +201,7 @@ async function PieceContent({ params }: Pick<PageProps<"/[locale]/jewelry/[slug]
                 delay={0.22}
                 stagger={0.085}
                 duration={1.15}
-                className="piece-title display mt-6 text-[2.9rem] text-ivory sm:text-6xl xl:text-7xl [:lang(ar)_&]:text-[2.6rem] sm:[:lang(ar)_&]:text-[3.4rem] xl:[:lang(ar)_&]:text-6xl"
+                className="piece-title display mt-6 text-ivory"
               />
               {otherTitle && otherTitle !== title && (
                 <p
@@ -212,7 +216,10 @@ async function PieceContent({ params }: Pick<PageProps<"/[locale]/jewelry/[slug]
                       : "text-gilded mt-3 w-fit font-[family-name:var(--font-ruqaa)] text-[1.7rem] leading-[1.5] sm:text-[2rem]"
                   }
                 >
-                  <span className="sr-only">{t.piece.alsoKnownAs}: </span>
+                  {/* The prefix is in the page's language; only the name itself is in the other one. */}
+                  <span className="sr-only" lang={locale}>
+                    {t.piece.alsoKnownAs}:{" "}
+                  </span>
                   <span dir={locale === "ar" ? "ltr" : "rtl"}>{otherTitle}</span>
                 </p>
               )}
@@ -252,7 +259,7 @@ async function PieceContent({ params }: Pick<PageProps<"/[locale]/jewelry/[slug]
                 data-pf="fade"
                 data-reveal=""
                 style={{ "--pf-d": `${1.3 + details.length * 0.1}s` } as CSSProperties}
-                className="link-line mt-5 text-sm text-ivory/80 hover:text-gold-light"
+                className="piece-phone link-line mt-5 text-sm text-ivory/80 hover:text-gold-light"
               >
                 <Phone className="size-4 text-gold" strokeWidth={1.5} aria-hidden="true" />
                 <span dir="ltr">{settings.phone}</span>

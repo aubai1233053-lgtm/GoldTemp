@@ -55,3 +55,14 @@ export function wallGridAttrs(slots: WallSlot[]) {
 export function wallAttrs(slot: WallSlot) {
   return { "data-alt": slot.alt, "data-c2": slot.c2, "data-c3": slot.c3 } as const;
 }
+
+/**
+ * A collection page composes its wall from full rows of three: what does not fill a row leads it at the
+ * top instead of trailing as a lone piece at the foot. One piece over → a feature (the arch with its label
+ * and description beside it); two → a pair of large arches. So 1 piece is a feature, 2 a pair, 4 a
+ * feature and a row of three, 5 a pair and a row of three. (The catalogue browser keeps the plain wall:
+ * its results re-flow as the visitor filters.)
+ */
+export function wallLead(n: number): 0 | 1 | 2 {
+  return (n % 3) as 0 | 1 | 2;
+}

@@ -1,15 +1,13 @@
 @import "tailwindcss";
 @import "lenis/dist/lenis.css";
-/* Redesign partials — one file per owner, so parallel work never collides. */
+/* Redesign partials — one file per owner, so parallel work never collides. The homepage's own sections
+   (hero.css, home.css, featured.css, colonnade.css) are imported by the homepage (app/[locale]/(site)/page.tsx),
+   so other routes do not download them. They use only theme variables this sheet keeps emitting. */
 @import "../styles/motion-molten.css";
 @import "../styles/motion-interaction.css";
 @import "../styles/motion-type.css";
 @import "../styles/motion-arch.css";
 @import "../styles/chrome.css";
-@import "../styles/hero.css";
-@import "../styles/home.css";
-@import "../styles/featured.css";
-@import "../styles/colonnade.css";
 @import "../styles/catalog.css";
 @import "../styles/piece.css";
 @import "../styles/pages.css";
@@ -144,13 +142,42 @@
   }
 }
 
+/* Gild: one band of light across metallic type, in the reading direction. The metal is a 250% wide,
+   repeating gradient, so --gild-from and --gild-to are exactly one tile apart: the type looks the same at
+   both ends and the band enters at the start of the phrase and leaves at its end (right to left in Arabic). */
+:root,
+[dir="ltr"] {
+  --gild-from: 100%;
+  --gild-to: -66.6667%;
+}
+[dir="rtl"] {
+  --gild-from: -66.6667%;
+  --gild-to: 100%;
+}
 @keyframes gild-sweep {
   0% {
-    background-position: 100% 0;
+    background-position: var(--gild-from) 0;
   }
   55%,
   100% {
-    background-position: -60% 0;
+    background-position: var(--gild-to) 0;
+  }
+}
+/* Two identical passes: re-applying the second restarts it (hover / focus replay, see .text-molten). */
+@keyframes gild-pass {
+  from {
+    background-position: var(--gild-from) 0;
+  }
+  to {
+    background-position: var(--gild-to) 0;
+  }
+}
+@keyframes gild-pass-again {
+  from {
+    background-position: var(--gild-from) 0;
+  }
+  to {
+    background-position: var(--gild-to) 0;
   }
 }
 
@@ -165,10 +192,32 @@ html[data-loader-seen] [data-page-loader] {
   --dur-slow: 1.6s;
 }
 
+/* Latin digits in Arabic display type. Ruqaa's 0 is a small ring that reads as the Arabic five (٥), so
+   "20" looked like "25". 0-9 come from this ten-glyph cut of Bodoni Moda (SIL OFL 1.1; regular, opsz 48,
+   1.6 KB). Its range holds no space, so Ruqaa stays the primary font: line metrics and ch are unchanged. */
+@font-face {
+  font-family: "Khafaji Digits";
+  src: url("data:font/woff2;base64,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") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0030-0039;
+}
+
 :root:lang(ar) {
-  --font-display: var(--font-ruqaa), var(--font-readex), var(--font-bodoni), serif;
+  --font-display: "Khafaji Digits", var(--font-ruqaa), var(--font-readex), var(--font-bodoni), serif;
   --font-sans: var(--font-readex), var(--font-urbanist), ui-sans-serif, system-ui, sans-serif;
   --font-arabic: var(--font-readex), var(--font-ruqaa), ui-sans-serif, system-ui, sans-serif;
+  /* Ruqaa's space is 0.146em and its final tails sweep into it, so running words read as one; this brings
+     the gap to about a Bodoni space. Applied to display type below; partials using --font-display on
+     running Arabic text can add word-spacing: var(--display-word-space). */
+  --display-word-space: 0.1em;
+}
+/* The calligraphy is for the public site, which marks its shell with [data-site] (site layout). The
+   dashboard and its sign-in page keep a plain Arabic display face, as before the redesign. */
+:root:lang(ar):not(:has([data-site])) {
+  --font-display: var(--font-readex), var(--font-bodoni), serif;
+  --display-word-space: normal;
 }
 
 /* Dark — Imperial Velvet Plum & Champagne Gold (default) */
@@ -309,10 +358,18 @@ html.light {
     letter-spacing: -0.025em;
     text-wrap: balance;
   }
+  /* Tailwind's named sizes (text-6xl...) set line-height: var(--tw-leading, <size's own leading, often 1>)
+     from the utilities layer, which beat the line-height here and set Ruqaa solid: wrapped lines collided.
+     Giving --tw-leading a value makes those utilities use 1.3 too; an explicit leading-* utility on the same
+     element still wins (it sets --tw-leading itself, from the later layer). --tw-leading does not inherit. */
   :lang(ar) .display {
+    --tw-leading: 1.3;
     font-weight: 400;
     line-height: 1.3;
     letter-spacing: 0;
+  }
+  :lang(ar) :is(.display, .font-display) {
+    word-spacing: var(--display-word-space, normal);
   }
 
   .hairline {
@@ -659,7 +716,7 @@ html.light {
 @layer utilities {
   /* Declared in the utilities layer, after Tailwind's generated colour utility of the same name
      (from --color-molten), so the metallic fill wins over a flat colour. */
-  /* Metallic type with a slow band of light travelling across it. */
+  /* Metallic type; a band of light crosses it when it arrives (see the gild rules below). */
   .text-molten {
     background-image: linear-gradient(
       100deg,
@@ -677,7 +734,6 @@ html.light {
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    animation: gild-sweep 6s var(--ease-pour) infinite;
   }
   html.light .text-molten {
     background-image: linear-gradient(
@@ -691,6 +747,42 @@ html.light {
       var(--color-gold-dark) 74%,
       #a8833f 100%
     );
+  }
+
+  /* Gild, once: one pass of light when the type arrives, then it rests. On load for type already in view;
+     where scroll-driven animations exist, again as type in the page scrolls into view (the band rides the
+     scroll and costs nothing while the page is still); one more pass when it, or its link or heading, is
+     hovered or focused. Nothing loops, so a page with molten type goes idle. The extra animation is appended, not
+     swapped, so the earlier ones are kept and do not replay when the pointer leaves. Reduced motion: none.
+     SplitReveal's emphasis runs its own words (motion-type.css switches this element off). */
+  @media (prefers-reduced-motion: no-preference) {
+    .text-molten {
+      animation: gild-pass 2.2s var(--ease-pour) 0.45s;
+    }
+    :is(a, button, summary, h1, h2, h3, h4, h5, h6):is(:hover, :focus-visible) .text-molten,
+    .text-molten:is(:hover, :focus-visible) {
+      animation:
+        gild-pass 2.2s var(--ease-pour) 0.45s,
+        gild-pass-again 1.5s var(--ease-pour);
+    }
+    @supports (animation-timeline: view()) {
+      :where(main, footer) .text-molten {
+        animation:
+          gild-pass 2.2s var(--ease-pour) 0.45s,
+          gild-pass 1ms linear;
+        animation-timeline: auto, view();
+        animation-range: normal, cover 8% cover 42%;
+      }
+      :where(main, footer) :is(a, button, summary, h1, h2, h3, h4, h5, h6):is(:hover, :focus-visible) .text-molten,
+      :where(main, footer) .text-molten:is(:hover, :focus-visible) {
+        animation:
+          gild-pass 2.2s var(--ease-pour) 0.45s,
+          gild-pass 1ms linear,
+          gild-pass-again 1.5s var(--ease-pour);
+        animation-timeline: auto, view(), auto;
+        animation-range: normal, cover 8% cover 42%, normal;
+      }
+    }
   }
 
   .grain {

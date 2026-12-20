@@ -122,6 +122,17 @@ export function Header({ whatsappHref, phone, phoneHref }: HeaderProps) {
     return () => window.clearTimeout(id);
   }, [menuOpen, menuVeil, reduce]);
 
+  // While the menu's room covers the page, <html data-menu-open> lets costly page layers (the hero's
+  // WebGL field) pause; it clears as soon as the room starts to close, so they are live again as the
+  // arch sinks and uncovers them.
+  const menuCovers = menuOpen && menuVeil;
+  useEffect(() => {
+    if (!menuCovers) return;
+    const root = document.documentElement;
+    root.setAttribute("data-menu-open", "");
+    return () => root.removeAttribute("data-menu-open");
+  }, [menuCovers]);
+
   /**
    * Over the always-dark hero (or the plum menu) the header keeps pearl text in both themes; once it
    * is a compact bar there, the bar is smoked plum glass rather than pearl (chrome.css).
@@ -235,18 +246,32 @@ export function Header({ whatsappHref, phone, phoneHref }: HeaderProps) {
                   <span />
                 </span>
               </button>
+              <noscript>
+                <a href="#site-links" aria-label={t.nav.menu} className="chrome-burger chrome-burger--nojs lg:hidden">
+                  <span aria-hidden="true" className="chrome-burger__lines">
+                    <span />
+                    <span />
+                  </span>
+                </a>
+              </noscript>
             </div>
           </nav>
         </div>
       </motion.header>
 
       {/* Without JavaScript the menu button and the theme switch cannot work: hide them rather than
-          leave dead controls (the footer carries the site's links). */}
+          leave dead controls; on phones a plain link to the footer's links stands in for the menu. The
+          header never gets its backdrop either, so it stays at the top of the page instead of fixed
+          over the content scrolling beneath it. */}
       <noscript>
-        <style>{".chrome-burger,.chrome-theme{display:none!important}"}</style>
+        <style>
+          {".chrome-burger:not(.chrome-burger--nojs),.chrome-theme{display:none!important}.chrome-header{position:absolute!important}"}
+        </style>
       </noscript>
 
-      <ScrollHairline progress={scrollYProgress} visible={surface} lifted={tucked} />
+      {/* Not over the hero: there it would ride the top of the photograph as a stray gold line while
+          the pinned hero scrolls (the bar's own gold border marks its edge there). */}
+      <ScrollHairline progress={scrollYProgress} visible={surface && !overHero} lifted={tucked} />
 
       <ChromeMenu
         open={menuOpen}

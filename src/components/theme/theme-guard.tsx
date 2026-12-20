@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 
 const KEY = "khafaji-theme";
 
@@ -24,11 +24,13 @@ function ensureThemeClass() {
 }
 
 /**
- * Safety net for the theme boot script: some renders (the not-found boundary) re-create the <html>
- * class list after the boot script ran, which silently dropped the light theme. Re-applies it.
+ * Safety net for the theme boot script: some renders (the not-found boundary, a language switch that
+ * remounts the root layout) re-create the <html> class list after the boot script ran, or render with no
+ * boot script at all, which silently dropped the light theme. Re-applies it. A layout effect and a
+ * MutationObserver (a microtask) both run before the browser paints, so the wrong theme never shows.
  */
 export function ThemeGuard() {
-  useEffect(() => {
+  useLayoutEffect(() => {
     ensureThemeClass();
     const observer = new MutationObserver(ensureThemeClass);
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });

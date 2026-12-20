@@ -29,7 +29,7 @@ const ar: Dictionary = {
   hero: {
     explore: "اكتشف مجموعتنا",
     story: "اكتشف قصتنا",
-    scroll: "مرّر",
+    scroll: "مرّروا للأسفل",
   },
   home: {
     introEyebrow: "عن الدار",
@@ -42,7 +42,7 @@ const ar: Dictionary = {
     piecesText: "مختارات من قطع معرضنا. اختاروا أي قطعة لمشاهدة تفاصيلها.",
     viewGallery: "شاهد المعرض كاملاً",
     viewAllCollections: "جميع المجموعات",
-    editorialEyebrow: "مقالة",
+    editorialEyebrow: "تأمّلات",
     storeEyebrow: "متجرنا",
     aboutLink: "من نحن",
     visitEyebrow: "زيارة",
@@ -50,7 +50,7 @@ const ar: Dictionary = {
     visitText: "يسعدنا استقبالكم في منطقة المنصور، بغداد.",
   },
   collections: {
-    eyebrow: "المعرض",
+    eyebrow: "المعروضات",
     title: "المجموعات",
     intro: "كل قطعة تُعرض كعمل فني. تصفّحوا حسب المجموعة أو ابحثوا بالاسم.",
     all: "جميع المجوهرات",
@@ -120,7 +120,7 @@ const ar: Dictionary = {
     thumbnails: "الصور المصغّرة",
     viewPiece: "عرض القطعة",
     counter: "{n} / {total}",
-    hint: "استخدم مفاتيح الأسهم للتنقل وEsc للإغلاق",
+    hint: "استخدموا مفاتيح الأسهم للتنقّل، واضغطوا Esc للإغلاق",
   },
   about: {
     eyebrow: "من نحن",
@@ -200,7 +200,7 @@ const ar: Dictionary = {
     view: "عرض",
     open: "افتح",
     drag: "اسحب",
-    zoomHint: "مرّر المؤشر على الصورة لترى التفاصيل",
+    zoomHint: "مرّروا المؤشر فوق الصورة لرؤية التفاصيل",
     marqueeLabel: "مجموعاتنا",
   },
   common: {

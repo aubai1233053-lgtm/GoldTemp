@@ -13,11 +13,13 @@ import { isSampleImage } from "@/lib/utils";
 
 /* ------------------------------------------------------------------ */
 /* Last chapter — arrive at the store                                  */
-/* A door, then the words: a tall arch at the reading start (the visit  */
-/* band that follows puts its arch at the end, so the two alternate)   */
-/* with warm light spilling from it. Once the arch has opened, one band */
-/* of light crosses the photograph; afterwards the pointer carries it.  */
-/* Phones: the words first, then the door.                              */
+/* A shopfront, set symmetrically (chapter one is asymmetric): the     */
+/* house name runs huge across the width like the sign over the door,  */
+/* and the door — a tall arch — stands centred under it, its apex      */
+/* tucked into the name's last line. Wide screens: the words flank the */
+/* door at the reading start, the place and the links at the far side.*/
+/* As the doorway scrolls up its two leaves swing open and one band of */
+/* light crosses the gold. Narrower: sign, door, words, links, centred.*/
 /* ------------------------------------------------------------------ */
 
 export function StoreIntro({
@@ -34,66 +36,69 @@ export function StoreIntro({
   image: StoredImage | null;
 }) {
   return (
-    <section aria-labelledby="store-title" className="story-store relative isolate overflow-clip py-24 sm:py-32 lg:pb-32 lg:pt-44">
-      <div className="shell relative grid items-center gap-y-16 lg:grid-cols-12 lg:gap-x-12">
-        <div className="lg:col-span-6 lg:col-start-7 lg:row-start-1 lg:self-end lg:pb-[4%] xl:col-span-5 xl:col-start-8">
-          <Eyebrow>{t.home.storeEyebrow}</Eyebrow>
-          <SplitReveal
-            as="h2"
-            id="store-title"
-            text={title}
-            by="line"
-            className="display mt-6 max-w-[14ch] text-[2.75rem] text-ivory sm:text-6xl xl:text-[5.25rem] [:lang(ar)_&]:max-w-[16ch] [:lang(ar)_&]:xl:text-[5rem]"
-          />
-          <p className="mt-8 flex items-center gap-4 text-gold light:text-gold-dark">
-            <span aria-hidden="true" className="story-place-rule" />
-            <span className="text-base [:lang(ar)_&]:text-lg">{t.brand.location}</span>
-          </p>
-          <Prose text={text} className="mt-8 max-w-lg" />
-          <div className="mt-11 flex flex-wrap gap-3">
-            <Magnetic>
-              <Link href={`/${locale}/about`} className="btn btn-outline">
-                {t.home.aboutLink}
-              </Link>
-            </Magnetic>
-            <Magnetic>
-              <Link href={`/${locale}/contact`} className="btn btn-gold">
-                {t.nav.contact}
-              </Link>
-            </Magnetic>
+    <section aria-labelledby="store-title" className="story-store relative isolate overflow-clip py-24 sm:py-32 lg:py-36">
+      <div className="shell relative">
+        <header className="story-sign relative z-10 text-center">
+          <Eyebrow className="justify-center">{t.home.storeEyebrow}</Eyebrow>
+          <SplitReveal as="h2" id="store-title" text={title} className="story-name display mx-auto mt-6 text-ivory" />
+        </header>
+
+        <div className="story-front grid items-end gap-y-12 xl:grid-cols-[minmax(0,1fr)_minmax(0,27rem)_minmax(0,1fr)] xl:gap-x-20">
+          <figure className="story-door relative mx-auto w-[80%] max-w-sm sm:w-[52%] xl:col-start-2 xl:row-start-1 xl:w-full xl:max-w-none">
+            <div aria-hidden="true" className="story-door-light" />
+            {image ? (
+              <ArchImage
+                src={image.url}
+                alt={imageAlt(locale, image, title)}
+                sizes="(min-width: 1280px) 432px, (min-width: 640px) 384px, 80vw"
+                quality={80}
+                className="story-door-arch aspect-[5/7] w-full"
+                gap={14}
+              >
+                <StoreDoors />
+                <Sheen sweep intensity={0.9} className="absolute inset-0">
+                  <span className="block size-full" />
+                </Sheen>
+              </ArchImage>
+            ) : (
+              <ArchFrame className="story-door-arch aspect-[5/7] w-full" gap={14}>
+                <ArchPlaceholder />
+              </ArchFrame>
+            )}
+            {image && !isSampleImage(image) && (
+              <figcaption className="mt-5 flex items-center gap-4 text-xs text-mist [:lang(ar)_&]:text-sm">
+                <span>{t.brand.name}</span>
+                <span aria-hidden="true" className="h-px flex-1 bg-line" />
+                <span>{t.brand.location}</span>
+              </figcaption>
+            )}
+          </figure>
+
+          {/* Flanking the door: the words on the reading-start side... */}
+          <div className="story-words mx-auto max-w-md text-center xl:col-start-1 xl:row-start-1 xl:mx-0 xl:mb-[clamp(2.5rem,9svh,6rem)] xl:max-w-[21rem] xl:justify-self-end xl:text-start">
+            <Prose text={text} className="text-[1.0625rem] [:lang(ar)_&]:text-[1.125rem]" />
+          </div>
+
+          {/* ...the place and the ways in on the other. */}
+          <div className="story-ways flex flex-col items-center gap-7 xl:col-start-3 xl:row-start-1 xl:mb-[clamp(2.5rem,9svh,6rem)] xl:items-start xl:justify-self-start">
+            <p className="flex items-center gap-4 text-gold light:text-gold-dark">
+              <span aria-hidden="true" className="story-place-rule" />
+              <span className="text-base [:lang(ar)_&]:text-lg">{t.brand.location}</span>
+            </p>
+            <div className="flex flex-wrap justify-center gap-3 xl:flex-col xl:items-start">
+              <Magnetic>
+                <Link href={`/${locale}/contact`} className="btn btn-gold">
+                  {t.nav.contact}
+                </Link>
+              </Magnetic>
+              <Magnetic>
+                <Link href={`/${locale}/about`} className="btn btn-outline">
+                  {t.home.aboutLink}
+                </Link>
+              </Magnetic>
+            </div>
           </div>
         </div>
-
-        <figure className="story-door relative mx-auto w-[82%] max-w-md sm:w-[62%] lg:col-span-5 lg:col-start-1 lg:row-start-1 lg:w-full lg:max-w-none">
-          <div aria-hidden="true" className="story-door-light" />
-          {image ? (
-            <ArchImage
-              src={image.url}
-              alt={imageAlt(locale, image, title)}
-              sizes="(min-width: 1024px) 36vw, (min-width: 640px) 56vw, 80vw"
-              quality={80}
-              className="story-door-arch aspect-[5/7] w-full"
-              gap={14}
-              parallax={0.06}
-            >
-              <StoreDoors />
-              <Sheen sweep intensity={0.9} className="absolute inset-0">
-                <span className="block size-full" />
-              </Sheen>
-            </ArchImage>
-          ) : (
-            <ArchFrame className="story-door-arch aspect-[5/7] w-full" gap={14}>
-              <ArchPlaceholder />
-            </ArchFrame>
-          )}
-          {image && !isSampleImage(image) && (
-            <figcaption className="mt-5 flex items-center gap-4 text-xs text-mist [:lang(ar)_&]:text-sm">
-              <span>{t.brand.name}</span>
-              <span aria-hidden="true" className="h-px flex-1 bg-line" />
-              <span>{t.brand.location}</span>
-            </figcaption>
-          )}
-        </figure>
       </div>
     </section>
   );

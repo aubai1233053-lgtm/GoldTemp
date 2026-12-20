@@ -269,7 +269,9 @@
 
 @layer components {
   /* ==========================================================================
-     Editorial — the full-bleed pause (always dark, in both themes)
+     Editorial — the reading room (always dark, in both themes)
+     A sticky stage holds the photograph under a plum veil while the copy scrolls over it: the
+     headline in metal, then the paragraph as display type that gilds as it is read.
      ========================================================================== */
 
   /* A dark island: the theme tokens are pinned to their dark values inside the band. */
@@ -285,26 +287,36 @@
     color-scheme: dark;
   }
 
+  /* One composited layer each: the photo settles (transform), the veil thins (opacity). */
+  .editorial-settle {
+    will-change: transform;
+  }
+  .editorial-veil {
+    will-change: opacity;
+  }
+
+  /* Shade on the reading side (where the words start) and at the top and bottom of the room; the far
+     side is left to the light. Mirrored in Arabic. */
   .editorial-scrim {
     background:
-      radial-gradient(ellipse at center, transparent 40%, rgb(14 7 12 / 0.7) 100%),
-      linear-gradient(to bottom, rgb(14 7 12 / 0.55), transparent 22%, transparent 78%, rgb(14 7 12 / 0.6));
+      linear-gradient(90deg, rgb(14 7 12 / 0.6), rgb(14 7 12 / 0.22) 48%, transparent 78%),
+      linear-gradient(to bottom, rgb(14 7 12 / 0.55), transparent 24%, transparent 72%, rgb(14 7 12 / 0.7));
+  }
+  [dir="rtl"] .editorial-scrim {
+    background:
+      linear-gradient(270deg, rgb(14 7 12 / 0.6), rgb(14 7 12 / 0.22) 48%, transparent 78%),
+      linear-gradient(to bottom, rgb(14 7 12 / 0.55), transparent 24%, transparent 72%, rgb(14 7 12 / 0.7));
   }
 
-  /* A soft shade that travels with the words (whatever their length), so the title and the text keep
-     their contrast where the light lands on bright metal. Under the text, over the photo and the light. */
-  .editorial-copy::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset: 2% -6%;
-    pointer-events: none;
-    background: radial-gradient(closest-side, rgb(14 7 12 / 0.68), rgb(14 7 12 / 0.58) 55%, rgb(14 7 12 / 0.28) 82%, transparent);
+  /* The copy: the headline in the first screen, the paragraph rising after it, then room for the
+     reading to finish while the stage is still held (the fill ends as the paragraph's end reaches 40%
+     of the screen). */
+  .editorial-copy {
+    padding-block: clamp(6.5rem, 19svh, 12rem) clamp(16rem, 68svh, 44rem);
   }
 
-  /* The small label sits at the thin edge of that shade, often right in the light (phones): the bright
-     molten tone and a dark halo keep it legible. Also outranks the light theme's deep gold label,
-     which is meant for pearl, not for this always-dark band. */
+  /* The small label sits right on the photograph: the bright molten tone and a dark halo keep it
+     legible. Also outranks the light theme's deep gold label (meant for pearl, not this dark band). */
   .editorial .eyebrow,
   html.light .editorial .eyebrow {
     color: var(--color-molten);
@@ -312,114 +324,55 @@
       0 0 0.75rem rgb(14 7 12 / 0.95),
       0 0 0.25rem rgb(14 7 12 / 0.8);
   }
-  .editorial .eyebrow > span:first-child {
-    box-shadow: 0 0 0.5rem rgb(14 7 12 / 0.9);
+
+  /* The headline, huge: its first words at the reading start, the rest pushed to the far edge. */
+  .editorial-title {
+    margin-block-start: clamp(1.25rem, 0.8rem + 1vw, 2rem);
+    font-size: clamp(3.4rem, 0.6rem + 9.4vw, 10.75rem);
+    line-height: 0.94;
+    text-wrap: wrap;
+  }
+  :lang(ar) .editorial-title {
+    --tw-leading: 1.28;
+    font-size: clamp(3.5rem, 1rem + 8.4vw, 9.75rem);
+    line-height: 1.28;
+  }
+  .editorial-title-line {
+    display: block;
+  }
+  .editorial-title-end {
+    text-align: end;
+  }
+  /* Room for Ruqaa's tails and dots inside the clipped metal. */
+  :lang(ar) .editorial-title-line {
+    padding-block-end: 0.08em;
   }
 
-  .editorial-rule {
-    width: 3.5rem;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, var(--color-gold), transparent);
+  /* The paragraph as display type, indented under the headline. ScrollFill lights it word by word. */
+  .editorial-read {
+    margin-block-start: clamp(5rem, 20svh, 13rem);
+    padding-inline-start: clamp(0rem, 13vw - 3rem, 17rem);
   }
-
-  /* Window light. Two tall pointed arches of sunlight, slanted as if cast from a high window at the
-     reading start, fading towards the floor (SVG mask, same arch geometry as archMaskPath). The layer
-     moves by --lx % of the band; the room inside it moves back by the same amount, so the unveiled
-     photo stays aligned with the one under the veil. Transforms only. Mirrored in Arabic. */
-  .editorial-light {
-    --lx: -8;
-    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 260' width='200' height='260'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='.5' stop-color='%23fff' stop-opacity='.85'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'%3E%3CfeGaussianBlur stdDeviation='1.3'/%3E%3C/filter%3E%3C/defs%3E%3Cg transform='skewX(14)' filter='url(%23b)'%3E%3Cpath fill='url(%23g)' d='M18.00,246.00 L18.00,30.64 C18.00,25.41 20.16,20.41 23.98,16.84 C28.71,12.40 34.12,8.74 40.00,6.00 C45.88,8.74 51.29,12.40 56.02,16.84 C59.84,20.41 62.00,25.41 62.00,30.64 L62.00,246.00 Z M74.00,246.00 L74.00,30.64 C74.00,25.41 76.16,20.41 79.98,16.84 C84.71,12.40 90.12,8.74 96.00,6.00 C101.88,8.74 107.29,12.40 112.02,16.84 C115.84,20.41 118.00,25.41 118.00,30.64 L118.00,246.00 Z'/%3E%3C/g%3E%3C/svg%3E");
-    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 260' width='200' height='260'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='.5' stop-color='%23fff' stop-opacity='.85'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'%3E%3CfeGaussianBlur stdDeviation='1.3'/%3E%3C/filter%3E%3C/defs%3E%3Cg transform='skewX(14)' filter='url(%23b)'%3E%3Cpath fill='url(%23g)' d='M18.00,246.00 L18.00,30.64 C18.00,25.41 20.16,20.41 23.98,16.84 C28.71,12.40 34.12,8.74 40.00,6.00 C45.88,8.74 51.29,12.40 56.02,16.84 C59.84,20.41 62.00,25.41 62.00,30.64 L62.00,246.00 Z M74.00,246.00 L74.00,30.64 C74.00,25.41 76.16,20.41 79.98,16.84 C84.71,12.40 90.12,8.74 96.00,6.00 C101.88,8.74 107.29,12.40 112.02,16.84 C115.84,20.41 118.00,25.41 118.00,30.64 L118.00,246.00 Z'/%3E%3C/g%3E%3C/svg%3E");
-    -webkit-mask-repeat: no-repeat;
-    mask-repeat: no-repeat;
-    -webkit-mask-size: min(98vw, 62svh) auto;
-    mask-size: min(98vw, 62svh) auto;
-    -webkit-mask-position: left 0 top clamp(0.5rem, 4svh, 2.5rem);
-    mask-position: left 0 top clamp(0.5rem, 4svh, 2.5rem);
-    transform: translate3d(calc(var(--lx) * 1%), 0, 0);
-    will-change: transform, opacity;
-    pointer-events: none;
+  .editorial-words {
+    max-width: 17em;
+    font-family: var(--font-display);
+    font-size: clamp(1.875rem, 0.95rem + 2.75vw, 3.75rem);
+    font-optical-sizing: auto;
+    line-height: 1.16;
+    letter-spacing: -0.012em;
+    color: #f8efdd;
+    text-wrap: pretty;
   }
-  .editorial-room {
-    transform: translate3d(calc(var(--lx) * -1%), 0, 0);
-    will-change: transform;
-  }
-  [dir="rtl"] .editorial-light {
-    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 260' width='200' height='260'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='.5' stop-color='%23fff' stop-opacity='.85'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'%3E%3CfeGaussianBlur stdDeviation='1.3'/%3E%3C/filter%3E%3C/defs%3E%3Cg transform='skewX(-14)' filter='url(%23b)'%3E%3Cpath fill='url(%23g)' d='M138.00,246.00 L138.00,30.64 C138.00,25.41 140.16,20.41 143.98,16.84 C148.71,12.40 154.12,8.74 160.00,6.00 C165.88,8.74 171.29,12.40 176.02,16.84 C179.84,20.41 182.00,25.41 182.00,30.64 L182.00,246.00 Z M82.00,246.00 L82.00,30.64 C82.00,25.41 84.16,20.41 87.98,16.84 C92.71,12.40 98.12,8.74 104.00,6.00 C109.88,8.74 115.29,12.40 120.02,16.84 C123.84,20.41 126.00,25.41 126.00,30.64 L126.00,246.00 Z'/%3E%3C/g%3E%3C/svg%3E");
-    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 260' width='200' height='260'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='.5' stop-color='%23fff' stop-opacity='.85'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='b' x='-20%25' y='-20%25' width='140%25' height='140%25'%3E%3CfeGaussianBlur stdDeviation='1.3'/%3E%3C/filter%3E%3C/defs%3E%3Cg transform='skewX(-14)' filter='url(%23b)'%3E%3Cpath fill='url(%23g)' d='M138.00,246.00 L138.00,30.64 C138.00,25.41 140.16,20.41 143.98,16.84 C148.71,12.40 154.12,8.74 160.00,6.00 C165.88,8.74 171.29,12.40 176.02,16.84 C179.84,20.41 182.00,25.41 182.00,30.64 L182.00,246.00 Z M82.00,246.00 L82.00,30.64 C82.00,25.41 84.16,20.41 87.98,16.84 C92.71,12.40 98.12,8.74 104.00,6.00 C109.88,8.74 115.29,12.40 120.02,16.84 C123.84,20.41 126.00,25.41 126.00,30.64 L126.00,246.00 Z'/%3E%3C/g%3E%3C/svg%3E");
-    -webkit-mask-position: right 0 top clamp(0.5rem, 4svh, 2.5rem);
-    mask-position: right 0 top clamp(0.5rem, 4svh, 2.5rem);
-    transform: translate3d(calc(var(--lx) * -1%), 0, 0);
-  }
-  [dir="rtl"] .editorial-room {
-    transform: translate3d(calc(var(--lx) * 1%), 0, 0);
-  }
-  @media (min-width: 40rem) {
-    .editorial-light {
-      -webkit-mask-size: min(70vw, 74svh) auto;
-      mask-size: min(70vw, 74svh) auto;
-    }
-  }
-  @media (min-width: 64rem) {
-    .editorial-light {
-      -webkit-mask-size: min(52vw, 84svh) auto;
-      mask-size: min(52vw, 84svh) auto;
-    }
-  }
-  /* Where the light falls the gold is seen as it is, a little hotter. */
-  .editorial-lit {
-    filter: brightness(1.22) saturate(1.12);
-  }
-  .editorial-glow {
-    background: linear-gradient(to bottom, rgb(255 230 172 / 0.22), rgb(255 230 172 / 0.08) 55%, transparent);
-    mix-blend-mode: screen;
-  }
-
-  /* Gold dust: specks rising slowly and turning in the light (seen only inside it). Transform + opacity
-     only; paused while the band is offscreen (data-awake). */
-  .editorial-mote {
-    position: absolute;
-    inset-inline-start: var(--x);
-    top: var(--y);
-    width: var(--s);
-    height: var(--s);
-    border-radius: 50%;
-    background: radial-gradient(circle, rgb(255 248 228) 0%, rgb(255 236 190 / 0.85) 28%, color-mix(in oklab, var(--color-molten) 40%, transparent) 52%, transparent 72%);
-    mix-blend-mode: screen;
-    opacity: 0;
-    /* Negative delays: the dust is already in the air when the band arrives. */
-    animation: editorial-mote var(--t) linear calc(var(--d) * -1) infinite;
-    animation-play-state: paused;
-    will-change: transform, opacity;
-  }
-  .editorial[data-awake] .editorial-mote {
-    animation-play-state: running;
-  }
-}
-
-@keyframes editorial-mote {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 0, 0) scale(0.6);
-  }
-  16% {
-    opacity: 0.95;
-  }
-  48% {
-    opacity: 0.45;
-    transform: translate3d(0.7rem, -3.5rem, 0) scale(1);
-  }
-  70% {
-    opacity: 0.85;
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(-0.4rem, -7.5rem, 0) scale(0.7);
+  :lang(ar) .editorial-words {
+    max-width: 15em;
+    font-size: clamp(1.875rem, 1.05rem + 2.4vw, 3.4rem);
+    line-height: 1.62;
+    letter-spacing: 0;
   }
 }
 
 @layer utilities {
-  /* The band stays dark in the light theme: keep the bright metal for its emphasis. */
+  /* The band stays dark in the light theme: keep the bright metal. */
   html.light .editorial .text-molten {
     background-image: linear-gradient(
       100deg,
@@ -433,23 +386,43 @@
       #c5a059 100%
     );
   }
+  /* The headline sits right on the photograph: a brighter metal than the shared one, so that at rest
+     (the end of the band's pass) it is champagne rather than the dark end of the gold. */
+  .editorial .editorial-title.text-molten,
+  html.light .editorial .editorial-title.text-molten {
+    background-image: linear-gradient(
+      100deg,
+      #c9a560 0%,
+      #e2c483 22%,
+      #f2d597 32%,
+      #fff6dc 36%,
+      #f2d597 40%,
+      #e6c98a 52%,
+      #d2b06c 74%,
+      #e6c98a 100%
+    );
+  }
+  /* The headline's band of light is tied to its rise: it starts as the headline comes up and has
+     crossed it by the time the stage takes hold (scrubbed both ways, nothing runs at rest). */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .editorial .editorial-title.text-molten {
+        animation: gild-pass 1ms linear both;
+        animation-timeline: view();
+        animation-range: entry 15% cover 56%;
+      }
+    }
+  }
 }
 
-/* Reduced motion: the band at rest. The photo settled, the veil at its reading depth, the window light
-   still and on, no dust. !important outranks the inline styles of the scroll-linked motion values. */
+/* Reduced motion: the photo still, the veil at its reading depth. !important outranks the inline
+   styles of the scroll-linked motion values. */
 @media (prefers-reduced-motion: reduce) {
   .editorial-settle {
     transform: none !important;
   }
   .editorial-veil {
-    opacity: 0.6 !important;
-  }
-  .editorial-light {
-    --lx: -8 !important;
-    opacity: 1 !important;
-  }
-  .editorial-dust {
-    display: none;
+    opacity: 0.62 !important;
   }
 }
 
@@ -457,6 +430,33 @@
   /* ==========================================================================
      Store intro — the last chapter
      ========================================================================== */
+
+  /* The sign: the house name across the width. The door below tucks its apex into the name's last
+     line (a negative margin in units of the name's size), so the letters stand in front of the arch;
+     a halo of the page colour keeps them legible where they cross the photograph. */
+  .story-store {
+    --story-name: clamp(2.9rem, 0.5rem + 8vw, 9rem);
+  }
+  :lang(ar) .story-store {
+    --story-name: clamp(3.1rem, 0.9rem + 7.2vw, 8.5rem);
+  }
+  .story-name {
+    font-size: var(--story-name);
+    line-height: 0.95;
+    text-shadow:
+      0 0 0.1em var(--color-ink),
+      0 0 0.035em var(--color-ink);
+  }
+  :lang(ar) .story-name {
+    line-height: 1.3;
+  }
+  .story-front {
+    position: relative;
+    margin-block-start: calc(var(--story-name) * -0.4);
+  }
+  :lang(ar) .story-front {
+    margin-block-start: calc(var(--story-name) * -0.5);
+  }
 
   /* Warm light spilling from the doorway onto the page around it. */
   .story-door-light {

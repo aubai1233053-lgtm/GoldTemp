@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { WhatsAppIcon } from "@/components/icons/brand-icons";
 import { Magnetic } from "@/components/motion/magnetic";
 import { useI18n } from "@/components/providers";
-import { cn } from "@/lib/utils";
 
 type Props = {
   href: string;
@@ -63,20 +62,10 @@ export function InquireCta({ href, note }: Props) {
         <p className="mt-4 text-xs text-mist [:lang(ar)_&]:text-[0.8125rem]">{note}</p>
       </div>
 
-      <div
-        className={cn(
-          "fixed inset-x-0 bottom-0 z-[45] border-t border-line/80 bg-ink/95 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur-md transition-transform duration-300 lg:hidden",
-          showBar ? "translate-y-0" : "translate-y-full pointer-events-none",
-        )}
-        aria-hidden={!showBar}
-      >
-        <a
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="piece-cta w-full min-h-12"
-          tabIndex={showBar ? 0 : -1}
-        >
+      {/* Phones and tablets (piece.css .piece-cta-bar): page-content level, so the open mobile menu
+          covers it; the page reserves its height for focus scrolling (scroll-padding-bottom). */}
+      <div className="piece-cta-bar" data-shown={showBar} aria-hidden={!showBar}>
+        <a href={href} target="_blank" rel="noopener noreferrer" className="piece-cta" tabIndex={showBar ? 0 : -1}>
           <WhatsAppIcon size={18} />
           {t.piece.inquire}
         </a>
