@@ -1,14 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { CSSProperties } from "react";
 import { WhatsAppIcon } from "@/components/icons/brand-icons";
 import { ArchFrame, ArchImage } from "@/components/motion/arch";
 import { Magnetic } from "@/components/motion/magnetic";
 import { ScrollFill } from "@/components/motion/scroll-fill";
 import { SplitReveal } from "@/components/motion/split-reveal";
 import { PageHeader } from "@/components/site/page-header";
-import { Reveal } from "@/components/ui/reveal";
 import { Eyebrow, Prose } from "@/components/ui/typography";
 import { getDictionary } from "@/i18n";
 import { isLocale, pick } from "@/i18n/config";
@@ -73,7 +71,6 @@ export default async function AboutPage({ params }: PageProps<"/[locale]/about">
             {lead && (
               <ScrollFill
                 text={lead}
-                from={0.16}
                 className="font-display text-[1.75rem] leading-[1.3] text-ivory sm:text-4xl sm:leading-[1.28] lg:text-[2.6rem] [:lang(ar)_&]:text-[1.65rem] [:lang(ar)_&]:leading-[1.75] sm:[:lang(ar)_&]:text-[2.1rem]"
               />
             )}
@@ -117,7 +114,10 @@ export default async function AboutPage({ params }: PageProps<"/[locale]/about">
         </section>
       )}
 
-      {/* Philosophy — an arcade: each value stands in its own arch */}
+      {/* Philosophy — a ledger of values engraved in large type. A reading lamp sits at the middle of
+          the screen: as each value passes it, gold pours along its rule and its title catches the light
+          (scroll-driven CSS, compositor only; at rest, without support or with reduced motion every
+          title is plain, legible type and every rule is drawn). */}
       {values.length > 0 && (
         <section aria-labelledby="values-title" className="about-values relative isolate overflow-clip border-t border-line/50 bg-ink-2 py-24 sm:py-32 lg:py-40">
           <div aria-hidden="true" className="about-values-aura" />
@@ -128,40 +128,24 @@ export default async function AboutPage({ params }: PageProps<"/[locale]/about">
                 as="h2"
                 id="values-title"
                 text={t.about.philosophyTitle}
-                className="display mt-6 text-[2.75rem] text-ivory sm:text-6xl lg:text-7xl [:lang(ar)_&]:text-5xl sm:[:lang(ar)_&]:text-6xl"
+                className="display mt-6 text-[2.75rem] text-ivory sm:text-6xl lg:text-7xl [:lang(ar)_&]:text-5xl [:lang(ar)_&]:leading-[1.3] sm:[:lang(ar)_&]:text-6xl"
               />
             </div>
-          </div>
-          <div
-            className="about-arcade shell mt-14 sm:mt-20"
-            role="region"
-            aria-labelledby="values-title"
-            tabIndex={0}
-            style={{ "--cols": values.length <= 5 ? values.length : values.length === 6 ? 3 : 4 } as CSSProperties}
-          >
-            <ul className="about-arcade-row">
+            <ul className="about-ledger mt-14 sm:mt-20 lg:mt-24">
               {values.map((v, i) => (
-                <li key={i} className="about-value group">
-                  <ArchFrame
-                    className="about-value-frame"
-                    delay={i * 0.14}
-                    amount={0.3}
-                    windowClassName="about-value-window"
-                    outlineClassName="about-value-outline"
-                  >
-                    <span className="about-value-light" />
-                  </ArchFrame>
-                  <Reveal className="about-value-body" delay={0.35 + i * 0.14} y={14}>
-                    <div className="about-value-head">
-                      <span className="about-value-mark" aria-hidden="true" />
-                      {v.title && (
-                        <h3 className="display text-[1.65rem] leading-[1.1] text-ivory xl:text-[1.75rem] [:lang(ar)_&]:text-[1.65rem] [:lang(ar)_&]:leading-snug">
-                          {v.title}
-                        </h3>
-                      )}
-                    </div>
-                    {v.text && <p className="mt-4 text-[0.9375rem] leading-[1.7] text-mist [:lang(ar)_&]:text-base [:lang(ar)_&]:leading-[1.85]">{v.text}</p>}
-                  </Reveal>
+                <li key={i} className="about-ledger-row">
+                  <span aria-hidden="true" className="about-ledger-rule">
+                    <span className="about-ledger-pour" />
+                  </span>
+                  {v.title && (
+                    <h3 className="about-ledger-title display">
+                      <span className="about-ledger-word">{v.title}</span>
+                      <span aria-hidden="true" className="about-ledger-lit">
+                        {v.title}
+                      </span>
+                    </h3>
+                  )}
+                  {v.text && <p className="about-ledger-text">{v.text}</p>}
                 </li>
               ))}
             </ul>

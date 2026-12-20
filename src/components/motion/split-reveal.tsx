@@ -55,16 +55,30 @@ function groupLines(root: HTMLElement) {
   }
 }
 
+/**
+ * An emphasised word paints the metal on an inner `.sr-gild` box (motion-type.css), not on the word: the
+ * gilded box is grown to the mask's padding box so Ruqaa dots, tall ligatures and italic overhangs
+ * outside the line box still get metal, while the word itself (the box that rises, and that other code
+ * measures) keeps exactly the size of a plain word.
+ */
 function Word({ children, index, emIndex }: { children: string; index?: number; emIndex?: number }) {
+  const em = emIndex !== undefined;
   const vars = { "--sr-i": index, "--sr-k": emIndex } as CSSProperties;
   return (
-    <span className={cn("sr-mask", emIndex !== undefined && "sr-mask--em")}>
-      <span className={cn("sr-word", emIndex !== undefined && "sr-word--em")} data-reveal="" style={vars}>
-        {children}
+    <span className={cn("sr-mask", em && "sr-mask--em")}>
+      <span className={cn("sr-word", em && "sr-word--em")} data-reveal="" style={vars}>
+        {em ? <span className="sr-gild">{children}</span> : children}
       </span>
     </span>
   );
 }
+
+/** One pass of light across a gilded word; equal to the CSS arrival sweep (`sr-gild` in motion-type.css). */
+const GILD_FRAMES: Keyframe[] = [{ backgroundPosition: "100% 0" }, { backgroundPosition: "-66.6667% 0" }];
+const GILD_MS = 3400;
+const GILD_STEP_MS = 260;
+const GILD_EASE = "cubic-bezier(0.65, 0, 0.35, 1)";
+const GILD_QUERY = "(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)";
 
 type Dir = "ltr" | "rtl";
 type Token = { space: true; text: string; em: boolean } | { space: false; text: string; em: boolean; dir: Dir | undefined };
@@ -239,6 +253,38 @@ export function SplitReveal({
     }
     return () => cancelAnimationFrame(raf);
   }, [play, once]);
+
+  // The light crosses the emphasis once when the words arrive (CSS, finite). After that a fine pointer
+  // reaching the gold sends one more pass across it — the pointer as a lamp — and nothing runs at rest.
+  const entered = phase === "in";
+  useEffect(() => {
+    const root = ref.current;
+    if (!root || !entered || typeof window.matchMedia !== "function") return;
+    const ems = root.querySelectorAll<HTMLElement>("em");
+    if (!ems.length || typeof root.animate !== "function") return;
+    const allowed = window.matchMedia(GILD_QUERY);
+    let passes: Animation[] = [];
+    const onEnter = (event: PointerEvent) => {
+      if (event.pointerType === "touch" || !allowed.matches) return;
+      const words = [...root.querySelectorAll<HTMLElement>(".sr-gild")];
+      // Still lit by the arrival sweep or the previous pass: let it finish.
+      if (words.some((word) => word.getAnimations().length > 0)) return;
+      passes = words.map((word, k) =>
+        word.animate(GILD_FRAMES, {
+          duration: GILD_MS,
+          delay: k * GILD_STEP_MS,
+          easing: GILD_EASE,
+          // Right-to-left words: the light travels in reading order.
+          direction: word.closest(".sr-run")?.getAttribute("dir") === "rtl" ? "reverse" : "normal",
+        }),
+      );
+    };
+    ems.forEach((em) => em.addEventListener("pointerenter", onEnter));
+    return () => {
+      ems.forEach((em) => em.removeEventListener("pointerenter", onEnter));
+      passes.forEach((pass) => pass.cancel());
+    };
+  }, [entered, text, emClassName, by]);
 
   const content = useMemo(() => buildContent(text, emClassName, by === "line"), [text, emClassName, by]);
 

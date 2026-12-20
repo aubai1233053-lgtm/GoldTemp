@@ -41,7 +41,7 @@ export default async function CreditsPage({ params }: PageProps<"/[locale]/credi
                   </div>
                   <p className="credit-title font-[family-name:var(--font-bodoni)] text-lg leading-snug text-ivory sm:text-xl" lang="en" dir="ltr">
                     {c.sourceUrl ? (
-                      <a href={c.sourceUrl} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-gold-light">
+                      <a href={c.sourceUrl} target="_blank" rel="noopener noreferrer" className="credit-title-link">
                         {c.title || c.file}
                       </a>
                     ) : (
@@ -52,20 +52,20 @@ export default async function CreditsPage({ params }: PageProps<"/[locale]/credi
                     {t.credits.by}{" "}
                     <span lang="en" dir="ltr">
                       {c.creatorUrl ? (
-                        <a href={c.creatorUrl} target="_blank" rel="noopener noreferrer" className="text-ivory/80 transition-colors hover:text-gold-light">
+                        <a href={c.creatorUrl} target="_blank" rel="noopener noreferrer" className="credit-link text-ivory hover:text-gold-light focus-visible:text-gold-light light:hover:text-gold-dark light:focus-visible:text-gold-dark">
                           {c.creator}
                         </a>
                       ) : (
                         c.creator
                       )}
                     </span>
-                    {c.provider && <span className="text-mist/70"> · {c.provider}</span>}
+                    {c.provider && <span> · {c.provider}</span>}
                   </p>
                   <p className="text-mist sm:text-end">
                     {t.credits.license}:{" "}
                     <span lang="en" dir="ltr">
                       {c.licenseUrl ? (
-                        <a href={c.licenseUrl} target="_blank" rel="noopener noreferrer" className="text-gold-light/90 transition-colors hover:text-gold-light">
+                        <a href={c.licenseUrl} target="_blank" rel="noopener noreferrer" className="credit-link text-gold-light hover:text-ivory focus-visible:text-ivory light:text-gold-dark light:hover:text-ivory light:focus-visible:text-ivory">
                           {c.license}
                         </a>
                       ) : (
@@ -73,7 +73,7 @@ export default async function CreditsPage({ params }: PageProps<"/[locale]/credi
                       )}
                     </span>
                     {c.modifications && (
-                      <span className="block text-xs text-mist/70" lang="en">
+                      <span className="mt-0.5 block text-xs text-mist" lang="en">
                         {c.modifications}
                       </span>
                     )}

@@ -8,14 +8,16 @@ export type ScrollFillProps = {
   /** Plain text; blank lines separate paragraphs. */
   text: string;
   className?: string;
-  /** Opacity of words not yet reached. Default 0.18. */
+  /** Opacity of words not yet reached. Default 0.4. Never below the legibility floor in motion-type.css
+   *  (0.38 on dark, 0.47 in the light theme), so text that has not lit up yet is still readable. */
   from?: number;
-  /** Scroll range of the fill (Motion `useScroll` offset). Default: from the block's top at 85% of the
-   *  viewport until its bottom reaches the middle. */
+  /** Scroll range of the fill (Motion `useScroll` offset). Default: from the block's top at 90% of the
+   *  viewport until its centre reaches 60%, so the whole block is lit by the time it sits where people
+   *  read, not only once it has passed the middle of the screen. */
   offset?: UseScrollOptions["offset"];
 };
 
-const DEFAULT_OFFSET: UseScrollOptions["offset"] = ["start 0.85", "end 0.5"];
+const DEFAULT_OFFSET: UseScrollOptions["offset"] = ["start 0.9", "center 0.6"];
 
 /**
  * Paragraph(s) whose words brighten one by one as the block scrolls through the viewport, like
@@ -24,8 +26,9 @@ const DEFAULT_OFFSET: UseScrollOptions["offset"] = ["start 0.85", "end 0.5"];
  * re-renders nothing. Server HTML is already in the dim state; without JavaScript every word is
  * fully visible (`data-reveal`), and reduced motion shows the text fully lit.
  */
-export function ScrollFill({ text, className, from = 0.18, offset = DEFAULT_OFFSET }: ScrollFillProps) {
+export function ScrollFill({ text, className, from = 0.4, offset = DEFAULT_OFFSET }: ScrollFillProps) {
   const ref = useRef<HTMLDivElement>(null);
+  const last = useRef("");
   const { scrollYProgress } = useScroll({ target: ref, offset });
   // Page progress: a block too close to the end of the page to reach its end offset still fills.
   const { scrollYProgress: pageProgress } = useScroll();
@@ -35,8 +38,12 @@ export function ScrollFill({ text, className, from = 0.18, offset = DEFAULT_OFFS
     if (!el) return;
     const root = document.documentElement;
     const atEnd = pageProgress.get() > 0.995 || root.scrollHeight <= window.innerHeight + 1;
-    const fill = atEnd ? 1 : scrollYProgress.get();
-    el.style.setProperty("--sf-fill", fill.toFixed(4));
+    const fill = (atEnd ? 1 : scrollYProgress.get()).toFixed(3);
+    // Page progress changes on every scroll frame, the fill mostly does not (block off screen, or
+    // already lit): a write restyles every word, so only write a new value.
+    if (fill === last.current) return;
+    last.current = fill;
+    el.style.setProperty("--sf-fill", fill);
   };
 
   useMotionValueEvent(scrollYProgress, "change", write);

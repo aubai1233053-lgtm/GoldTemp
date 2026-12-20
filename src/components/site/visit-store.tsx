@@ -92,7 +92,12 @@ export function StoreDetails({ locale, t, settings, className }: { locale: Local
         <dt className="visit-label">{t.contact.address}</dt>
         <dd className="mt-2.5">
           <p className="text-pretty text-lg leading-snug text-ivory sm:text-xl [:lang(ar)_&]:leading-relaxed">{address}</p>
-          <a href={settings.googleMapsUrl} target="_blank" rel="noopener noreferrer" className="link-line mt-2 text-sm text-gold-light hover:text-gold">
+          <a
+            href={settings.googleMapsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="visit-maps-link link-line text-sm text-gold-light hover:text-gold light:text-gold-dark light:hover:text-ivory"
+          >
             {t.contact.openInMaps}
           </a>
         </dd>
@@ -102,7 +107,7 @@ export function StoreDetails({ locale, t, settings, className }: { locale: Local
         <dd className="mt-2.5">
           <a
             href={telHref(settings.phone)}
-            className="visit-phone -my-1 inline-block whitespace-nowrap py-1 text-lg tabular-nums text-ivory transition-colors hover:text-gold-light sm:text-xl"
+            className="visit-phone -my-2 inline-block whitespace-nowrap py-2 text-lg tabular-nums text-ivory transition-colors hover:text-gold-light sm:text-xl"
             dir="ltr"
           >
             {settings.phone}

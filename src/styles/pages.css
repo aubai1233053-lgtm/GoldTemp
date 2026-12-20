@@ -82,6 +82,16 @@
     font-size: 0.875rem;
   }
 
+  /* "Open in Google Maps": a 44px touch target with the same footprint as before (the padding is
+     taken back by negative margins; the underline stays just under the words). */
+  .visit-maps-link.link-line {
+    margin-block: 0 -0.5rem;
+    padding-block: 0.75rem;
+  }
+  .visit-maps-link.link-line::after {
+    bottom: 0.5rem;
+  }
+
   /* ---- Map in an arch ---------------------------------------------------------------- */
 
   .store-map-figure {
@@ -902,142 +912,239 @@
     background: radial-gradient(44rem 26rem at 50% 42%, color-mix(in oklab, var(--color-gold) 8%, transparent), transparent 70%);
   }
 
-  /* Phones and tablets: a row you swipe through (snap). Wide screens: the whole arcade at once. */
-  .about-arcade {
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: 1.25rem;
-    scrollbar-width: none;
-    padding-block: 0.5rem 1rem;
+  /* A ledger: each value is a row on a hairline, its title in large engraved type, its words beside
+     it on wide screens and beneath it on phones. */
+  .about-ledger {
+    border-bottom: 1px solid var(--color-line);
   }
-  .about-arcade::-webkit-scrollbar {
-    display: none;
-  }
-  .about-arcade:focus-visible {
-    outline: 1px solid var(--color-gold-light);
-    outline-offset: -1px;
-  }
-  .about-arcade-row {
-    display: flex;
-    gap: 1rem;
-    width: max-content;
-    /* The plinth the arcade stands on. */
-    border-bottom: 1px solid color-mix(in oklab, var(--color-gold) 30%, transparent);
-  }
-  .about-value {
+  .about-ledger-row {
     position: relative;
-    flex: none;
-    width: clamp(15rem, 66vw, 18.5rem);
-    scroll-snap-align: start;
+    display: grid;
+    gap: 1.1rem;
+    padding-block: 2.1rem 2.4rem;
+    view-timeline-name: --about-value;
+    view-timeline-axis: block;
   }
-  @media (min-width: 40rem) {
-    .about-arcade {
-      scroll-padding-inline: 2rem;
-    }
-    .about-arcade-row {
-      gap: 1.25rem;
+  @media (min-width: 64rem) {
+    .about-ledger-row {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 25rem);
+      align-items: end;
+      column-gap: 4rem;
+      padding-block: 2.75rem 3.1rem;
     }
   }
   @media (min-width: 80rem) {
-    .about-arcade {
-      overflow: visible;
-      scroll-snap-type: none;
-    }
-    .about-arcade-row {
-      display: grid;
-      width: auto;
-      grid-template-columns: repeat(var(--cols, 5), minmax(0, 19rem));
-      justify-content: space-between;
-      gap: 1.5rem;
-    }
-    .about-value {
-      width: auto;
-    }
-    /* Mark, title and text share rows across the arcade, so a two-line title in one niche does not
-       push its paragraph below its neighbours'. The arch's rise becomes a spacer row of its own. */
-    @supports (grid-template-rows: subgrid) {
-      .about-arcade-row {
-        row-gap: 2.5rem;
-      }
-      .about-value {
-        display: grid;
-        grid-row: span 3;
-        grid-template-rows: subgrid;
-        row-gap: 0;
-      }
-      .about-value-body {
-        display: grid;
-        grid-row: 1 / -1;
-        grid-template-rows: subgrid;
-        row-gap: 0;
-        padding-top: 0;
-      }
-      .about-value-body::before {
-        content: "";
-        aspect-ratio: 1 / 0.56;
-        margin-bottom: 0.5rem;
-      }
-      /* Marks stand at one height across the arcade (like keystones); titles sit on the row's
-         floor so each stays close to its paragraph. */
-      .about-value-head {
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-      }
+    .about-ledger-row {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 27rem);
+      column-gap: 6rem;
     }
   }
 
-  .about-value-frame {
+  /* The row's hairline, and the gold that pours along it (drawn at rest). */
+  .about-ledger-rule {
+    position: absolute;
+    inset-inline: 0;
+    top: -1px;
+    height: 1px;
+    background-color: var(--color-line);
+    overflow-x: clip;
+    pointer-events: none;
+  }
+  .about-ledger-pour {
     position: absolute;
     inset: 0;
+    background: linear-gradient(
+      to right,
+      color-mix(in oklab, var(--color-gold-dark) 70%, transparent),
+      var(--color-gold) 60%,
+      var(--color-gold-light) 90%,
+      var(--color-molten)
+    );
   }
-  .about-value-window {
-    --arch-fill: var(--color-ink);
+  [dir="rtl"] .about-ledger-pour {
+    background: linear-gradient(
+      to left,
+      color-mix(in oklab, var(--color-gold-dark) 70%, transparent),
+      var(--color-gold) 60%,
+      var(--color-gold-light) 90%,
+      var(--color-molten)
+    );
   }
-  .about-value-outline {
-    color: color-mix(in oklab, var(--color-gold) 58%, transparent);
-  }
-  /* Light rising from the threshold of each niche; brighter under the pointer. */
-  .about-value-light {
+  /* The spark running just ahead of the pour. It rides on the pour's transform (no animation of its
+     own) and is clipped away by the rule once the line is complete. */
+  .about-ledger-pour::after {
+    content: "";
     position: absolute;
-    inset: 0;
-    background:
-      radial-gradient(110% 48% at 50% 104%, color-mix(in oklab, var(--color-molten) 13%, transparent), transparent 72%),
-      radial-gradient(60% 26% at 50% 0%, color-mix(in oklab, var(--color-gold) 9%, transparent), transparent 80%);
-    opacity: 0.7;
-    transition: opacity 0.9s var(--ease-luxe);
+    top: -3px;
+    inset-inline-end: -3.25rem;
+    width: 3.75rem;
+    height: 7px;
+    border-radius: 999px;
+    background: radial-gradient(closest-side, var(--color-molten), color-mix(in oklab, var(--color-molten) 0%, transparent));
   }
-  html.light .about-value-light {
-    background:
-      radial-gradient(110% 48% at 50% 104%, color-mix(in oklab, var(--color-gold) 18%, transparent), transparent 72%),
-      radial-gradient(60% 26% at 50% 0%, color-mix(in oklab, var(--color-gold) 10%, transparent), transparent 80%);
+  html.light .about-ledger-pour {
+    background: linear-gradient(to right, color-mix(in oklab, var(--color-gold) 40%, transparent), var(--color-gold) 65%, var(--color-gold-dark));
   }
-  @media (hover: hover) {
-    .about-value:hover .about-value-light {
-      opacity: 1;
+  html.light[dir="rtl"] .about-ledger-pour,
+  html.light [dir="rtl"] .about-ledger-pour {
+    background: linear-gradient(to left, color-mix(in oklab, var(--color-gold) 40%, transparent), var(--color-gold) 65%, var(--color-gold-dark));
+  }
+  html.light .about-ledger-pour::after {
+    background: radial-gradient(closest-side, var(--color-gold), color-mix(in oklab, var(--color-gold) 0%, transparent));
+  }
+
+  /* Title: the type itself, and an engraved-gold copy on top that the lamp lights. Both share one grid
+     cell so they overlap exactly; the padding gives calligraphic swashes room inside the gilt. */
+  .about-ledger-title {
+    display: grid;
+    margin-inline: -0.12em;
+    margin-block: -0.14em;
+    font-size: clamp(2.6rem, 9.5vw, 3.25rem);
+    line-height: 1.02;
+    letter-spacing: -0.01em;
+    color: var(--color-ivory);
+    text-wrap: balance;
+  }
+  :lang(ar) .about-ledger-title {
+    font-size: clamp(2.35rem, 8.6vw, 3rem);
+    line-height: 1.32;
+    letter-spacing: 0;
+  }
+  @media (min-width: 40rem) {
+    .about-ledger-title {
+      font-size: clamp(3.25rem, 6.4vw, 4.25rem);
     }
-    .about-value:hover .about-value-outline {
-      color: var(--color-gold);
+    :lang(ar) .about-ledger-title {
+      font-size: clamp(3rem, 5.6vw, 3.75rem);
+    }
+  }
+  @media (min-width: 64rem) {
+    .about-ledger-title {
+      font-size: clamp(3.75rem, 5.2vw, 5.5rem);
+    }
+    :lang(ar) .about-ledger-title {
+      font-size: clamp(3.25rem, 4.5vw, 4.75rem);
+    }
+  }
+  .about-ledger-word,
+  .about-ledger-lit {
+    grid-area: 1 / 1;
+    padding: 0.14em 0.12em;
+  }
+  .about-ledger-lit {
+    background-image: linear-gradient(
+      100deg,
+      #a8843f 0%,
+      var(--color-gold) 22%,
+      var(--color-molten) 42%,
+      #fff6dc 50%,
+      var(--color-molten) 58%,
+      var(--color-gold) 80%,
+      #a8843f 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    opacity: 0;
+    user-select: none;
+    pointer-events: none;
+  }
+  [dir="rtl"] .about-ledger-lit {
+    background-image: linear-gradient(
+      -100deg,
+      #a8843f 0%,
+      var(--color-gold) 22%,
+      var(--color-molten) 42%,
+      #fff6dc 50%,
+      var(--color-molten) 58%,
+      var(--color-gold) 80%,
+      #a8843f 100%
+    );
+  }
+  /* On parchment the gilt is deeper so lit titles keep large-text contrast. */
+  html.light .about-ledger-lit {
+    background-image: linear-gradient(100deg, #6e552a 0%, #8a6b34 30%, #a8833f 48%, #b8924a 50%, #a8833f 52%, #8a6b34 70%, #6e552a 100%);
+  }
+
+  .about-ledger-text {
+    max-width: 34rem;
+    font-size: 1rem;
+    line-height: 1.75;
+    color: var(--color-mist);
+    text-wrap: pretty;
+  }
+  :lang(ar) .about-ledger-text {
+    font-size: 1.0625rem;
+    line-height: 1.9;
+  }
+  @media (min-width: 64rem) {
+    .about-ledger-text {
+      font-size: 1.0625rem;
+      padding-bottom: 0.35rem;
+    }
+    :lang(ar) .about-ledger-text {
+      font-size: 1.125rem;
+      padding-bottom: 0.6rem;
     }
   }
 
-  .about-value-body {
-    position: relative;
-    /* 56% of the width = the arch's rise: the text starts where the arch springs. */
-    padding: calc(56% + 0.5rem) 1.5rem 2.5rem;
-    text-align: center;
+  /* The lamp. Gold pours along each rule as its row rises towards the middle of the screen, and the
+     title catches the light while it passes the middle. Scrubbed by the row's view timeline in both
+     directions; only transform and opacity change, so the compositor runs it. */
+  @supports (view-timeline-name: --a) {
+    @media (prefers-reduced-motion: no-preference) {
+      .about-ledger-pour {
+        animation: about-pour linear both;
+        animation-timeline: --about-value;
+        animation-range: entry 30% cover 46%;
+      }
+      [dir="rtl"] .about-ledger-pour {
+        animation-name: about-pour-rtl;
+      }
+      /* Titles out of the light rest a little engraved (still well above large-text contrast), so the
+         one under the lamp reads as lit. */
+      .about-ledger-word {
+        color: color-mix(in oklab, var(--color-mist) 78%, var(--color-ivory));
+      }
+      .about-ledger-lit {
+        animation: about-lit linear both;
+        animation-timeline: --about-value;
+        animation-range: cover 32% cover 68%;
+      }
+    }
   }
-  .about-value-mark {
-    display: block;
-    width: 0.45rem;
-    height: 0.45rem;
-    margin: 0 auto 1.35rem;
-    rotate: 45deg;
-    background-color: var(--color-gold);
-    box-shadow: 0 0 12px 1px color-mix(in oklab, var(--color-molten) 45%, transparent);
-  }
+}
 
+@keyframes about-pour {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes about-pour-rtl {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes about-lit {
+  0% {
+    opacity: 0;
+  }
+  40%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@layer components {
   /* ---- Closing --------------------------------------------------------------------------- */
 
   .about-closing-mark {
@@ -1222,6 +1329,32 @@
   .credit-row:hover::after,
   .credit-row:focus-within::after {
     transform: scaleX(1);
+  }
+  /* Author and licence links sit inside sentences, so they are underlined, not told apart by colour
+     alone; the underline turns gold and thickens under the pointer or keyboard focus. */
+  .credit-link {
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.28em;
+    text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+    transition:
+      color 0.35s var(--ease-luxe),
+      text-decoration-color 0.35s var(--ease-luxe);
+  }
+  .credit-link:hover,
+  .credit-link:focus-visible {
+    text-decoration-color: var(--color-gold);
+  }
+  .credit-title-link {
+    transition: color 0.35s var(--ease-luxe);
+  }
+  .credit-title-link:hover,
+  .credit-title-link:focus-visible {
+    color: var(--color-gold-light);
+  }
+  html.light .credit-title-link:hover,
+  html.light .credit-title-link:focus-visible {
+    color: var(--color-gold-dark);
   }
   .credit-thumb {
     position: relative;

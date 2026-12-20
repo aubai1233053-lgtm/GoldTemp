@@ -13,6 +13,16 @@
   }
 }
 
+/* The band of light crossing a gilded SplitReveal word (same gradient and band as .text-molten). */
+@keyframes sr-gild {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -66.6667% 0;
+  }
+}
+
 @layer components {
   /* ---------------------------------------------------------------- SplitReveal
      Each word sits in an inline-block mask. The mask is padded (and pulled back with negative
@@ -66,43 +76,74 @@
 
   /* Emphasised words: the <em> keeps .text-molten (and emClassName), but text inside transformed
      descendants is not part of its background-clip:text mask, so each word paints the metal itself.
-     The mask in between only relays the em's gradient (parked outside its box, so it paints nothing
-     there); the word clips it to its glyphs. Colour is inherited untouched, so the words look exactly
-     like <Emphasis>. The band of light is staggered word to word and reads as one sweep. */
-  .sr-mask--em {
+     The mask and the word only relay the em's gradient (parked outside their boxes, so they paint
+     nothing); the word's inner .sr-gild clips it to its glyphs. Colour is inherited untouched, so the
+     words look exactly like <Emphasis>.
+
+     background-clip:text only paints ink inside the painting box's border box. A word's box is its
+     line box, and Ruqaa dots (under ب, ي), tall ligatures and Bodoni italic overhangs reach past it
+     (with line-height 1 'بعناية' lost every dot). So .sr-gild is grown to the mask's padding box —
+     padding with equal negative margins: the word, its line box and its rise are unchanged — and all
+     of that ink gets metal. */
+  .sr-mask--em,
+  .sr-word--em {
     background-image: inherit;
     background-size: inherit;
     background-repeat: no-repeat;
     background-position: -300vw 0;
   }
-  .sr-word--em {
+  .sr-gild {
+    display: inline-block;
+    padding: var(--sr-pad) var(--sr-pad-x);
+    margin: calc(var(--sr-pad) * -1) calc(var(--sr-pad-x) * -1);
     background-image: inherit;
     background-size: inherit;
+    /* Tiled: the sweep ends exactly one tile on (-66.67% at 250%), i.e. where it began, so the
+       metal never jumps when the pass is over. */
     background-repeat: repeat;
     background-position: 100% 0;
     -webkit-background-clip: text;
     background-clip: text;
   }
-  .split-reveal:not([data-split="ssr"]) .sr-word--em {
-    /* Same travelling band as .text-molten (globals.css). */
-    animation: gild-sweep 6s var(--ease-pour) infinite;
-    animation-delay: calc(var(--sr-k, 0) * 0.32s);
+  /* One pass of light when the words arrive, as each word settles, staggered word to word so it
+     reads as one sweep (in reading order: right to left in Arabic). Finite on purpose: nothing keeps
+     repainting at rest. A fine pointer reaching the gold sends one more pass (split-reveal.tsx). */
+  .sr-run[dir="rtl"] {
+    --sr-gild-dir: reverse;
+  }
+  .split-reveal[data-split="in"] .sr-gild {
+    animation: sr-gild 3.4s var(--ease-pour)
+      calc(var(--sr-delay, 0s) + var(--sr-i, 0) * var(--sr-stagger, 0.07s) + var(--sr-dur, 1s) * 0.45 + var(--sr-k, 0) * 0.26s)
+      1 var(--sr-gild-dir, normal);
+  }
+  /* A first-screen headline can arrive behind the intro loader (trigger="load"; the hero and page
+     headers hold its words until the loader opens): its pass of light waits for the page too. */
+  html:not([data-loader-seen]):not([data-loader-opening]) .sr-gild {
+    animation-play-state: paused;
   }
 
   /* ---------------------------------------------------------------- ScrollFill
      One custom property (--sf-fill, 0–1) is written on the container; every word derives its own
      opacity from it in CSS. A soft front --sf-w words wide reads like light moving along the text. */
+  /* Words not yet reached never drop below a legibility floor, whatever `from` asks for: about 3.3:1
+     for pearl on plum and 3:1 for espresso on pearl (light theme), so a reader who stops scrolling can
+     still read them. */
   .scroll-fill {
-    --sf-from: 0.18;
+    --sf-from: 0.4;
+    --sf-floor: 0.38;
     --sf-w: 7;
+  }
+  html.light .scroll-fill {
+    --sf-floor: 0.47;
   }
   :where(.scroll-fill > p:not(:last-child)) {
     margin-block-end: 1.25rem;
   }
 
   .sf-word {
+    --sf-lo: max(var(--sf-from), var(--sf-floor));
     opacity: calc(
-      var(--sf-from) + (1 - var(--sf-from)) *
+      var(--sf-lo) + (1 - var(--sf-lo)) *
         clamp(0, (var(--sf-fill, 0) * (var(--sf-n, 1) + var(--sf-w)) - var(--sf-i, 0)) / var(--sf-w), 1)
     );
   }
