@@ -1,19 +1,35 @@
 import type { Metadata, Viewport } from "next";
-import { Amiri, Cormorant_Garamond, Readex_Pro, Urbanist } from "next/font/google";
+import { Aref_Ruqaa, Bodoni_Moda, Readex_Pro, Urbanist } from "next/font/google";
 import { notFound } from "next/navigation";
 import { Providers } from "@/components/providers";
+import { ThemeGuard } from "@/components/theme/theme-guard";
 import { ThemeScript } from "@/components/theme/theme-script";
 import { getDictionary } from "@/i18n";
 import { dirOf, isLocale, locales, ogLocale } from "@/i18n/config";
 import { siteUrl } from "@/lib/utils";
 import "../globals.css";
 
-const cormorant = Cormorant_Garamond({
+/** Latin display — high-contrast Didone; its hairlines read like engraved gold. */
+const bodoni = Bodoni_Moda({
   subsets: ["latin"],
-  weight: ["300", "400", "500"],
-  style: ["normal", "italic"],
-  variable: "--font-cormorant",
+  style: ["normal"],
+  axes: ["opsz"],
+  variable: "--font-bodoni",
   display: "swap",
+});
+
+/**
+ * Bodoni italic, for *emphasis* only: the same family name, so `font-style: italic` on --font-bodoni
+ * finds it. Not preloaded (50 KB that most first screens never draw; the English hero's emphasis
+ * first shows under the intro loader); the browser fetches it when italic text appears.
+ */
+const bodoniItalic = Bodoni_Moda({
+  subsets: ["latin"],
+  style: ["italic"],
+  axes: ["opsz"],
+  variable: "--font-bodoni-italic",
+  display: "swap",
+  preload: false,
 });
 
 const urbanist = Urbanist({
@@ -23,16 +39,24 @@ const urbanist = Urbanist({
   display: "swap",
 });
 
-/** Classical Naskh for Arabic headlines — counterpart to Cormorant. */
-const amiri = Amiri({
+/**
+ * Arabic display — Ruqaa calligraphy, the reed-pen counterpart of the brand's calligraphic wordmark.
+ * Regular only: display type is set at 400 and nothing drew the 700 (46 KB). Preloaded, because the
+ * default (Arabic) locale's headlines need it at first paint.
+ */
+const ruqaa = Aref_Ruqaa({
   subsets: ["arabic"],
   weight: ["400"],
-  variable: "--font-amiri",
+  variable: "--font-ruqaa",
   display: "swap",
 });
 
+/**
+ * Arabic body. Only its Arabic subset is preloaded: Latin body text is Urbanist in English, and the few
+ * Latin characters in Arabic copy (phone numbers, names) fetch the Latin subset when they appear.
+ */
 const readex = Readex_Pro({
-  subsets: ["arabic", "latin"],
+  subsets: ["arabic"],
   weight: ["300", "400", "500"],
   variable: "--font-readex",
   display: "swap",
@@ -90,11 +114,12 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[lo
     <html
       lang={locale}
       dir={dirOf(locale)}
-      className={`${cormorant.variable} ${urbanist.variable} ${amiri.variable} ${readex.variable}`}
+      className={`${bodoni.variable} ${bodoniItalic.variable} ${urbanist.variable} ${ruqaa.variable} ${readex.variable}`}
       suppressHydrationWarning
     >
       <body id="top">
         <ThemeScript />
+        <ThemeGuard />
         <Providers locale={locale} dictionary={dictionary}>
           {children}
         </Providers>

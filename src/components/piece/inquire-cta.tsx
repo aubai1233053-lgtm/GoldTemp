@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { WhatsAppIcon } from "@/components/icons/brand-icons";
+import { Magnetic } from "@/components/motion/magnetic";
 import { useI18n } from "@/components/providers";
-import { cn } from "@/lib/utils";
 
 type Props = {
   href: string;
@@ -49,29 +49,24 @@ export function InquireCta({ href, note }: Props) {
 
   return (
     <>
-      <div ref={anchorRef} className="mt-10">
-        <a href={href} target="_blank" rel="noopener noreferrer" className="btn btn-gold w-full sm:w-auto min-h-11">
-          <WhatsAppIcon size={16} />
-          {t.piece.inquire}
-        </a>
-        <p className="mt-3 text-xs text-mist">{note}</p>
+      {/* Rises with the piece page's first screen (piece.css: .pf [data-pf-cta]); the sticky bar below stays
+          out of it, as a fixed element inside a transformed one would lose its place. */}
+      <div ref={anchorRef} className="mt-10" data-pf="rise" data-pf-cta="" data-reveal="">
+        {/* The molten pill: leans toward the pointer, a band of light crosses it now and then. */}
+        <Magnetic strength={0.28} className="piece-cta-magnet flex w-full sm:inline-flex sm:w-auto">
+          <a href={href} target="_blank" rel="noopener noreferrer" className="piece-cta w-full sm:w-auto">
+            <WhatsAppIcon size={18} />
+            {t.piece.inquire}
+          </a>
+        </Magnetic>
+        <p className="mt-4 text-xs text-mist [:lang(ar)_&]:text-[0.8125rem]">{note}</p>
       </div>
 
-      <div
-        className={cn(
-          "fixed inset-x-0 bottom-0 z-[45] border-t border-line/80 bg-ink/95 px-4 pt-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur-md transition-transform duration-300 lg:hidden",
-          showBar ? "translate-y-0" : "translate-y-full pointer-events-none",
-        )}
-        aria-hidden={!showBar}
-      >
-        <a
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="btn btn-gold w-full min-h-11"
-          tabIndex={showBar ? 0 : -1}
-        >
-          <WhatsAppIcon size={16} />
+      {/* Phones and tablets (piece.css .piece-cta-bar): page-content level, so the open mobile menu
+          covers it; the page reserves its height for focus scrolling (scroll-padding-bottom). */}
+      <div className="piece-cta-bar" data-shown={showBar} aria-hidden={!showBar}>
+        <a href={href} target="_blank" rel="noopener noreferrer" className="piece-cta" tabIndex={showBar ? 0 : -1}>
+          <WhatsAppIcon size={18} />
           {t.piece.inquire}
         </a>
       </div>

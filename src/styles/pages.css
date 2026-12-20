@@ -1,0 +1,1416 @@
+/* pages — owner: pages. Visit the store (home + contact), opening hours, open-now badge, contact form,
+   About, Credits, 404 and error. Rules sit in @layer components so Tailwind utilities still win.
+   Motion: transform / opacity / clip-path only; reduced motion = final state; no JavaScript = visible
+   (elements hidden before their entrance carry data-reveal, which the layout's <noscript> forces on). */
+
+/* Failsafe: shows decorations that wait for JavaScript if hydration never happens. Cancelled by
+   data-armed, which the components set as soon as they mount. */
+@keyframes pages-failsafe {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pages-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(0.78);
+    opacity: 0.7;
+  }
+}
+
+@keyframes pages-halo {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  70%,
+  100% {
+    transform: scale(3.4);
+    opacity: 0;
+  }
+}
+
+@keyframes pages-sweep {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(110%);
+  }
+}
+
+@layer components {
+  /* =====================================================================================
+     Visit the store
+     ===================================================================================== */
+
+  .visit-aura,
+  .contact-aura {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(58rem 34rem at 88% 4%, color-mix(in oklab, var(--color-gold) 10%, transparent), transparent 70%),
+      radial-gradient(40rem 28rem at 4% 104%, color-mix(in oklab, var(--color-gold-dark) 9%, transparent), transparent 70%);
+  }
+  [dir="rtl"] .visit-aura,
+  [dir="rtl"] .contact-aura {
+    background:
+      radial-gradient(58rem 34rem at 12% 4%, color-mix(in oklab, var(--color-gold) 10%, transparent), transparent 70%),
+      radial-gradient(40rem 28rem at 96% 104%, color-mix(in oklab, var(--color-gold-dark) 9%, transparent), transparent 70%);
+  }
+  .contact-aura {
+    background: radial-gradient(42rem 40rem at 82% 30%, color-mix(in oklab, var(--color-gold) 8%, transparent), transparent 70%);
+  }
+  [dir="rtl"] .contact-aura {
+    background: radial-gradient(42rem 40rem at 18% 30%, color-mix(in oklab, var(--color-gold) 8%, transparent), transparent 70%);
+  }
+
+  .visit-label {
+    display: block;
+    font-size: 0.8125rem;
+    color: var(--color-mist);
+  }
+  :lang(ar) .visit-label {
+    font-size: 0.875rem;
+  }
+
+  /* "Open in Google Maps": a 44px touch target with the same footprint as before (the padding is
+     taken back by negative margins; the underline stays just under the words). */
+  .visit-maps-link.link-line {
+    margin-block: 0 -0.5rem;
+    padding-block: 0.75rem;
+  }
+  .visit-maps-link.link-line::after {
+    bottom: 0.5rem;
+  }
+
+  /* ---- Map in an arch ---------------------------------------------------------------- */
+
+  .store-map-figure {
+    margin: 0;
+    /* Dark ground by default; the light theme switches it to parchment below. */
+    --map-ground: var(--color-plum);
+  }
+  .visit-map {
+    max-width: 38rem;
+  }
+  .contact-map {
+    max-width: 34rem;
+  }
+  /* Beside a sticky column the niche and its plaque fit the screen; narrowing (not squashing) keeps
+     the arch's 4:5 proportions on short screens. */
+  @media (min-width: 64rem) {
+    .visit-map {
+      max-width: min(38rem, max(20rem, calc((100svh - 15rem) * 0.8)));
+    }
+    .contact-map {
+      max-width: min(34rem, max(20rem, calc((100svh - 15rem) * 0.8)));
+    }
+  }
+
+  .store-map {
+    width: 100%;
+    aspect-ratio: 4 / 5;
+    color: var(--color-pearl);
+  }
+  .store-map-window {
+    --arch-fill: var(--map-ground);
+  }
+  .store-map-outline {
+    color: color-mix(in oklab, var(--color-gold) 82%, transparent);
+  }
+
+  .store-map-canvas {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    isolation: isolate;
+    background-color: var(--map-ground);
+  }
+
+  /* The ground under the map: a lamp of gold light and the emblem, like a seal in the niche. */
+  .store-map-ground {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(62% 40% at 50% 36%, color-mix(in oklab, var(--color-gold) 17%, transparent), transparent 72%),
+      radial-gradient(110% 55% at 50% 112%, color-mix(in oklab, var(--color-molten) 12%, transparent), transparent 70%),
+      linear-gradient(to bottom, var(--color-night), var(--color-plum) 45%);
+  }
+  /* The emblem is a keystone seal under the apex: it stays when the map has arrived (it reads as a
+     hallmark struck on the map) and, when the frame is blocked or offline, the niche still carries
+     the house's seal over its lamp instead of standing empty. */
+  .store-map-emblem {
+    position: absolute;
+    left: 50%;
+    top: 19%;
+    width: 19%;
+    aspect-ratio: 1;
+    translate: -50% -50%;
+    opacity: 0.36;
+    transition:
+      translate 1.6s var(--ease-luxe),
+      scale 1.6s var(--ease-luxe),
+      opacity 1.2s var(--ease-luxe);
+  }
+
+  /* Dark, warm map, screen-blended onto the plum ground: black reads as the ground itself, so an
+     empty or loading frame simply shows the niche, and the map's lines and labels glow on it.
+     Lifted by 7.5rem so Google's place card sits above the arch; the pin stays near the centre. */
+  .store-map-iframe {
+    position: absolute;
+    inset-inline: 0;
+    top: -7.5rem;
+    width: 100%;
+    height: calc(100% + 7.5rem);
+    border: 0;
+    filter: grayscale(0.75) invert(1) hue-rotate(180deg) contrast(0.92) brightness(0.92);
+    mix-blend-mode: screen;
+    transition: opacity 1.4s var(--ease-luxe) 0.15s;
+  }
+  .store-map-tint {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-color: color-mix(in oklab, var(--color-gold) 10%, transparent);
+    mix-blend-mode: color;
+  }
+
+  /* With JavaScript: while the map is on its way it waits unseen and the seal rests large in the
+     middle of the niche; when the map arrives the seal rises into the keystone as the map pours in.
+     (A blocked frame also "arrives": its blank page leaves the niche with its seal and lamp.) */
+  .store-map-canvas[data-armed]:not([data-loaded]) .store-map-iframe {
+    opacity: 0;
+  }
+  .store-map-canvas[data-armed]:not([data-loaded]) .store-map-emblem {
+    /* Centre at 42% of the niche's height (4:5 box): 23% of the height = 1.51 seal widths lower. */
+    translate: -50% 101%;
+    scale: 2.3;
+    opacity: 0.2;
+  }
+
+  /* Light theme: the niche is parchment and the map keeps its paper, toned like an old print. */
+  html.light .store-map-figure {
+    --map-ground: var(--color-ink-2);
+  }
+  html.light .store-map-ground {
+    background:
+      radial-gradient(62% 40% at 50% 36%, color-mix(in oklab, var(--color-gold) 16%, transparent), transparent 72%),
+      radial-gradient(110% 55% at 50% 112%, color-mix(in oklab, var(--color-gold) 12%, transparent), transparent 70%),
+      linear-gradient(to bottom, var(--color-ink-3), var(--color-ink-2) 55%);
+  }
+  html.light .store-map-emblem {
+    opacity: 0.5;
+  }
+  html.light .store-map-canvas[data-armed]:not([data-loaded]) .store-map-emblem {
+    opacity: 0.32;
+  }
+  html.light .store-map-iframe {
+    filter: grayscale(1) sepia(0.3) contrast(0.95) brightness(1.03);
+    mix-blend-mode: multiply;
+  }
+  html.light .store-map-tint {
+    background-color: color-mix(in oklab, var(--color-gold) 12%, transparent);
+  }
+
+  /* Caption plaque at the threshold: a gold sill joins the outline's two feet. */
+  .store-map-caption {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.85rem;
+    padding: 1.15rem 1rem 0;
+  }
+  .store-map-caption::before {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 1px;
+    background: linear-gradient(
+      to right,
+      color-mix(in oklab, var(--color-gold) 82%, transparent),
+      color-mix(in oklab, var(--color-gold) 30%, transparent) 50%,
+      color-mix(in oklab, var(--color-gold) 82%, transparent)
+    );
+  }
+  .store-map-caption-mark {
+    display: inline-flex;
+    width: 2.4rem;
+    height: 2.4rem;
+    flex: none;
+  }
+
+  /* ---- Calls to action ----------------------------------------------------------------
+     Pills grow to fill each row they share, so wrapped rows stay flush (two side by side and one
+     across, or one per row in a narrow column) instead of leaving a ragged edge. */
+
+  .visit-ctas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .visit-cta-wrap {
+    display: flex;
+    flex: 1 1 auto;
+  }
+  .visit-cta {
+    width: 100%;
+    min-height: 3.75rem;
+    padding-inline: 1.9rem;
+    font-size: 1rem;
+  }
+  :lang(ar) .visit-cta {
+    font-size: 1.0625rem;
+  }
+
+  /* =====================================================================================
+     Open-now badge
+     ===================================================================================== */
+
+  .open-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 2.1rem;
+    min-width: 7.5rem;
+    padding: 0.3rem 1rem 0.3rem 0.85rem;
+    border: 1px solid color-mix(in oklab, var(--color-mist) 32%, transparent);
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    line-height: 1;
+    color: var(--color-mist);
+    white-space: nowrap;
+  }
+  [dir="rtl"] .open-status {
+    padding: 0.3rem 0.85rem 0.3rem 1rem;
+  }
+  :lang(ar) .open-status {
+    font-size: 0.875rem;
+  }
+  .open-status[data-pending] {
+    border-color: transparent;
+  }
+  .open-status[data-open] {
+    color: var(--color-gold-light);
+    border-color: color-mix(in oklab, var(--color-gold) 48%, transparent);
+    background: radial-gradient(120% 160% at 0% 50%, color-mix(in oklab, var(--color-gold) 16%, transparent), transparent 72%);
+  }
+  [dir="rtl"] .open-status[data-open] {
+    background: radial-gradient(120% 160% at 100% 50%, color-mix(in oklab, var(--color-gold) 16%, transparent), transparent 72%);
+  }
+
+  .open-status-dot {
+    position: relative;
+    width: 0.45rem;
+    height: 0.45rem;
+    flex: none;
+    border-radius: 50%;
+    background-color: color-mix(in oklab, var(--color-mist) 80%, transparent);
+  }
+  .open-status-dot::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: 50%;
+    border: 1px solid var(--color-molten);
+    opacity: 0;
+  }
+  .open-status[data-open] .open-status-dot {
+    background-color: var(--color-molten);
+    box-shadow: 0 0 10px 1px color-mix(in oklab, var(--color-molten) 70%, transparent);
+  }
+  /* The lit dot breathes a few times once the hours come into view (the table right after its row
+     marks data-drawn when it first scrolls in), then rests lit: it never runs offscreen or for ever. */
+  :where(:has(+ .hours[data-drawn])) > .open-status[data-open] .open-status-dot {
+    animation: pages-breathe 2.8s var(--ease-soft) 3;
+  }
+  :where(:has(+ .hours[data-drawn])) > .open-status[data-open] .open-status-dot::after {
+    animation: pages-halo 2.8s var(--ease-luxe) 3;
+  }
+  html.light .open-status[data-open] .open-status-dot {
+    background-color: #c99a3e;
+    box-shadow: 0 0 9px 1px color-mix(in oklab, #e3b04f 60%, transparent);
+  }
+  html.light .open-status-dot::after {
+    border-color: #c99a3e;
+  }
+
+  /* =====================================================================================
+     Opening hours
+     ===================================================================================== */
+
+  .hours {
+    /* 100cqi = the table's width: lets a cell's decoration span the whole row. */
+    container-type: inline-size;
+  }
+  .hours-table {
+    border-collapse: collapse;
+    isolation: isolate;
+  }
+  .hours-day {
+    position: relative;
+    padding-block: 0.9rem;
+    text-align: start;
+    font-weight: 400;
+    color: color-mix(in oklab, var(--color-ivory) 76%, transparent);
+  }
+  :lang(ar) .hours-day,
+  :lang(ar) .hours-time {
+    font-size: 0.9375rem;
+  }
+  .hours-time {
+    padding-block: 0.9rem;
+    padding-inline-start: 1rem;
+    text-align: end;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-ivory);
+  }
+  .hours-time--closed {
+    color: var(--color-mist);
+  }
+
+  /* Hairlines: drawn from the reading start, one after another. */
+  .hours-rule {
+    position: absolute;
+    bottom: 0;
+    inset-inline-start: 0;
+    width: 100cqi;
+    height: 1px;
+    background-color: var(--color-line);
+    transform: scaleX(0);
+    transform-origin: left center;
+    pointer-events: none;
+  }
+  [dir="rtl"] .hours-rule {
+    transform-origin: right center;
+  }
+  .hours[data-drawn] .hours-rule {
+    transform: scaleX(1);
+    transition: transform 1.2s var(--ease-luxe) calc(var(--i, 0) * 85ms);
+  }
+  .hours:not([data-armed]) .hours-rule {
+    animation: pages-failsafe 0.01s linear 5s forwards;
+  }
+
+  /* Today: lit by a soft gold light; its line is gold; a band of light passes once. */
+  .hours-row[data-today] .hours-day-name,
+  .hours-row[data-today] .hours-time {
+    color: var(--color-gold-light);
+  }
+  .hours-row[data-today] .hours-rule {
+    background: linear-gradient(to right, var(--color-gold), color-mix(in oklab, var(--color-gold) 25%, transparent));
+  }
+  [dir="rtl"] .hours-row[data-today] .hours-rule {
+    background: linear-gradient(to left, var(--color-gold), color-mix(in oklab, var(--color-gold) 25%, transparent));
+  }
+  .hours-today {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-inline-start: 0.85rem;
+    font-size: 0.75rem;
+    color: var(--color-gold);
+  }
+  :lang(ar) .hours-today {
+    font-size: 0.8125rem;
+  }
+  html.light .hours-today,
+  html.light .hours-row[data-today] .hours-day-name,
+  html.light .hours-row[data-today] .hours-time,
+  html.light .open-status[data-open] {
+    color: var(--color-gold-dark);
+  }
+  .hours-today-mark {
+    width: 0.32rem;
+    height: 0.32rem;
+    rotate: 45deg;
+    background-color: currentColor;
+  }
+
+  /* Light rising off today's gold rule, strongest at the reading start and fading along the row. */
+  .hours-glow {
+    position: absolute;
+    z-index: -1;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 100cqi;
+    overflow: hidden;
+    pointer-events: none;
+    background: linear-gradient(to top, color-mix(in oklab, var(--color-gold) 15%, transparent), transparent 88%);
+    -webkit-mask-image: linear-gradient(to right, #000, #000 35%, transparent 92%);
+    mask-image: linear-gradient(to right, #000, #000 35%, transparent 92%);
+    opacity: 0;
+  }
+  [dir="rtl"] .hours-glow {
+    -webkit-mask-image: linear-gradient(to left, #000, #000 35%, transparent 92%);
+    mask-image: linear-gradient(to left, #000, #000 35%, transparent 92%);
+  }
+  .hours-glow::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      100deg,
+      transparent 30%,
+      color-mix(in oklab, var(--color-molten) 16%, transparent) 48%,
+      color-mix(in oklab, var(--color-molten) 26%, transparent) 50%,
+      color-mix(in oklab, var(--color-molten) 16%, transparent) 52%,
+      transparent 70%
+    );
+    transform: translateX(-110%);
+  }
+  .hours[data-drawn] .hours-glow {
+    opacity: 1;
+    transition: opacity 1.4s var(--ease-luxe) 0.45s;
+  }
+  .hours[data-drawn] .hours-glow::after {
+    animation: pages-sweep 1.8s var(--ease-pour) 0.7s both;
+  }
+  [dir="rtl"] .hours[data-drawn] .hours-glow::after {
+    animation-direction: reverse;
+  }
+  html.light .hours-glow {
+    background: linear-gradient(to top, color-mix(in oklab, var(--color-gold) 17%, transparent), transparent 88%);
+  }
+
+  /* While open: a molten bead on today's line marks how much of the day has passed. */
+  .hours-bead {
+    position: absolute;
+    bottom: -3px;
+    inset-inline-start: calc(var(--p, 0) * 100cqi - 3.5px);
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background-color: var(--color-molten);
+    box-shadow: 0 0 12px 2px color-mix(in oklab, var(--color-molten) 55%, transparent);
+    pointer-events: none;
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  html.light .hours-bead {
+    background-color: #c99a3e;
+    box-shadow: 0 0 10px 2px color-mix(in oklab, #e3b04f 50%, transparent);
+  }
+  .hours[data-drawn] .hours-bead {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 0.6s var(--ease-luxe) 1.3s,
+      transform 0.9s var(--ease-luxe) 1.3s;
+  }
+
+  /* =====================================================================================
+     Contact form — underlined fields, floating sentence-case labels, gold line on focus
+     ===================================================================================== */
+
+  .cf-field {
+    position: relative;
+    padding-top: 1.5rem;
+  }
+  .cf-input {
+    display: block;
+    width: 100%;
+    min-height: 3.25rem;
+    padding: 0.7rem 0 0.75rem;
+    border: 0;
+    border-bottom: 1px solid var(--color-line);
+    border-radius: 0;
+    background: transparent;
+    color: var(--color-ivory);
+    font-size: 1.1875rem;
+    line-height: 1.5;
+    caret-color: var(--color-gold);
+    transition: border-color 0.4s var(--ease-luxe);
+  }
+  :lang(ar) .cf-input {
+    font-size: 1.125rem;
+  }
+  /* Typed text takes its own direction per paragraph (an English note on the Arabic page keeps its
+     full stop at the end, and vice versa) while staying aligned to the page's reading edge. */
+  .cf-input:not([dir]) {
+    unicode-bidi: plaintext;
+    text-align: left;
+  }
+  [dir="rtl"] .cf-input:not([dir]) {
+    text-align: right;
+  }
+  .cf-input:focus {
+    outline: none;
+  }
+  .cf-input:focus-visible {
+    outline: none;
+  }
+  .cf-textarea {
+    resize: none;
+    min-height: 9.5rem;
+    line-height: 1.7;
+  }
+  /* The format hint (phone) only shows once the field is focused and the label has moved up. */
+  .cf-input::placeholder {
+    color: transparent;
+    transition: color 0.3s var(--ease-luxe);
+  }
+  .cf-input:focus::placeholder {
+    color: color-mix(in oklab, var(--color-mist) 70%, transparent);
+  }
+
+  .cf-label {
+    position: absolute;
+    top: 2.35rem;
+    inset-inline-start: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 1.1875rem;
+    line-height: 1.5;
+    color: var(--color-mist);
+    transform-origin: left top;
+    pointer-events: none;
+    transition:
+      transform 0.5s var(--ease-luxe),
+      color 0.35s var(--ease-luxe);
+  }
+  [dir="rtl"] .cf-label {
+    transform-origin: right top;
+  }
+  :lang(ar) .cf-label {
+    font-size: 1.125rem;
+    top: 2.25rem;
+  }
+  /* Floated: on focus, or once the field holds text. */
+  .cf-field:focus-within .cf-label,
+  .cf-field:has(.cf-input:not(:placeholder-shown)) .cf-label {
+    transform: translateY(-2.2rem) scale(0.7);
+  }
+  .cf-field:focus-within .cf-label {
+    color: var(--color-gold);
+  }
+
+  /* The gold line: draws from the reading start on focus, a spark of light runs ahead of it. */
+  .cf-line {
+    position: absolute;
+    inset-inline: 0;
+    height: 1px;
+    margin-top: -1px;
+    background: linear-gradient(to right, var(--color-gold-dark), var(--color-gold) 40%, var(--color-gold-light));
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 0.75s var(--ease-luxe);
+    pointer-events: none;
+  }
+  [dir="rtl"] .cf-line {
+    background: linear-gradient(to left, var(--color-gold-dark), var(--color-gold) 40%, var(--color-gold-light));
+    transform-origin: right center;
+  }
+  .cf-field:has(.cf-input:not(:placeholder-shown)) .cf-line {
+    transform: scaleX(1);
+    opacity: 0.45;
+  }
+  .cf-field:focus-within .cf-line {
+    transform: scaleX(1);
+    opacity: 1;
+    box-shadow: 0 0 10px color-mix(in oklab, var(--color-gold) 45%, transparent);
+  }
+  .cf-line::after {
+    content: "";
+    position: absolute;
+    top: -1.5px;
+    inset-inline-end: 0;
+    width: 3.5rem;
+    height: 4px;
+    border-radius: 999px;
+    background: radial-gradient(closest-side, var(--color-molten), transparent);
+    opacity: 0;
+  }
+  .cf-field:focus-within .cf-line::after {
+    animation: cf-spark 0.9s var(--ease-luxe) both;
+  }
+  @keyframes cf-spark {
+    0% {
+      opacity: 0;
+    }
+    30% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+
+  .cf-field[data-invalid] .cf-label {
+    color: var(--color-danger);
+  }
+  .cf-field[data-invalid] .cf-line {
+    background: var(--color-danger);
+    transform: scaleX(1);
+    opacity: 1;
+    box-shadow: none;
+  }
+  .cf-error {
+    margin-top: 0.6rem;
+    font-size: 0.875rem;
+    color: var(--color-danger);
+  }
+  /* Light theme: the shared danger and gold tones are too pale on pearl for small text (AA). */
+  html.light .cf-field[data-invalid] .cf-label,
+  html.light .cf-error {
+    color: #a33a2a;
+  }
+  html.light .cf-field[data-invalid] .cf-line {
+    background: #a33a2a;
+  }
+  html.light .cf-field:focus-within:not([data-invalid]) .cf-label {
+    color: var(--color-gold-dark);
+  }
+
+  /* ---- Send ---------------------------------------------------------------------------- */
+
+  .cf-submit-wrap {
+    display: inline-flex;
+  }
+  .cf-submit {
+    min-height: 3.75rem;
+    padding-inline: 2rem;
+    font-size: 1rem;
+  }
+  :lang(ar) .cf-submit {
+    font-size: 1.0625rem;
+  }
+  .cf-submit:active {
+    transform: scale(0.97);
+  }
+  @media (max-width: 39.99rem) {
+    .cf-submit-wrap,
+    .cf-submit {
+      width: 100%;
+    }
+  }
+  .cf-submit-icon {
+    position: relative;
+    display: inline-grid;
+    width: 1.15rem;
+    height: 1.15rem;
+    place-items: center;
+  }
+  .cf-submit-icon > * {
+    grid-area: 1 / 1;
+    transition:
+      opacity 0.35s var(--ease-luxe),
+      transform 0.5s var(--ease-luxe);
+  }
+  .cf-icon-check {
+    width: 1.3rem;
+    height: 1.3rem;
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  .cf-icon-check path,
+  .cf-status-check path {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  .cf-submit[data-confirm] .cf-icon-wa {
+    opacity: 0;
+    transform: scale(0.4) rotate(-30deg);
+  }
+  .cf-submit[data-confirm] .cf-icon-check {
+    opacity: 1;
+    transform: none;
+  }
+  .cf-submit[data-confirm] .cf-icon-check path,
+  .cf-status-check path {
+    animation: cf-draw 0.7s var(--ease-luxe) 0.12s forwards;
+  }
+  @keyframes cf-draw {
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  /* A band of light crosses the button once when the message goes. */
+  .cf-submit[data-confirm]::after {
+    animation: cf-gild 1.1s var(--ease-pour) both;
+  }
+  @keyframes cf-gild {
+    from {
+      transform: translateX(-120%);
+    }
+    to {
+      transform: translateX(120%);
+    }
+  }
+  [dir="rtl"] .cf-submit[data-confirm]::after {
+    animation-direction: reverse;
+  }
+  /* …and a ring of molten light leaves it. */
+  .cf-burst {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    border: 1px solid var(--color-molten);
+    box-shadow: 0 0 18px color-mix(in oklab, var(--color-molten) 50%, transparent);
+    pointer-events: none;
+    animation: cf-burst 1.1s var(--ease-luxe) forwards;
+  }
+  html.light .cf-burst {
+    border-color: #c99a3e;
+  }
+  @keyframes cf-burst {
+    from {
+      opacity: 0.9;
+      transform: scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: scale(1.35, 1.9);
+    }
+  }
+
+  .cf-status {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.55rem;
+    max-width: 30rem;
+    font-size: 0.875rem;
+    line-height: 1.65;
+    color: var(--color-mist);
+  }
+  :lang(ar) .cf-status {
+    font-size: 0.9375rem;
+    line-height: 1.8;
+  }
+  .cf-status--sent {
+    color: var(--color-success);
+  }
+  html.light .cf-status--sent {
+    color: #3f7a3a;
+  }
+  .cf-status-check {
+    width: 1.1rem;
+    height: 1.1rem;
+    margin-top: 0.15rem;
+    flex: none;
+  }
+  .cf-status-link {
+    color: var(--color-ivory);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+    text-decoration-color: color-mix(in oklab, var(--color-gold) 70%, transparent);
+    transition: color 0.35s var(--ease-luxe);
+  }
+  .cf-status-link:hover {
+    color: var(--color-gold-light);
+  }
+  .cf-status-link:focus-visible {
+    outline: 1px solid var(--color-gold-light);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+  .cf-status--sent .cf-status-text {
+    animation: cf-rise 0.7s var(--ease-luxe) both;
+  }
+  @keyframes cf-rise {
+    from {
+      opacity: 0;
+      transform: translateY(0.5rem);
+    }
+  }
+}
+
+/* =====================================================================================
+   Reduced motion: final states, no travelling light, no breathing.
+   ===================================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .hours-rule,
+  .hours-bead {
+    transform: none !important;
+    opacity: 1 !important;
+    transition: none !important;
+  }
+  .hours-glow {
+    opacity: 1 !important;
+    transition: none !important;
+  }
+  .hours-glow::after,
+  .cf-line::after,
+  .cf-burst {
+    display: none;
+  }
+  .open-status-dot,
+  .open-status-dot::after {
+    animation: none !important;
+  }
+  .cf-label,
+  .cf-line {
+    transition: none !important;
+  }
+  .store-map-iframe,
+  .store-map-emblem {
+    transition-duration: 0.2s !important;
+    transition-delay: 0s !important;
+  }
+  /* The seal stays in the keystone; only the map fades in. */
+  .store-map-canvas .store-map-emblem {
+    translate: -50% -50% !important;
+    scale: none !important;
+  }
+}
+
+@layer components {
+  /* =====================================================================================
+     Contact page
+     ===================================================================================== */
+  /* The hours' glow spills a little past the table; keep it from widening the page on phones. */
+  .contact {
+    overflow-x: clip;
+  }
+  .contact-store {
+    padding-top: 3.5rem;
+    border-top: 1px solid var(--color-line);
+  }
+  @media (max-width: 63.99rem) {
+    .contact-store {
+      border-top: 0;
+      padding-top: 0;
+    }
+  }
+}
+
+@layer components {
+  /* =====================================================================================
+     About
+     ===================================================================================== */
+
+  .about-rule {
+    width: 5rem;
+    height: 1px;
+    background: linear-gradient(to right, var(--color-gold), transparent);
+  }
+  [dir="rtl"] .about-rule {
+    background: linear-gradient(to left, var(--color-gold), transparent);
+  }
+
+  /* ---- Philosophy: an arcade of arches ------------------------------------------------- */
+
+  .about-values-aura,
+  .about-closing-aura {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(60rem 30rem at 50% 100%, color-mix(in oklab, var(--color-gold) 9%, transparent), transparent 70%);
+  }
+  .about-closing-aura {
+    background: radial-gradient(44rem 26rem at 50% 42%, color-mix(in oklab, var(--color-gold) 8%, transparent), transparent 70%);
+  }
+
+  /* A ledger: each value is a row on a hairline, its title in large engraved type, its words beside
+     it on wide screens and beneath it on phones. */
+  .about-ledger {
+    border-bottom: 1px solid var(--color-line);
+  }
+  .about-ledger-row {
+    position: relative;
+    display: grid;
+    gap: 1.1rem;
+    padding-block: 2.1rem 2.4rem;
+    view-timeline-name: --about-value;
+    view-timeline-axis: block;
+  }
+  @media (min-width: 64rem) {
+    .about-ledger-row {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 25rem);
+      align-items: end;
+      column-gap: 4rem;
+      padding-block: 2.75rem 3.1rem;
+    }
+  }
+  @media (min-width: 80rem) {
+    .about-ledger-row {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 27rem);
+      column-gap: 6rem;
+    }
+  }
+
+  /* The row's hairline, and the gold that pours along it (drawn at rest). */
+  .about-ledger-rule {
+    position: absolute;
+    inset-inline: 0;
+    top: -1px;
+    height: 1px;
+    background-color: var(--color-line);
+    overflow-x: clip;
+    pointer-events: none;
+  }
+  .about-ledger-pour {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to right,
+      color-mix(in oklab, var(--color-gold-dark) 70%, transparent),
+      var(--color-gold) 60%,
+      var(--color-gold-light) 90%,
+      var(--color-molten)
+    );
+  }
+  [dir="rtl"] .about-ledger-pour {
+    background: linear-gradient(
+      to left,
+      color-mix(in oklab, var(--color-gold-dark) 70%, transparent),
+      var(--color-gold) 60%,
+      var(--color-gold-light) 90%,
+      var(--color-molten)
+    );
+  }
+  /* The spark running just ahead of the pour. It rides on the pour's transform (no animation of its
+     own) and is clipped away by the rule once the line is complete. */
+  .about-ledger-pour::after {
+    content: "";
+    position: absolute;
+    top: -3px;
+    inset-inline-end: -3.25rem;
+    width: 3.75rem;
+    height: 7px;
+    border-radius: 999px;
+    background: radial-gradient(closest-side, var(--color-molten), color-mix(in oklab, var(--color-molten) 0%, transparent));
+  }
+  html.light .about-ledger-pour {
+    background: linear-gradient(to right, color-mix(in oklab, var(--color-gold) 40%, transparent), var(--color-gold) 65%, var(--color-gold-dark));
+  }
+  html.light[dir="rtl"] .about-ledger-pour,
+  html.light [dir="rtl"] .about-ledger-pour {
+    background: linear-gradient(to left, color-mix(in oklab, var(--color-gold) 40%, transparent), var(--color-gold) 65%, var(--color-gold-dark));
+  }
+  html.light .about-ledger-pour::after {
+    background: radial-gradient(closest-side, var(--color-gold), color-mix(in oklab, var(--color-gold) 0%, transparent));
+  }
+
+  /* Title: the type itself, and an engraved-gold copy on top that the lamp lights. Both share one grid
+     cell so they overlap exactly; the padding gives calligraphic swashes room inside the gilt. */
+  .about-ledger-title {
+    display: grid;
+    margin-inline: -0.12em;
+    margin-block: -0.14em;
+    font-size: clamp(2.6rem, 9.5vw, 3.25rem);
+    line-height: 1.02;
+    letter-spacing: -0.01em;
+    color: var(--color-ivory);
+    text-wrap: balance;
+  }
+  :lang(ar) .about-ledger-title {
+    font-size: clamp(2.35rem, 8.6vw, 3rem);
+    line-height: 1.32;
+    letter-spacing: 0;
+  }
+  @media (min-width: 40rem) {
+    .about-ledger-title {
+      font-size: clamp(3.25rem, 6.4vw, 4.25rem);
+    }
+    :lang(ar) .about-ledger-title {
+      font-size: clamp(3rem, 5.6vw, 3.75rem);
+    }
+  }
+  @media (min-width: 64rem) {
+    .about-ledger-title {
+      font-size: clamp(3.75rem, 5.2vw, 5.5rem);
+    }
+    :lang(ar) .about-ledger-title {
+      font-size: clamp(3.25rem, 4.5vw, 4.75rem);
+    }
+  }
+  .about-ledger-word,
+  .about-ledger-lit {
+    grid-area: 1 / 1;
+    padding: 0.14em 0.12em;
+  }
+  .about-ledger-lit {
+    background-image: linear-gradient(
+      100deg,
+      #a8843f 0%,
+      var(--color-gold) 22%,
+      var(--color-molten) 42%,
+      #fff6dc 50%,
+      var(--color-molten) 58%,
+      var(--color-gold) 80%,
+      #a8843f 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    opacity: 0;
+    user-select: none;
+    pointer-events: none;
+  }
+  [dir="rtl"] .about-ledger-lit {
+    background-image: linear-gradient(
+      -100deg,
+      #a8843f 0%,
+      var(--color-gold) 22%,
+      var(--color-molten) 42%,
+      #fff6dc 50%,
+      var(--color-molten) 58%,
+      var(--color-gold) 80%,
+      #a8843f 100%
+    );
+  }
+  /* On parchment the gilt is deeper so lit titles keep large-text contrast. */
+  html.light .about-ledger-lit {
+    background-image: linear-gradient(100deg, #6e552a 0%, #8a6b34 30%, #a8833f 48%, #b8924a 50%, #a8833f 52%, #8a6b34 70%, #6e552a 100%);
+  }
+
+  .about-ledger-text {
+    max-width: 34rem;
+    font-size: 1rem;
+    line-height: 1.75;
+    color: var(--color-mist);
+    text-wrap: pretty;
+  }
+  :lang(ar) .about-ledger-text {
+    font-size: 1.0625rem;
+    line-height: 1.9;
+  }
+  @media (min-width: 64rem) {
+    .about-ledger-text {
+      font-size: 1.0625rem;
+      padding-bottom: 0.35rem;
+    }
+    :lang(ar) .about-ledger-text {
+      font-size: 1.125rem;
+      padding-bottom: 0.6rem;
+    }
+  }
+
+  /* The lamp. Gold pours along each rule as its row rises towards the middle of the screen, and the
+     title catches the light while it passes the middle. Scrubbed by the row's view timeline in both
+     directions; only transform and opacity change, so the compositor runs it. */
+  @supports (view-timeline-name: --a) {
+    @media (prefers-reduced-motion: no-preference) {
+      .about-ledger-pour {
+        animation: about-pour linear both;
+        animation-timeline: --about-value;
+        animation-range: entry 30% cover 46%;
+      }
+      [dir="rtl"] .about-ledger-pour {
+        animation-name: about-pour-rtl;
+      }
+      /* Titles out of the light rest a little engraved (still well above large-text contrast), so the
+         one under the lamp reads as lit. */
+      .about-ledger-word {
+        color: color-mix(in oklab, var(--color-mist) 78%, var(--color-ivory));
+      }
+      .about-ledger-lit {
+        animation: about-lit linear both;
+        animation-timeline: --about-value;
+        animation-range: cover 32% cover 68%;
+      }
+    }
+  }
+}
+
+@keyframes about-pour {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes about-pour-rtl {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes about-lit {
+  0% {
+    opacity: 0;
+  }
+  40%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@layer components {
+  /* ---- Closing --------------------------------------------------------------------------- */
+
+  .about-closing-mark {
+    width: 2.6rem;
+    aspect-ratio: 3 / 4.4;
+  }
+  .about-closing-gem {
+    position: absolute;
+    left: 50%;
+    top: 64%;
+    width: 0.5rem;
+    height: 0.5rem;
+    translate: -50% -50%;
+    rotate: 45deg;
+    background-color: var(--color-molten);
+    box-shadow: 0 0 14px 2px color-mix(in oklab, var(--color-molten) 55%, transparent);
+  }
+  html.light .about-closing-gem {
+    background-color: #c99a3e;
+  }
+  .about-cta-wrap {
+    display: inline-flex;
+  }
+  .about-cta {
+    min-height: 3.75rem;
+    padding-inline: 2rem;
+    font-size: 1rem;
+  }
+  :lang(ar) .about-cta {
+    font-size: 1.0625rem;
+  }
+  @media (max-width: 39.99rem) {
+    .about-cta-wrap,
+    .about-cta {
+      width: 100%;
+    }
+  }
+}
+
+@layer components {
+  /* =====================================================================================
+     404 and error — a doorway that draws itself and fills with molten light
+     ===================================================================================== */
+
+  .nf-aura {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(
+        44rem 38rem at 50% 40%,
+        color-mix(in oklab, var(--color-gold) 9%, transparent),
+        color-mix(in oklab, var(--color-gold) 4%, transparent) 38%,
+        color-mix(in oklab, var(--color-gold) 1.5%, transparent) 62%,
+        transparent 85%
+      ),
+      radial-gradient(70rem 30rem at 50% 112%, color-mix(in oklab, var(--color-gold-dark) 7%, transparent), transparent 75%);
+  }
+
+  .nf-doorway {
+    width: min(64vw, 19rem);
+    aspect-ratio: 3 / 4.1;
+  }
+  .nf-doorway--small {
+    width: min(52vw, 14rem);
+  }
+  @media (min-width: 40rem) {
+    .nf-doorway {
+      width: 21rem;
+    }
+    .nf-doorway--small {
+      width: 15rem;
+    }
+  }
+
+  .doorway-window {
+    --arch-fill: var(--color-night);
+  }
+  html.light .doorway-window {
+    --arch-fill: var(--color-ink-2);
+  }
+  .doorway-outline {
+    color: color-mix(in oklab, var(--color-gold) 85%, transparent);
+    filter: drop-shadow(0 0 5px color-mix(in oklab, var(--color-molten) 45%, transparent));
+  }
+  html.light .doorway-outline {
+    filter: none;
+  }
+
+  /* Molten light pooled at the threshold, breathing very slowly twice after the doorway has drawn, then
+     at rest (opacity 1, its look before the first breath), so the page goes idle. */
+  .doorway-glow {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(90% 46% at 50% 100%, color-mix(in oklab, var(--color-molten) 30%, transparent), transparent 72%),
+      radial-gradient(70% 40% at 50% 58%, color-mix(in oklab, var(--color-gold) 16%, transparent), transparent 75%);
+    animation: doorway-breathe 7s var(--ease-soft) 1.8s 2;
+  }
+  .doorway-glow--calm {
+    background: radial-gradient(90% 46% at 50% 100%, color-mix(in oklab, var(--color-gold) 18%, transparent), transparent 72%);
+  }
+  html.light .doorway-glow {
+    background:
+      radial-gradient(90% 46% at 50% 100%, color-mix(in oklab, var(--color-gold) 34%, transparent), transparent 72%),
+      radial-gradient(70% 40% at 50% 58%, color-mix(in oklab, var(--color-gold) 14%, transparent), transparent 75%);
+  }
+  @keyframes doorway-breathe {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.72;
+    }
+  }
+
+  /* The lamp: a soft disc of light that follows a fine pointer (moved with transforms). */
+  .doorway-lamp {
+    position: absolute;
+    left: 50%;
+    top: 55%;
+    width: 70%;
+    aspect-ratio: 1;
+    margin: -35% 0 0 -35%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in oklab, var(--color-molten) 22%, transparent), transparent);
+    mix-blend-mode: screen;
+    pointer-events: none;
+  }
+  html.light .doorway-lamp {
+    mix-blend-mode: multiply;
+    background: radial-gradient(closest-side, color-mix(in oklab, var(--color-gold) 26%, transparent), transparent);
+  }
+
+  .doorway-content {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-top: 22%;
+  }
+  .nf-code {
+    font-family: var(--font-bodoni), "Didot", serif;
+    font-size: clamp(4.75rem, 19vw, 7.5rem);
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    /* A smaller optical size than the display default: the 4's hairline diagonals hold up at this
+       size (at the display cut they vanish and the code reads as "|0|"). */
+    font-variation-settings: "opsz" 26;
+  }
+
+  /* =====================================================================================
+     Credits
+     ===================================================================================== */
+
+  .credit-row {
+    position: relative;
+  }
+  /* English titles keep their own direction but align with the Arabic page's reading edge. */
+  [dir="rtl"] .credit-title {
+    text-align: right;
+  }
+  .credit-row::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: -1px;
+    height: 1px;
+    background: linear-gradient(to right, var(--color-gold), color-mix(in oklab, var(--color-gold) 10%, transparent));
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 0.9s var(--ease-luxe);
+    pointer-events: none;
+  }
+  [dir="rtl"] .credit-row::after {
+    background: linear-gradient(to left, var(--color-gold), color-mix(in oklab, var(--color-gold) 10%, transparent));
+    transform-origin: right center;
+  }
+  .credit-row:hover::after,
+  .credit-row:focus-within::after {
+    transform: scaleX(1);
+  }
+  /* Author and licence links sit inside sentences, so they are underlined, not told apart by colour
+     alone; the underline turns gold and thickens under the pointer or keyboard focus. */
+  .credit-link {
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.28em;
+    text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+    transition:
+      color 0.35s var(--ease-luxe),
+      text-decoration-color 0.35s var(--ease-luxe);
+  }
+  .credit-link:hover,
+  .credit-link:focus-visible {
+    text-decoration-color: var(--color-gold);
+  }
+  .credit-title-link {
+    transition: color 0.35s var(--ease-luxe);
+  }
+  .credit-title-link:hover,
+  .credit-title-link:focus-visible {
+    color: var(--color-gold-light);
+  }
+  html.light .credit-title-link:hover,
+  html.light .credit-title-link:focus-visible {
+    color: var(--color-gold-dark);
+  }
+  .credit-thumb {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--color-ink-2);
+  }
+  .credit-thumb img {
+    transition:
+      scale 1.1s var(--ease-luxe),
+      filter 0.8s var(--ease-luxe);
+    filter: saturate(0.75) brightness(0.9);
+  }
+  .credit-row:hover .credit-thumb img,
+  .credit-row:focus-within .credit-thumb img {
+    scale: 1.08;
+    filter: none;
+  }
+
+  /* Each entry is underlined by a hairline that draws as it scrolls in (where supported). */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .credit-rule {
+        transform-origin: left center;
+        animation: credit-draw linear both;
+        animation-timeline: view();
+        animation-range: entry 10% cover 30%;
+      }
+      [dir="rtl"] .credit-rule {
+        transform-origin: right center;
+      }
+    }
+  }
+  @keyframes credit-draw {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .doorway-glow {
+    animation: none !important;
+  }
+  .doorway-lamp {
+    display: none;
+  }
+  .credit-row::after,
+  .credit-thumb img {
+    transition: none !important;
+  }
+}

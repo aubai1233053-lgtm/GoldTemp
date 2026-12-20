@@ -2,23 +2,38 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 import { BrandMark } from "@/components/brand/logo";
+import { ArchFrame } from "@/components/motion/arch";
 import { pick, type Locale } from "@/i18n/config";
 import type { CollectionDTO, StoredImage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+/** Local copy until the dictionaries carry it (same word as the homepage colonnade's cursor). */
+const COPY = {
+  ar: { cursor: "استكشف" },
+  en: { cursor: "Explore" },
+} as const;
+
 type CollectionTileProps = {
   collection: CollectionDTO;
   locale: Locale;
+  /** Position in its list: staggers the entrance (no number is shown). */
   index: number;
   cover: StoredImage | null;
   exploreLabel: string;
   countLabel: string;
   sizes: string;
   className?: string;
+  /** Height of the arch (its width comes from the container). Prefer portrait proportions. */
   heightClass?: string;
 };
 
+/**
+ * A collection as a tall pointed arch, like one bay of the homepage colonnade: the photograph inside,
+ * the count and the name standing in the foot of the arch over a plum veil. Hover / focus: the photo
+ * settles closer, the line brightens and the description with "Explore collection" opens.
+ */
 export function CollectionTile({
   collection,
   locale,
@@ -33,66 +48,55 @@ export function CollectionTile({
   const name = pick(locale, collection.nameAr, collection.nameEn);
   const description = pick(locale, collection.descriptionAr, collection.descriptionEn);
   const alt = cover ? pick(locale, cover.altAr, cover.altEn) || name : name;
+  const [loaded, setLoaded] = useState(!cover);
 
   return (
     <Link
       href={`/${locale}/collections/${collection.slug}`}
-      className={cn("group relative block overflow-hidden bg-ink-2 focus-visible:outline-offset-4", heightClass, className)}
+      className={cn("ct-link group", className)}
+      data-cursor="view"
+      data-cursor-label={COPY[locale].cursor}
     >
-      {cover ? (
-        <Image
-          src={cover.url}
-          alt={alt}
-          fill
-          sizes={sizes}
-          quality={80}
-          className="object-cover transition-transform duration-[1.15s] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform group-hover:scale-[1.07] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-        />
-      ) : (
-        <span className="absolute inset-0 m-auto size-24 opacity-40 transition-opacity duration-500 group-hover:opacity-70">
-          <BrandMark />
-        </span>
-      )}
-
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-ink/20 transition-colors duration-700 ease-out group-hover:bg-ink/65 touch:bg-ink/30"
-      />
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-t from-[color-mix(in_oklab,var(--color-gold)_22%,var(--color-ink))] via-ink/25 to-transparent opacity-40 transition-opacity duration-700 group-hover:opacity-100 touch:opacity-100"
-      />
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 opacity-0 shadow-[inset_0_0_0_1px_transparent] transition-[opacity,box-shadow] duration-700 group-hover:opacity-100 group-hover:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--color-gold)_40%,transparent)]"
-      />
-
-      <div className="absolute inset-x-0 top-0 z-[1] flex items-center justify-between p-6 sm:p-8">
-        <span className="inline-flex items-center font-sans text-[0.65rem] tracking-[0.16em] text-gold tabular-nums uppercase">
-          {index + 1}
-        </span>
-        <span className="inline-flex items-center text-[0.65rem] tracking-[0.16em] text-ivory/65 uppercase transition-colors duration-500 group-hover:text-ivory/90 touch:text-ivory/90 [:lang(ar)_&]:text-xs [:lang(ar)_&]:tracking-normal">
-          {countLabel}
-        </span>
-      </div>
-
-      <div className="absolute inset-x-0 bottom-0 z-[1] p-6 sm:p-8 lg:p-10">
-        <h3 className="display text-3xl text-ivory transition-colors duration-500 group-hover:text-gold-light sm:text-4xl lg:text-5xl [:lang(ar)_&]:text-3xl">
-          {name}
-        </h3>
-        <div className="translate-y-3 opacity-0 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] delay-75 group-hover:translate-y-0 group-hover:opacity-100 touch:translate-y-0 touch:opacity-100 motion-reduce:translate-y-0 motion-reduce:opacity-100 motion-reduce:transition-none">
-          {description && (
-            <p className="mt-3 line-clamp-2 max-w-md text-sm leading-relaxed text-ivory/75">{description}</p>
-          )}
-          <span className="mt-4 inline-flex items-center gap-3 text-[0.7rem] tracking-[0.16em] text-gold uppercase [:lang(ar)_&]:text-sm [:lang(ar)_&]:tracking-normal">
-            {exploreLabel}
-            <span
-              aria-hidden="true"
-              className="block h-px w-0 bg-gold transition-[width] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] delay-150 group-hover:w-8 touch:w-8"
-            />
+      <ArchFrame
+        className={cn("arch-hover-zoom w-full", heightClass)}
+        reveal="view"
+        delay={Math.min(index, 4) * 0.08}
+        loaded={loaded}
+        amount={0.2}
+        overlay={
+          <>
+            <span aria-hidden="true" className="ct-veil" />
+            <span aria-hidden="true" className="ct-veil-deep" />
+            <div className="ct-caption">
+              <p className="ct-count">{countLabel}</p>
+              <h3 className="ct-name">{name}</h3>
+              <div className="ct-more">
+                <div>
+                  {description && <p className="ct-desc">{description}</p>}
+                  <span className="ct-explore">{exploreLabel}</span>
+                </div>
+              </div>
+            </div>
+          </>
+        }
+      >
+        {cover ? (
+          <Image
+            src={cover.url}
+            alt={alt}
+            fill
+            sizes={sizes}
+            quality={80}
+            className="object-cover"
+            onLoad={() => setLoaded(true)}
+            onError={() => setLoaded(true)}
+          />
+        ) : (
+          <span className="absolute inset-x-0 top-[30%] mx-auto block size-20 opacity-40">
+            <BrandMark />
           </span>
-        </div>
-      </div>
+        )}
+      </ArchFrame>
     </Link>
   );
 }

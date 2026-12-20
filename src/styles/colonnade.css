@@ -1,0 +1,947 @@
+/* colonnade — owner: colonnade. The homepage collections arcade ("The Colonnade"):
+   src/components/home/collections-showcase.tsx (server: heading, data) and colonnade-arcade.tsx (client).
+
+   Two layouts from one markup:
+     - default (phones, tablets, touch screens): a horizontal scroll-snap row of arches with a progress
+       hint; names and counts always visible at the foot of each arch.
+     - arcade, (min-width: 64rem) and (hover: hover): one row of tall arches (two rows above nine). One
+       arch stands open: the one under the pointer, else the one with keyboard focus, else the resting one
+       (data-rest, set by JavaScript: the first arch once the row has risen, then the last one looked at).
+       It is wider, its photo brightens and slowly zooms, its name and count slide up, a gilded line climbs
+       from both feet to the apex and light spills onto the floor; the others narrow and step back.
+       Without JavaScript nothing rests open, and hover / focus still open an arch (pure CSS).
+
+   How the arcade widens without layout: every slot (li) keeps one fixed width. The arches slide
+   (translate, composited) to their place in the open arrangement, and each arch's shape is a clip-path
+   polygon whose width (--col-w) eases between the closed, narrowed and open widths. The frame, window and
+   lines are always laid out as wide as the open arch; the polygon shows only --col-w of it. The pointer's
+   target (.colonnade-hit) jumps to the arch's slot in the new arrangement at once.
+
+   The polygons: the site's pointed four-centred arch (arch.tsx: rise 0.56 × width, haunch radius 0.43,
+   crowns meeting at 25°) sampled every 4.7° on the haunch and 2.6° on the crown (chord error < 0.25px on
+   a 40rem arch), each point written as x = 50% + w·A + o·B, y = top + w·C + o·D, where w = --col-w and o is
+   an offset along the outward normal (circles stay concentric, so this is exact at the samples), with a
+   mitred apex at top − o / cos 25°. Window: the filled arch. Band: the strip between offsets --col-o1
+   (outer) and --col-o2 (inner), open at the bottom, in a box whose top lies --col-ot above the arch.
+   Regenerate both if the geometry in arch.tsx ever changes.
+
+   JavaScript arms the entrance while the colonnade is still off screen (the arches rise once, as a
+   whole), sets data-rest (arcade), drives the scroll hint, lights the arch at the start of the scroll row
+   or with keyboard focus (data-lit) and the photos' drift while swiping. Rules live in @layer components so utilities passed through className win. */
+
+/* The polygons' inputs, registered as lengths: each arch's ~80 polygon points then receive one resolved
+   length instead of re-expanding the whole calc()/cqw chain behind --col-w at every point, which halves
+   the style work while the arcade moves. */
+@property --col-w {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --col-o1 {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --col-o2 {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+@property --col-ot {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@keyframes colonnade-tip {
+  0% {
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes colonnade-nudge {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: calc(6px * var(--col-dir, 1)) 0;
+  }
+}
+
+@layer components {
+  .colonnade-stage {
+    --col-gap: 0.875rem;
+    --col-pad: 1.25rem;
+    --col-dir: 1;
+    /* Duration of the arcade's widening: slide, shape and target move together. */
+    --col-t: 0.95s;
+    position: relative;
+  }
+  [dir="rtl"] .colonnade-stage {
+    --col-dir: -1;
+  }
+  @media (min-width: 40rem) {
+    .colonnade-stage {
+      --col-gap: 1.125rem;
+      --col-pad: 2rem;
+    }
+  }
+  @media (min-width: 64rem) {
+    .colonnade-stage {
+      --col-pad: 3.5rem;
+    }
+  }
+
+  /* ==========================================================================
+     Scroll row (default)
+     ========================================================================== */
+
+  .colonnade-scroller {
+    display: flex;
+    gap: var(--col-gap);
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--col-pad);
+    /* Room above for the focus line, below for the floor light. */
+    padding: 0.75rem var(--col-pad) 2.25rem;
+    scrollbar-width: none;
+  }
+  .colonnade-scroller::-webkit-scrollbar {
+    display: none;
+  }
+
+  .colonnade-row {
+    display: flex;
+    flex: none;
+    gap: var(--col-gap);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .colonnade-cell {
+    /* Arch width (--col-w) = width of the frame (--col-ao) = the cell's width. */
+    --col-cw: min(72vw, 20rem);
+    --col-w: var(--col-cw);
+    --col-ao: var(--col-cw);
+    flex: none;
+    width: var(--col-cw);
+    scroll-snap-align: start;
+  }
+  @media (min-width: 40rem) {
+    .colonnade-cell {
+      --col-cw: min(40vw, 22rem);
+    }
+  }
+  @media (min-width: 64rem) {
+    .colonnade-cell {
+      --col-cw: min(28vw, 24rem);
+    }
+  }
+
+  .colonnade-arch {
+    position: relative;
+    display: block;
+    color: var(--color-pearl);
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* The arch-shaped .colonnade-focus line replaces the rectangle (see forced colours below). */
+  .colonnade-arch:focus-visible {
+    outline: none;
+  }
+
+  .colonnade-rise {
+    --col-rise-delay: calc(min(var(--i, 0), 3) * 0.09s);
+    position: relative;
+    aspect-ratio: 5 / 7;
+  }
+  /* Entrance: armed by JavaScript (so without it nothing is ever displaced or hidden), played once in
+     view. Each arch rises whole — shape, photo and name together — while its hairline draws to the apex. */
+  .colonnade-stage[data-armed]:not([data-in]) .colonnade-rise {
+    opacity: 0;
+    transform: translate3d(0, 2.5rem, 0);
+  }
+  .colonnade-stage[data-in] .colonnade-rise {
+    transition:
+      transform 1.1s var(--ease-luxe) var(--col-rise-delay),
+      opacity 0.5s var(--ease-luxe) var(--col-rise-delay);
+  }
+
+  /* The arch box: as wide as the open arch (--col-ao), centred on the slot; polygons show --col-w of it. */
+  .colonnade-frame {
+    --col-o1: 0px;
+    --col-o2: 0px;
+    --col-ot: 0px;
+    position: absolute;
+    inset-block: 0;
+    inset-inline: calc((100% - var(--col-ao)) / 2);
+  }
+
+  .colonnade-window {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    background-color: var(--color-plum);
+    clip-path: polygon(calc(50% - var(--col-w) * .5) 100%, calc(50% - var(--col-w) * .5) calc(var(--col-w) * .56), calc(50% - var(--col-w) * .4986) calc(var(--col-w) * .5249), calc(50% - var(--col-w) * .4943) calc(var(--col-w) * .49), calc(50% - var(--col-w) * .4871) calc(var(--col-w) * .4556), calc(50% - var(--col-w) * .4772) calc(var(--col-w) * .4219), calc(50% - var(--col-w) * .4646) calc(var(--col-w) * .3891), calc(50% - var(--col-w) * .4493) calc(var(--col-w) * .3574), calc(50% - var(--col-w) * .4315) calc(var(--col-w) * .3271), calc(50% - var(--col-w) * .4113) calc(var(--col-w) * .2984), calc(50% - var(--col-w) * .3887) calc(var(--col-w) * .2714), calc(50% - var(--col-w) * .3641) calc(var(--col-w) * .2463), calc(50% - var(--col-w) * .3171) calc(var(--col-w) * .2042), calc(50% - var(--col-w) * .2683) calc(var(--col-w) * .1643), calc(50% - var(--col-w) * .2177) calc(var(--col-w) * .1267), calc(50% - var(--col-w) * .1655) calc(var(--col-w) * .0913), calc(50% - var(--col-w) * .1117) calc(var(--col-w) * .0584), calc(50% - var(--col-w) * .0565) calc(var(--col-w) * .0279), 50% 0, calc(50% + var(--col-w) * .0565) calc(var(--col-w) * .0279), calc(50% + var(--col-w) * .1117) calc(var(--col-w) * .0584), calc(50% + var(--col-w) * .1655) calc(var(--col-w) * .0913), calc(50% + var(--col-w) * .2177) calc(var(--col-w) * .1267), calc(50% + var(--col-w) * .2683) calc(var(--col-w) * .1643), calc(50% + var(--col-w) * .3171) calc(var(--col-w) * .2042), calc(50% + var(--col-w) * .3641) calc(var(--col-w) * .2463), calc(50% + var(--col-w) * .3887) calc(var(--col-w) * .2714), calc(50% + var(--col-w) * .4113) calc(var(--col-w) * .2984), calc(50% + var(--col-w) * .4315) calc(var(--col-w) * .3271), calc(50% + var(--col-w) * .4493) calc(var(--col-w) * .3574), calc(50% + var(--col-w) * .4646) calc(var(--col-w) * .3891), calc(50% + var(--col-w) * .4772) calc(var(--col-w) * .4219), calc(50% + var(--col-w) * .4871) calc(var(--col-w) * .4556), calc(50% + var(--col-w) * .4943) calc(var(--col-w) * .49), calc(50% + var(--col-w) * .4986) calc(var(--col-w) * .5249), calc(50% + var(--col-w) * .5) calc(var(--col-w) * .56), calc(50% + var(--col-w) * .5) 100%);
+  }
+
+  .colonnade-band {
+    position: absolute;
+    inset: 0;
+    clip-path: polygon(calc(50% - var(--col-w) * .5 - var(--col-o1)) calc(100% + 2px), calc(50% - var(--col-w) * .5 - var(--col-o1)) calc(var(--col-ot) + var(--col-w) * .56), calc(50% - var(--col-w) * .4986 - var(--col-o1) * .9967) calc(var(--col-ot) + var(--col-w) * .5249 - var(--col-o1) * .0817), calc(50% - var(--col-w) * .4943 - var(--col-o1) * .9867) calc(var(--col-ot) + var(--col-w) * .49 - var(--col-o1) * .1628), calc(50% - var(--col-w) * .4871 - var(--col-o1) * .9701) calc(var(--col-ot) + var(--col-w) * .4556 - var(--col-o1) * .2428), calc(50% - var(--col-w) * .4772 - var(--col-o1) * .947) calc(var(--col-ot) + var(--col-w) * .4219 - var(--col-o1) * .3212), calc(50% - var(--col-w) * .4646 - var(--col-o1) * .9176) calc(var(--col-ot) + var(--col-w) * .3891 - var(--col-o1) * .3975), calc(50% - var(--col-w) * .4493 - var(--col-o1) * .8821) calc(var(--col-ot) + var(--col-w) * .3574 - var(--col-o1) * .4711), calc(50% - var(--col-w) * .4315 - var(--col-o1) * .8406) calc(var(--col-ot) + var(--col-w) * .3271 - var(--col-o1) * .5416), calc(50% - var(--col-w) * .4113 - var(--col-o1) * .7936) calc(var(--col-ot) + var(--col-w) * .2984 - var(--col-o1) * .6084), calc(50% - var(--col-w) * .3887 - var(--col-o1) * .7413) calc(var(--col-ot) + var(--col-w) * .2714 - var(--col-o1) * .6712), calc(50% - var(--col-w) * .3641 - var(--col-o1) * .684) calc(var(--col-ot) + var(--col-w) * .2463 - var(--col-o1) * .7295), calc(50% - var(--col-w) * .3171 - var(--col-o1) * .6503) calc(var(--col-ot) + var(--col-w) * .2042 - var(--col-o1) * .7597), calc(50% - var(--col-w) * .2683 - var(--col-o1) * .6152) calc(var(--col-ot) + var(--col-w) * .1643 - var(--col-o1) * .7884), calc(50% - var(--col-w) * .2177 - var(--col-o1) * .5789) calc(var(--col-ot) + var(--col-w) * .1267 - var(--col-o1) * .8154), calc(50% - var(--col-w) * .1655 - var(--col-o1) * .5414) calc(var(--col-ot) + var(--col-w) * .0913 - var(--col-o1) * .8407), calc(50% - var(--col-w) * .1117 - var(--col-o1) * .5028) calc(var(--col-ot) + var(--col-w) * .0584 - var(--col-o1) * .8644), calc(50% - var(--col-w) * .0565 - var(--col-o1) * .4632) calc(var(--col-ot) + var(--col-w) * .0279 - var(--col-o1) * .8863), calc(50% - var(--col-o1) * .4226) calc(var(--col-ot) - var(--col-o1) * .9063), 50% calc(var(--col-ot) - var(--col-o1) * 1.1034), calc(50% + var(--col-o1) * .4226) calc(var(--col-ot) - var(--col-o1) * .9063), calc(50% + var(--col-w) * .0565 + var(--col-o1) * .4632) calc(var(--col-ot) + var(--col-w) * .0279 - var(--col-o1) * .8863), calc(50% + var(--col-w) * .1117 + var(--col-o1) * .5028) calc(var(--col-ot) + var(--col-w) * .0584 - var(--col-o1) * .8644), calc(50% + var(--col-w) * .1655 + var(--col-o1) * .5414) calc(var(--col-ot) + var(--col-w) * .0913 - var(--col-o1) * .8407), calc(50% + var(--col-w) * .2177 + var(--col-o1) * .5789) calc(var(--col-ot) + var(--col-w) * .1267 - var(--col-o1) * .8154), calc(50% + var(--col-w) * .2683 + var(--col-o1) * .6152) calc(var(--col-ot) + var(--col-w) * .1643 - var(--col-o1) * .7884), calc(50% + var(--col-w) * .3171 + var(--col-o1) * .6503) calc(var(--col-ot) + var(--col-w) * .2042 - var(--col-o1) * .7597), calc(50% + var(--col-w) * .3641 + var(--col-o1) * .684) calc(var(--col-ot) + var(--col-w) * .2463 - var(--col-o1) * .7295), calc(50% + var(--col-w) * .3887 + var(--col-o1) * .7413) calc(var(--col-ot) + var(--col-w) * .2714 - var(--col-o1) * .6712), calc(50% + var(--col-w) * .4113 + var(--col-o1) * .7936) calc(var(--col-ot) + var(--col-w) * .2984 - var(--col-o1) * .6084), calc(50% + var(--col-w) * .4315 + var(--col-o1) * .8406) calc(var(--col-ot) + var(--col-w) * .3271 - var(--col-o1) * .5416), calc(50% + var(--col-w) * .4493 + var(--col-o1) * .8821) calc(var(--col-ot) + var(--col-w) * .3574 - var(--col-o1) * .4711), calc(50% + var(--col-w) * .4646 + var(--col-o1) * .9176) calc(var(--col-ot) + var(--col-w) * .3891 - var(--col-o1) * .3975), calc(50% + var(--col-w) * .4772 + var(--col-o1) * .947) calc(var(--col-ot) + var(--col-w) * .4219 - var(--col-o1) * .3212), calc(50% + var(--col-w) * .4871 + var(--col-o1) * .9701) calc(var(--col-ot) + var(--col-w) * .4556 - var(--col-o1) * .2428), calc(50% + var(--col-w) * .4943 + var(--col-o1) * .9867) calc(var(--col-ot) + var(--col-w) * .49 - var(--col-o1) * .1628), calc(50% + var(--col-w) * .4986 + var(--col-o1) * .9967) calc(var(--col-ot) + var(--col-w) * .5249 - var(--col-o1) * .0817), calc(50% + var(--col-w) * .5 + var(--col-o1)) calc(var(--col-ot) + var(--col-w) * .56), calc(50% + var(--col-w) * .5 + var(--col-o1)) calc(100% + 2px), calc(50% + var(--col-w) * .5 + var(--col-o2)) calc(100% + 2px), calc(50% + var(--col-w) * .5 + var(--col-o2)) calc(var(--col-ot) + var(--col-w) * .56), calc(50% + var(--col-w) * .4986 + var(--col-o2) * .9967) calc(var(--col-ot) + var(--col-w) * .5249 - var(--col-o2) * .0817), calc(50% + var(--col-w) * .4943 + var(--col-o2) * .9867) calc(var(--col-ot) + var(--col-w) * .49 - var(--col-o2) * .1628), calc(50% + var(--col-w) * .4871 + var(--col-o2) * .9701) calc(var(--col-ot) + var(--col-w) * .4556 - var(--col-o2) * .2428), calc(50% + var(--col-w) * .4772 + var(--col-o2) * .947) calc(var(--col-ot) + var(--col-w) * .4219 - var(--col-o2) * .3212), calc(50% + var(--col-w) * .4646 + var(--col-o2) * .9176) calc(var(--col-ot) + var(--col-w) * .3891 - var(--col-o2) * .3975), calc(50% + var(--col-w) * .4493 + var(--col-o2) * .8821) calc(var(--col-ot) + var(--col-w) * .3574 - var(--col-o2) * .4711), calc(50% + var(--col-w) * .4315 + var(--col-o2) * .8406) calc(var(--col-ot) + var(--col-w) * .3271 - var(--col-o2) * .5416), calc(50% + var(--col-w) * .4113 + var(--col-o2) * .7936) calc(var(--col-ot) + var(--col-w) * .2984 - var(--col-o2) * .6084), calc(50% + var(--col-w) * .3887 + var(--col-o2) * .7413) calc(var(--col-ot) + var(--col-w) * .2714 - var(--col-o2) * .6712), calc(50% + var(--col-w) * .3641 + var(--col-o2) * .684) calc(var(--col-ot) + var(--col-w) * .2463 - var(--col-o2) * .7295), calc(50% + var(--col-w) * .3171 + var(--col-o2) * .6503) calc(var(--col-ot) + var(--col-w) * .2042 - var(--col-o2) * .7597), calc(50% + var(--col-w) * .2683 + var(--col-o2) * .6152) calc(var(--col-ot) + var(--col-w) * .1643 - var(--col-o2) * .7884), calc(50% + var(--col-w) * .2177 + var(--col-o2) * .5789) calc(var(--col-ot) + var(--col-w) * .1267 - var(--col-o2) * .8154), calc(50% + var(--col-w) * .1655 + var(--col-o2) * .5414) calc(var(--col-ot) + var(--col-w) * .0913 - var(--col-o2) * .8407), calc(50% + var(--col-w) * .1117 + var(--col-o2) * .5028) calc(var(--col-ot) + var(--col-w) * .0584 - var(--col-o2) * .8644), calc(50% + var(--col-w) * .0565 + var(--col-o2) * .4632) calc(var(--col-ot) + var(--col-w) * .0279 - var(--col-o2) * .8863), calc(50% + var(--col-o2) * .4226) calc(var(--col-ot) - var(--col-o2) * .9063), 50% calc(var(--col-ot) - var(--col-o2) * 1.1034), calc(50% - var(--col-o2) * .4226) calc(var(--col-ot) - var(--col-o2) * .9063), calc(50% - var(--col-w) * .0565 - var(--col-o2) * .4632) calc(var(--col-ot) + var(--col-w) * .0279 - var(--col-o2) * .8863), calc(50% - var(--col-w) * .1117 - var(--col-o2) * .5028) calc(var(--col-ot) + var(--col-w) * .0584 - var(--col-o2) * .8644), calc(50% - var(--col-w) * .1655 - var(--col-o2) * .5414) calc(var(--col-ot) + var(--col-w) * .0913 - var(--col-o2) * .8407), calc(50% - var(--col-w) * .2177 - var(--col-o2) * .5789) calc(var(--col-ot) + var(--col-w) * .1267 - var(--col-o2) * .8154), calc(50% - var(--col-w) * .2683 - var(--col-o2) * .6152) calc(var(--col-ot) + var(--col-w) * .1643 - var(--col-o2) * .7884), calc(50% - var(--col-w) * .3171 - var(--col-o2) * .6503) calc(var(--col-ot) + var(--col-w) * .2042 - var(--col-o2) * .7597), calc(50% - var(--col-w) * .3641 - var(--col-o2) * .684) calc(var(--col-ot) + var(--col-w) * .2463 - var(--col-o2) * .7295), calc(50% - var(--col-w) * .3887 - var(--col-o2) * .7413) calc(var(--col-ot) + var(--col-w) * .2714 - var(--col-o2) * .6712), calc(50% - var(--col-w) * .4113 - var(--col-o2) * .7936) calc(var(--col-ot) + var(--col-w) * .2984 - var(--col-o2) * .6084), calc(50% - var(--col-w) * .4315 - var(--col-o2) * .8406) calc(var(--col-ot) + var(--col-w) * .3271 - var(--col-o2) * .5416), calc(50% - var(--col-w) * .4493 - var(--col-o2) * .8821) calc(var(--col-ot) + var(--col-w) * .3574 - var(--col-o2) * .4711), calc(50% - var(--col-w) * .4646 - var(--col-o2) * .9176) calc(var(--col-ot) + var(--col-w) * .3891 - var(--col-o2) * .3975), calc(50% - var(--col-w) * .4772 - var(--col-o2) * .947) calc(var(--col-ot) + var(--col-w) * .4219 - var(--col-o2) * .3212), calc(50% - var(--col-w) * .4871 - var(--col-o2) * .9701) calc(var(--col-ot) + var(--col-w) * .4556 - var(--col-o2) * .2428), calc(50% - var(--col-w) * .4943 - var(--col-o2) * .9867) calc(var(--col-ot) + var(--col-w) * .49 - var(--col-o2) * .1628), calc(50% - var(--col-w) * .4986 - var(--col-o2) * .9967) calc(var(--col-ot) + var(--col-w) * .5249 - var(--col-o2) * .0817), calc(50% - var(--col-w) * .5 - var(--col-o2)) calc(var(--col-ot) + var(--col-w) * .56), calc(50% - var(--col-w) * .5 - var(--col-o2)) calc(100% + 2px));
+  }
+
+  .colonnade-media {
+    position: absolute;
+    inset: 0;
+    transition: scale 1.4s var(--ease-luxe);
+  }
+
+  /* ---- Layers inside the arch (above the photo, they do not move) --------------------------- */
+
+  .colonnade-veil,
+  .colonnade-shade,
+  .colonnade-foot,
+  .colonnade-glow {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    transition: opacity 0.9s var(--ease-luxe);
+  }
+  /* The photo dimmed, a doorway in shadow (always dark, in both themes). */
+  .colonnade-veil {
+    background: color-mix(in oklab, var(--color-night) 62%, transparent);
+    opacity: 0.3;
+  }
+  /* Extra shadow on the other arches while one is open. */
+  .colonnade-shade {
+    background: color-mix(in oklab, var(--color-night) 48%, transparent);
+    opacity: 0;
+  }
+  /* Ground for the name and count: dark enough for pearl and gold type over the brightest cover (a
+     white ring, a polished band) once the veil lifts. */
+  .colonnade-foot {
+    background: linear-gradient(
+      to top,
+      color-mix(in oklab, var(--color-night) 92%, transparent) 0%,
+      color-mix(in oklab, var(--color-night) 76%, transparent) 20%,
+      color-mix(in oklab, var(--color-night) 40%, transparent) 38%,
+      transparent 60%
+    );
+  }
+  /* Warm light rising from the threshold of the open arch. */
+  .colonnade-glow {
+    background: radial-gradient(75% 32% at 50% 100%, color-mix(in oklab, var(--color-molten) 24%, transparent), transparent 78%);
+    mix-blend-mode: screen;
+    opacity: 0;
+  }
+
+  .colonnade-mark {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: min(46%, 7rem);
+    height: min(46%, 7rem);
+    opacity: 0.22;
+    transition: opacity 0.9s var(--ease-luxe);
+  }
+
+  /* ---- Vertical name (arcade only) ----------------------------------------------------------- */
+
+  .colonnade-spine {
+    position: absolute;
+    bottom: 1.75rem;
+    left: 50%;
+    display: none;
+    align-items: center;
+    gap: 0.85rem;
+    /* Reads bottom to top in English, top to bottom in Arabic: one head tilt for both. */
+    writing-mode: vertical-rl;
+    transform: translateX(-50%) rotate(180deg);
+    white-space: nowrap;
+    pointer-events: none;
+    transition:
+      opacity 0.45s var(--ease-luxe),
+      transform 0.8s var(--ease-luxe);
+  }
+  .colonnade-spine-name {
+    font-family: var(--font-display);
+    font-size: clamp(1.25rem, 0.55rem + 1.05vw, 1.75rem);
+    line-height: 1;
+    letter-spacing: 0.01em;
+    color: color-mix(in oklab, var(--color-pearl) 94%, transparent);
+    text-shadow: 0 1px 0.6rem color-mix(in oklab, var(--color-night) 45%, transparent);
+  }
+  :lang(ar) .colonnade-spine-name {
+    font-size: clamp(1.3rem, 0.6rem + 1.1vw, 1.85rem);
+    line-height: 1.25;
+    letter-spacing: 0;
+  }
+  .colonnade-spine-count {
+    display: none;
+    font-size: 0.75rem;
+    color: #e6c886;
+  }
+
+  /* ---- Caption: count, name, explore ---------------------------------------------------------- */
+
+  .colonnade-caption {
+    position: absolute;
+    inset-inline-start: 0;
+    bottom: 0;
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 1.25rem 1.25rem 1.4rem;
+    text-align: start;
+    /* A soft local shadow under the type, for covers with light right at the foot. */
+    text-shadow:
+      0 1px 1px color-mix(in oklab, var(--color-night) 40%, transparent),
+      0 0 1.4rem color-mix(in oklab, var(--color-night) 70%, transparent);
+    pointer-events: none;
+  }
+  .colonnade-count {
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    color: #e6c886;
+    font-variant-numeric: tabular-nums;
+  }
+  :lang(ar) .colonnade-count {
+    font-size: 0.875rem;
+    letter-spacing: 0;
+  }
+  .colonnade-name {
+    margin-top: 0.35rem;
+    font-size: 1.75rem;
+    color: var(--color-pearl);
+  }
+  :lang(ar) .colonnade-name {
+    margin-top: 0.15rem;
+    font-size: 1.8rem;
+  }
+  .colonnade-explore {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 0.8rem;
+    font-size: 0.875rem;
+    color: color-mix(in oklab, var(--color-pearl) 82%, transparent);
+    transition:
+      opacity 0.6s var(--ease-luxe),
+      transform 0.8s var(--ease-luxe);
+  }
+  :lang(ar) .colonnade-explore {
+    font-size: 0.9375rem;
+  }
+  .colonnade-explore-line {
+    display: block;
+    width: 2.25rem;
+    height: 1px;
+    background: #e6c886;
+    transform: scaleX(0.35);
+    transform-origin: left center;
+    transition: transform 0.9s var(--ease-luxe);
+  }
+  [dir="rtl"] .colonnade-explore-line {
+    transform-origin: right center;
+  }
+
+  /* ---- Lines: hairline, gilded line, focus line; floor light --------------------------------- */
+
+  .colonnade-line,
+  .colonnade-ring {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  /* The arch's hairline, on the inside of its edge (like ArchFrame's outline). Drawn by the clip rising
+     from the feet, so both sides climb and meet at the apex. */
+  .colonnade-line {
+    --col-o2: -1px;
+    clip-path: inset(-3px -3px 0 -3px);
+  }
+  .colonnade-line .colonnade-band {
+    background: color-mix(in oklab, var(--color-gold) 72%, transparent);
+  }
+  html.light .colonnade-line .colonnade-band {
+    background: color-mix(in oklab, var(--color-gold) 62%, var(--color-gold-dark));
+  }
+  .colonnade-stage[data-armed]:not([data-in]) .colonnade-line {
+    clip-path: inset(100% -3px 0 -3px);
+  }
+  .colonnade-stage[data-in] .colonnade-line {
+    transition: clip-path 1.3s var(--ease-pour) calc(var(--col-rise-delay) + 0.1s);
+  }
+
+  .colonnade-ring {
+    --col-o2: -1.5px;
+    /* Rendered only on the open (arcade) or lit (scroll row) arch, and for its fade-out: eight hidden
+       rings would otherwise animate their polygons with every widening (most of the arcade's cost). */
+    display: none;
+    opacity: 0;
+    /* Hidden from the bottom up; drawing = the clip rising, so both sides climb and meet at the apex. */
+    clip-path: inset(100% -3px 0 -3px);
+    transition:
+      opacity 0.3s var(--ease-luxe),
+      clip-path 0s linear 0.3s,
+      display 0.3s allow-discrete;
+  }
+  .colonnade-ring .colonnade-band {
+    background: linear-gradient(
+      to top,
+      color-mix(in oklab, var(--color-gold) 80%, transparent) 0%,
+      var(--color-molten) 62%,
+      #fff4d6 100%
+    );
+  }
+  /* Light theme: a mid-tone gold that reads over pale and dark photographs alike. */
+  html.light .colonnade-ring .colonnade-band {
+    background: linear-gradient(to top, var(--color-gold-dark) 0%, #c99a3e 60%, #e2b65c 100%);
+  }
+
+  /* The hot tip riding the top of the clip (same timing), seen only through the band. */
+  .colonnade-tip {
+    position: absolute;
+    inset: 0;
+    transform: translate3d(0, 100%, 0);
+    transition: transform 0s linear 0.3s;
+  }
+  .colonnade-tip-light {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    background: linear-gradient(
+      to bottom,
+      #fffaf0 0,
+      var(--color-molten) 1rem,
+      color-mix(in oklab, var(--color-molten) 45%, transparent) 2.5rem,
+      transparent 5rem
+    );
+  }
+
+  /* A wider, faint band that only carries the travelling tip: its bloom on the inner edge of the arch. */
+  .colonnade-bloom {
+    --col-o2: -7px;
+  }
+  .colonnade-ring.colonnade-bloom .colonnade-band,
+  html.light .colonnade-ring.colonnade-bloom .colonnade-band {
+    background: none;
+  }
+  .colonnade-bloom .colonnade-tip-light {
+    background: linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--color-molten) 55%, transparent) 0,
+      color-mix(in oklab, var(--color-molten) 22%, transparent) 2rem,
+      transparent 5rem
+    );
+  }
+  html.light .colonnade-bloom {
+    display: none !important;
+  }
+
+  /* Keyboard focus: 2px, 6px outside the arch. Its box reaches past the arch (top: --col-ot). */
+  .colonnade-focus {
+    --col-o1: 8px;
+    --col-o2: 6px;
+    --col-ot: 12px;
+    inset: -12px -12px 0;
+    display: none;
+    background: var(--color-gold-light);
+    pointer-events: none;
+  }
+  .colonnade-arch:focus-visible .colonnade-focus {
+    display: block;
+  }
+  .colonnade-arch:focus-visible .colonnade-veil {
+    opacity: 0;
+  }
+
+  .colonnade-floor {
+    position: absolute;
+    top: 100%;
+    /* Scroll row: no wider than the gap around the arch, so the last arch's light stays inside the
+       row's end padding and never lengthens the scroll (the arcade widens it below). */
+    inset-inline: calc(var(--col-gap) * -1);
+    height: 2.5rem;
+    pointer-events: none;
+    background: radial-gradient(50% 100% at 50% 0%, color-mix(in oklab, var(--color-molten) 28%, transparent), transparent 80%);
+    opacity: 0;
+    transition: opacity 0.9s var(--ease-luxe);
+  }
+  html.light .colonnade-floor {
+    background: radial-gradient(50% 100% at 50% 0%, color-mix(in oklab, var(--color-gold) 34%, transparent), transparent 80%);
+  }
+
+  /* Arcade only (below). */
+  .colonnade-hit {
+    display: none;
+  }
+
+  /* ---- Scroll hint ---------------------------------------------------------------------------- */
+
+  .colonnade-hint {
+    display: none;
+    align-items: center;
+    gap: 1rem;
+    padding-inline: var(--col-pad);
+    font-size: 0.8125rem;
+    color: var(--color-mist);
+  }
+  :lang(ar) .colonnade-hint {
+    font-size: 0.875rem;
+  }
+  .colonnade-hint[data-scrollable] {
+    display: flex;
+  }
+  .colonnade-track {
+    position: relative;
+    width: 5.5rem;
+    height: 1px;
+    overflow: hidden;
+    background: var(--color-line);
+  }
+  .colonnade-thumb {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: calc(var(--col-f, 0.3) * 100%);
+    background: var(--color-gold);
+    transform: translateX(calc(var(--col-p, 0) * (100% / var(--col-f, 0.3) - 100%) * var(--col-dir, 1)));
+  }
+  .colonnade-hint-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .colonnade-hint-arrow {
+    width: 1.4rem;
+    height: 0.7rem;
+    color: var(--color-gold);
+    scale: var(--col-dir, 1) 1;
+  }
+  .colonnade-stage[data-in] .colonnade-hint-arrow {
+    animation: colonnade-nudge 1.5s var(--ease-pour) 1.2s 2;
+  }
+
+  /* ==========================================================================
+     Scroll row: the lit arch — the one settled at the start of the row (data-lit, set by JavaScript
+     once the row has risen). Its gilded line climbs to the apex, its photo wakes, the others step back.
+     ========================================================================== */
+
+  @media not all and (min-width: 64rem) and (hover: hover) {
+    /* While the row rises the labels wait; then only the lit arch says "Explore". */
+    .colonnade-stage[data-armed]:not([data-lighting]) .colonnade-explore {
+      opacity: 0;
+    }
+    .colonnade-stage[data-lighting] .colonnade-cell:not([data-lit]) {
+      & .colonnade-shade {
+        opacity: 0.75;
+      }
+      & .colonnade-explore {
+        opacity: 0;
+        transform: translate3d(0, 0.45rem, 0);
+        transition-duration: 0.3s;
+      }
+    }
+
+    .colonnade-cell[data-lit] {
+      & .colonnade-veil {
+        opacity: 0;
+      }
+      & .colonnade-glow {
+        opacity: 1;
+      }
+      & .colonnade-mark {
+        opacity: 0.45;
+      }
+      & .colonnade-media {
+        scale: 1.05;
+        transition-duration: 2.4s;
+      }
+      & .colonnade-explore {
+        transition-delay: 0.25s;
+      }
+      & .colonnade-explore-line {
+        transform: none;
+        transition-delay: 0.45s;
+      }
+      & .colonnade-ring {
+        display: block;
+        opacity: 1;
+        clip-path: inset(-3px -3px 0 -3px);
+        transition:
+          clip-path 1.15s var(--ease-pour) 0.05s,
+          opacity 0.2s linear;
+      }
+      & .colonnade-tip {
+        transform: none;
+        transition: transform 1.15s var(--ease-pour) 0.05s;
+      }
+      & .colonnade-tip-light {
+        animation: colonnade-tip 1.2s linear 0.05s both;
+      }
+      & .colonnade-floor {
+        opacity: 1;
+      }
+    }
+  }
+
+  /* The ring appears (display) when its arch opens or lights: start it hidden at the feet so it climbs.
+     !important only outranks the open state's own values while the starting style is computed. */
+  @starting-style {
+    .colonnade-ring {
+      opacity: 0 !important;
+      clip-path: inset(100% -3px 0 -3px) !important;
+    }
+    .colonnade-tip {
+      transform: translate3d(0, 100%, 0) !important;
+    }
+  }
+
+  /* Swiping: each photo drifts against its arch, like a room seen through a window as you walk past.
+     --col-drift (−1 … 1, set per arch by JavaScript from its distance to the middle of the row) moves
+     the media layer, widened so its edges never show; the covers are landscape, so this costs no extra
+     image pixels. JavaScript rather than a CSS view timeline, which Chromium gets wrong in RTL. */
+  @media not all and (min-width: 64rem) and (hover: hover) {
+    @media (prefers-reduced-motion: no-preference) {
+      .colonnade-media {
+        inset-inline: -9%;
+        translate: calc(var(--col-drift, 0) * 7%) 0;
+      }
+    }
+  }
+
+  /* ==========================================================================
+     Arcade (wide screens with a hovering pointer)
+     ========================================================================== */
+
+  @media (min-width: 64rem) and (hover: hover) {
+    .colonnade-stage {
+      /* Tall, but heading and arcade still share one 900px-high screen. */
+      --col-h: clamp(26rem, 66vh, 42rem);
+      --col-floor: 2.75rem;
+    }
+    .colonnade-stage:not([data-rows="1"]) {
+      --col-h: clamp(22rem, 50vh, 32rem);
+    }
+
+    .colonnade-scroller {
+      flex-direction: column;
+      gap: 2.5rem;
+      max-width: 92rem;
+      margin-inline: auto;
+      /* Vertical overflow stays visible (focus line, floor light); the arches' boxes, wider than their
+         slots, must not widen the page. */
+      overflow-x: clip;
+      overflow-y: visible;
+      scroll-snap-type: none;
+      padding: 0.75rem var(--col-pad) 0;
+    }
+
+    /* Slot widths, from the row's width (100cqw) and the open arch's share of it (--col-k, inline):
+       closed (nothing open) --col-sc, open --col-so, narrowed --col-ss. Same arithmetic as the flex
+       layout it replaces (grow factors capped at 22rem / 40rem, the group centred). */
+    .colonnade-row {
+      --col-sc: min(100cqw / var(--col-n), 22rem);
+      --col-so: min(100cqw * var(--col-k), 40rem);
+      --col-ss: min((100cqw - var(--col-so)) / max(var(--col-n) - 1, 1), 22rem);
+      position: relative;
+      gap: 0;
+      width: calc(100% + var(--col-gap));
+      margin-inline: calc(var(--col-gap) / -2);
+      justify-content: center;
+      padding-bottom: var(--col-floor);
+      /* 100cqw = the row, for every slot and arch inside it. */
+      container-type: inline-size;
+    }
+    /* The floor the arches stand on: drawn outward from the middle when they rise. */
+    .colonnade-row::after {
+      content: "";
+      position: absolute;
+      inset-inline: calc(var(--col-gap) / 2);
+      bottom: var(--col-floor);
+      height: 1px;
+      background: linear-gradient(
+        90deg,
+        transparent,
+        color-mix(in oklab, var(--color-gold) 50%, transparent) 14%,
+        color-mix(in oklab, var(--color-gold) 50%, transparent) 86%,
+        transparent
+      );
+      pointer-events: none;
+    }
+    .colonnade-stage[data-armed]:not([data-in]) .colonnade-row::after {
+      transform: scaleX(0);
+    }
+    .colonnade-stage[data-in] .colonnade-row::after {
+      transition: transform 1.6s var(--ease-pour) 0.15s;
+    }
+
+    /* A slot: fixed width for good. Its arch slides by --col-x (logical) and is --col-w wide. */
+    .colonnade-cell {
+      --col-ao: calc(var(--col-so) - var(--col-gap));
+      --col-w: calc(var(--col-sc) - var(--col-gap));
+      --col-x: 0px;
+      /* Centre of this slot when nothing is open, and start of the group when one is. */
+      --col-cr: calc((100cqw - var(--col-n) * var(--col-sc)) / 2 + (var(--col-j) + 0.5) * var(--col-sc));
+      --col-g0: calc((100cqw - var(--col-so) - (var(--col-n) - 1) * var(--col-ss)) / 2);
+      width: var(--col-sc);
+      scroll-snap-align: none;
+      /* The arch is the target (.colonnade-hit), not its oversized boxes. */
+      pointer-events: none;
+    }
+    .colonnade-arch {
+      pointer-events: none;
+    }
+    .colonnade-rise {
+      --col-rise-delay: calc(var(--i, 0) * 0.05s);
+      aspect-ratio: auto;
+      height: var(--col-h);
+    }
+    /* The arch slides to its place (composited) while its shape eases to its width. */
+    .colonnade-frame {
+      translate: calc(var(--col-x) * var(--col-dir)) 0;
+      transition: translate var(--col-t) var(--ease-luxe);
+    }
+    .colonnade-window,
+    .colonnade-band {
+      transition: clip-path var(--col-t) var(--ease-luxe);
+    }
+    .colonnade-floor {
+      inset-inline: -20%;
+    }
+    /* The pointer's target: the arch's slot in the arrangement it is heading to, at once (no
+       transition). Targets always abut, with no dead gap even while the arches are still moving, and the
+       open arch's target always contains the one the pointer entered by, so nothing flickers. */
+    .colonnade-hit {
+      position: absolute;
+      inset-block: 0;
+      inset-inline: calc((100% - var(--col-so)) / 2);
+      display: block;
+      pointer-events: auto;
+      translate: calc(var(--col-x) * var(--col-dir)) 0;
+      clip-path: inset(0 calc((var(--col-so) - var(--col-gap) - var(--col-w)) / 2));
+    }
+
+    /* Closed: photos in shadow, names set vertically. */
+    .colonnade-veil {
+      opacity: 1;
+    }
+    .colonnade-spine {
+      display: flex;
+    }
+    .colonnade-caption {
+      padding: 2rem 1.9rem 2.1rem;
+    }
+    .colonnade-caption > * {
+      opacity: 0;
+      transform: translate3d(0, 1.1rem, 0);
+      transition:
+        opacity 0.25s var(--ease-luxe),
+        transform 0.5s var(--ease-luxe);
+    }
+    .colonnade-name {
+      margin-top: 0.45rem;
+      font-size: clamp(2rem, 0.9rem + 1.55vw, 2.75rem);
+    }
+    :lang(ar) .colonnade-name {
+      margin-top: 0.2rem;
+      font-size: clamp(1.9rem, 0.9rem + 1.45vw, 2.6rem);
+    }
+    .colonnade-explore {
+      margin-top: 1.1rem;
+    }
+
+    /* The open arch: under the pointer; else with keyboard focus; else resting (data-rest). */
+    .colonnade-cell:hover,
+    .colonnade-row:not(:has(> .colonnade-cell:hover)) > .colonnade-cell:has(.colonnade-arch:focus-visible),
+    .colonnade-row:not(:has(> .colonnade-cell:hover, .colonnade-arch:focus-visible)) > .colonnade-cell[data-rest] {
+      @media (prefers-reduced-motion: no-preference) {
+        --col-w: var(--col-ao);
+        --col-x: calc(var(--col-g0) + var(--col-j) * var(--col-ss) + var(--col-so) / 2 - var(--col-cr));
+      }
+
+      & .colonnade-veil {
+        opacity: 0;
+      }
+      & .colonnade-glow {
+        opacity: 1;
+      }
+      & .colonnade-mark {
+        opacity: 0.45;
+      }
+      & .colonnade-spine {
+        opacity: 0;
+        transform: translateX(-50%) translateY(1.5rem) rotate(180deg);
+      }
+      & .colonnade-caption > * {
+        opacity: 1;
+        transform: none;
+        transition:
+          opacity 0.7s var(--ease-luxe) var(--col-d, 0.25s),
+          transform 0.9s var(--ease-luxe) var(--col-d, 0.25s);
+      }
+      & .colonnade-count {
+        --col-d: 0.22s;
+      }
+      & .colonnade-name {
+        --col-d: 0.3s;
+      }
+      & .colonnade-explore {
+        --col-d: 0.4s;
+      }
+      & .colonnade-explore-line {
+        transform: none;
+        transition-delay: 0.55s;
+      }
+      & .colonnade-media {
+        scale: 1.07;
+        transition-duration: 2.8s;
+      }
+      /* The line climbs once the arch has mostly opened, so it never runs outside the widening photo. */
+      & .colonnade-ring {
+        display: block;
+        opacity: 1;
+        clip-path: inset(-3px -3px 0 -3px);
+        transition:
+          clip-path 1.25s var(--ease-pour) 0.3s,
+          opacity 0.2s linear 0.3s;
+      }
+      & .colonnade-tip {
+        transform: none;
+        transition: transform 1.25s var(--ease-pour) 0.3s;
+      }
+      & .colonnade-tip-light {
+        animation: colonnade-tip 1.3s linear 0.3s both;
+      }
+      & .colonnade-floor {
+        opacity: 1;
+      }
+    }
+
+    /* The others narrow and step back: those before the open arch … (shade: under reduced motion too) */
+    .colonnade-cell:has(~ .colonnade-cell:hover),
+    .colonnade-row:not(:has(> .colonnade-cell:hover)) > .colonnade-cell:has(~ .colonnade-cell .colonnade-arch:focus-visible),
+    .colonnade-row:not(:has(> .colonnade-cell:hover, .colonnade-arch:focus-visible)) > .colonnade-cell:has(~ .colonnade-cell[data-rest]) {
+      @media (prefers-reduced-motion: no-preference) {
+        --col-w: calc(var(--col-ss) - var(--col-gap));
+        --col-x: calc(var(--col-g0) + (var(--col-j) + 0.5) * var(--col-ss) - var(--col-cr));
+      }
+      & .colonnade-shade {
+        opacity: 1;
+      }
+      & .colonnade-spine {
+        opacity: 0.6;
+      }
+    }
+    /* … and those after it. */
+    .colonnade-cell:hover ~ .colonnade-cell,
+    .colonnade-row:not(:has(> .colonnade-cell:hover)) > .colonnade-cell:has(.colonnade-arch:focus-visible) ~ .colonnade-cell,
+    .colonnade-row:not(:has(> .colonnade-cell:hover, .colonnade-arch:focus-visible)) > .colonnade-cell[data-rest] ~ .colonnade-cell {
+      @media (prefers-reduced-motion: no-preference) {
+        --col-w: calc(var(--col-ss) - var(--col-gap));
+        --col-x: calc(var(--col-g0) + (var(--col-j) - 0.5) * var(--col-ss) + var(--col-so) - var(--col-cr));
+      }
+      & .colonnade-shade {
+        opacity: 1;
+      }
+      & .colonnade-spine {
+        opacity: 0.6;
+      }
+    }
+
+    .colonnade-hint {
+      display: none !important;
+    }
+  }
+
+  /* ==========================================================================
+     Reduced motion: no travel, no widening; hover only lifts the shadow
+     ========================================================================== */
+
+  @media (prefers-reduced-motion: reduce) {
+    .colonnade-stage[data-armed]:not([data-in]) .colonnade-rise,
+    .colonnade-stage[data-armed]:not([data-in]) .colonnade-row::after {
+      opacity: 1;
+      transform: none;
+    }
+    .colonnade-stage[data-armed]:not([data-in]) .colonnade-line {
+      clip-path: inset(-3px -3px 0 -3px);
+    }
+    .colonnade-stage[data-in] .colonnade-rise,
+    .colonnade-stage[data-in] .colonnade-line,
+    .colonnade-stage[data-in] .colonnade-row::after {
+      transition: none;
+    }
+    .colonnade-stage[data-in] .colonnade-hint-arrow {
+      animation: none;
+    }
+    .colonnade-media {
+      transition: none;
+      scale: none !important;
+    }
+    /* The lit / open arch: its line simply appears (no climb, no travelling tip), labels only fade. */
+    .colonnade-ring {
+      clip-path: none !important;
+      transition: opacity 0.2s linear !important;
+    }
+    .colonnade-tip {
+      display: none;
+    }
+    .colonnade-explore {
+      transform: none !important;
+      transition: opacity 0.2s linear !important;
+    }
+  }
+
+  @media (min-width: 64rem) and (hover: hover) and (prefers-reduced-motion: reduce) {
+    .colonnade-frame,
+    .colonnade-window,
+    .colonnade-band {
+      transition: none;
+    }
+    .colonnade-spine-count {
+      display: block;
+    }
+    /* The arch does not widen, so the caption would not fit: the vertical label (with the count) stays,
+       and only the shadow and the line change. */
+    .colonnade-cell:hover,
+    .colonnade-row:not(:has(> .colonnade-cell:hover)) > .colonnade-cell:has(.colonnade-arch:focus-visible) {
+      & .colonnade-spine {
+        opacity: 1;
+        transform: translateX(-50%) rotate(180deg);
+      }
+      & .colonnade-caption > * {
+        opacity: 0;
+      }
+    }
+  }
+
+  /* Forced colours (Windows high contrast): backgrounds are dropped, keep a real outline. */
+  @media (forced-colors: active) {
+    .colonnade-arch:focus-visible {
+      outline: 2px solid CanvasText;
+      outline-offset: 4px;
+    }
+    .colonnade-ring,
+    .colonnade-focus {
+      display: none;
+    }
+  }
+}

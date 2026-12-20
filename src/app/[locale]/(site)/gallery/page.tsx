@@ -26,12 +26,12 @@ export default async function GalleryPage({ params }: PageProps<"/[locale]/galle
     <>
       <PageHeader eyebrow={t.gallery.eyebrow} title={t.gallery.title} intro={t.gallery.intro}>
         {items.length > 0 && (
-          <p className="animate-fade-up mt-8 text-xs tracking-[0.24em] text-gold-light uppercase [:lang(ar)_&]:text-sm [:lang(ar)_&]:tracking-normal" style={{ animationDelay: "0.6s" }}>
+          <p className="gw-count mt-8 text-sm text-gold-light light:text-gold-dark [:lang(ar)_&]:text-[0.9375rem]" data-reveal="">
             {plural(locale, items.length, t.gallery.photographs)}
           </p>
         )}
       </PageHeader>
-      <section className="px-3 pb-32 sm:px-5 lg:px-8">
+      <section className="overflow-x-clip px-3 pt-4 pb-40 sm:px-6 lg:px-10 xl:px-14">
         {items.length > 0 ? (
           <GalleryWall items={items} />
         ) : (

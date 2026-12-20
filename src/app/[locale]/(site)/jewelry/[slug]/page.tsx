@@ -1,13 +1,13 @@
-import type { Metadata } from "next";
+import type { Metadata, ParamMatching } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, type CSSProperties } from "react";
 import { ArrowLeft, ArrowRight, Phone } from "lucide-react";
 import { PieceCard } from "@/components/catalog/piece-card";
+import { SplitReveal } from "@/components/motion/split-reveal";
 import { InquireCta } from "@/components/piece/inquire-cta";
 import { PieceGallery } from "@/components/piece/piece-gallery";
-import { Reveal } from "@/components/ui/reveal";
 import { Eyebrow, Prose } from "@/components/ui/typography";
 import { format, getDictionary } from "@/i18n";
 import { isLocale, pick, type Locale } from "@/i18n/config";
@@ -20,6 +20,13 @@ import { truncate } from "@/lib/utils";
 
 const PLACEHOLDER = "__none__";
 
+/**
+ * A slug that was not prerendered waits for its complete render instead of streaming the generic shell:
+ * an unknown piece then answers a real 404 (notFound() runs before the first byte, not after a 200 was
+ * sent), and a piece added after the build still renders on its first visit and is stored for the next.
+ */
+export const unstable_paramMatching = { slug: "blocking" } satisfies ParamMatching<"slug">;
+
 export async function generateStaticParams() {
   const pieces = await getPieces();
   return pieces.length > 0 ? pieces.map((p) => ({ slug: p.slug })) : [{ slug: PLACEHOLDER }];
@@ -29,7 +36,8 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/jewelry/
   const { locale, slug } = await params;
   if (!isLocale(locale)) return {};
   const result = await getPieceBySlug(slug);
-  if (!result) return {};
+  // Not `return {}`: crawlers that get metadata before the body (Bingbot, link previews) need the 404 here.
+  if (!result) notFound();
   const { piece } = result;
   const t = getDictionary(locale);
   const title = pick(locale, piece.titleAr, piece.titleEn);
@@ -48,31 +56,26 @@ function NeighbourLink({ piece, locale, label, direction }: { piece: PieceDTO; l
   const image = piece.images[0];
   const title = pick(locale, piece.titleAr, piece.titleEn);
   const Arrow = direction === "prev" ? ArrowLeft : ArrowRight;
+  const next = direction === "next";
   return (
     <Link
       href={`/${locale}/jewelry/${piece.slug}`}
-      className={`group flex items-center gap-5 py-8 ${direction === "next" ? "flex-row-reverse text-end" : ""}`}
+      data-dir={direction}
+      // Not a morph source: the piece page skips its entrance only when a card's photo flies into it.
+      data-piece-neighbour=""
+      className={`piece-nb group ${next ? "flex-row-reverse text-end" : ""}`}
     >
-      <span className="relative size-20 shrink-0 overflow-hidden bg-ink-2 sm:size-24">
-        {image && (
-          <Image
-            src={image.url}
-            alt=""
-            fill
-            sizes="96px"
-            quality={70}
-            className="object-cover transition-transform duration-1000 group-hover:scale-110"
-          />
-        )}
+      <span className="piece-nb-thumb arch-mask">
+        {image && <Image src={image.url} alt="" fill sizes="96px" quality={70} className="object-cover" />}
       </span>
       <span className="min-w-0">
-        <span className={`eyebrow flex items-center gap-2 text-[0.62rem] [:lang(ar)_&]:text-xs ${direction === "next" ? "justify-end" : ""}`}>
-          {direction === "prev" && <Arrow className="size-3.5 transition-transform group-hover:-translate-x-1 rtl:-scale-x-100 rtl:group-hover:translate-x-1" aria-hidden="true" />}
+        <span className={`eyebrow flex items-center gap-2.5 ${next ? "justify-end" : ""}`}>
+          {!next && <Arrow className="piece-nb-arrow size-4 rtl:-scale-x-100" strokeWidth={1.4} aria-hidden="true" />}
           {label}
-          {direction === "next" && <Arrow className="size-3.5 transition-transform group-hover:translate-x-1 rtl:-scale-x-100 rtl:group-hover:-translate-x-1" aria-hidden="true" />}
+          {next && <Arrow className="piece-nb-arrow size-4 rtl:-scale-x-100" strokeWidth={1.4} aria-hidden="true" />}
         </span>
-        <span className="mt-2 block truncate font-display text-xl text-ivory transition-colors group-hover:text-gold-light sm:text-2xl">
-          {title}
+        <span className={`mt-3 flex ${next ? "justify-end" : ""}`}>
+          <span className="piece-nb-title">{title}</span>
         </span>
       </span>
     </Link>
@@ -82,16 +85,24 @@ function NeighbourLink({ piece, locale, label, direction }: { piece: PieceDTO; l
 /** Mirrors the piece layout while the slug-specific content streams in during client navigation. */
 function PieceSkeleton() {
   return (
-    <div className="shell pt-32 pb-20 sm:pt-40" aria-hidden="true">
-      <div className="skeleton mb-10 h-3 w-56" />
-      <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
-        <div className="skeleton aspect-[4/5] max-h-[78vh] lg:col-span-7" />
-        <div className="flex flex-col gap-5 lg:col-span-5">
+    <div className="piece-article shell" aria-hidden="true">
+      <div className="piece-crumbs">
+        <div className="skeleton h-4 w-56" />
+      </div>
+      <div className="piece-layout">
+        <div className="piece-layout-media">
+          <div className="piece-gallery">
+            <div className="piece-stage">
+              <div className="skeleton arch-mask aspect-[4/5] w-full" />
+            </div>
+          </div>
+        </div>
+        <div className="piece-layout-info flex flex-col gap-5">
           <div className="skeleton h-3 w-28" />
-          <div className="skeleton mt-4 h-14 w-3/4" />
+          <div className="skeleton mt-4 h-16 w-3/4" />
           <div className="skeleton h-5 w-1/2" />
           <div className="skeleton mt-8 h-28 w-full" />
-          <div className="skeleton mt-8 h-12 w-60" />
+          <div className="skeleton mt-8 h-14 w-64 rounded-full" />
         </div>
       </div>
     </div>
@@ -147,14 +158,21 @@ async function PieceContent({ params }: Pick<PageProps<"/[locale]/jewelry/[slug]
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(breadcrumbJsonLd(crumbs)) }} />
 
-      <article className="shell pt-32 pb-28 sm:pt-40 lg:pb-20">
-        <nav aria-label="Breadcrumb" className="mb-10 text-xs text-mist">
-          <ol className="flex flex-wrap items-center gap-2">
+      {/* Without JavaScript the first-screen keyframes (held until the loader opens) never start: show the end state. */}
+      <noscript>
+        <style>{`.pf *,.pf ::before,.pf ::after{animation:none!important}`}</style>
+      </noscript>
+
+      {/* .pf: the first screen's entrance is CSS keyframes (piece.css), so it plays as soon as the intro
+          loader opens (or at first paint), never waiting for hydration. */}
+      <article className="pf piece-article shell overflow-x-clip">
+        <nav aria-label="Breadcrumb" className="piece-crumbs text-xs text-mist">
+          <ol className="flex flex-wrap items-center gap-x-2 gap-y-3">
             {crumbs.map((c, i) => (
               <li key={c.path} className="flex items-center gap-2">
                 {i > 0 && <span aria-hidden="true" className="text-gold/50">/</span>}
                 {i < crumbs.length - 1 ? (
-                  <Link href={c.path} className="-my-2 inline-block py-2 transition-colors hover:text-gold-light">
+                  <Link href={c.path} className="piece-crumb transition-colors hover:text-gold-light">
                     {c.name}
                   </Link>
                 ) : (
@@ -167,41 +185,76 @@ async function PieceContent({ params }: Pick<PageProps<"/[locale]/jewelry/[slug]
           </ol>
         </nav>
 
-        <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
-          <div className="lg:col-span-7">
-            <PieceGallery items={items} />
+        <div className="piece-layout">
+          <div className="piece-layout-media">
+            <PieceGallery items={items} slug={piece.slug} />
           </div>
 
-          <div className="lg:col-span-5">
-            <div className="lg:sticky lg:top-28">
-              <div className="animate-fade-up">
+          <div className="piece-layout-info">
+            <div className="piece-info" style={{ "--pf-cta": `${1.15 + details.length * 0.1}s` } as CSSProperties}>
+              <div data-pf="rise" data-reveal="" style={{ "--pf-d": "0.1s" } as CSSProperties}>
                 {piece.collection && collectionName ? (
-                  <Link href={`/${locale}/collections/${piece.collection.slug}`} className="inline-block transition-opacity hover:opacity-80">
+                  <Link href={`/${locale}/collections/${piece.collection.slug}`} className="piece-eyebrow-link transition-opacity hover:opacity-80">
                     <Eyebrow>{collectionName}</Eyebrow>
                   </Link>
                 ) : (
                   <Eyebrow>{t.collections.title}</Eyebrow>
                 )}
-                <h1 className="display mt-7 text-5xl text-ivory sm:text-6xl">{title}</h1>
-                {otherTitle && otherTitle !== title && (
-                  <p lang={locale === "ar" ? "en" : "ar"} className="mt-4 font-display text-xl text-gold-light/80">
-                    <span className="sr-only">{t.piece.alsoKnownAs}: </span>
-                    {otherTitle}
-                  </p>
-                )}
               </div>
-
-              <div className="hairline my-10" />
-
-              {description && <Prose text={description} />}
+              {/* SplitReveal's markup and Ruqaa-safe masks; the rise itself is the CSS keyframe in piece.css. */}
+              <SplitReveal
+                as="h1"
+                text={title}
+                trigger="load"
+                delay={0.22}
+                stagger={0.085}
+                duration={1.15}
+                className="piece-title display mt-6 text-ivory"
+              />
+              {otherTitle && otherTitle !== title && (
+                <p
+                  lang={locale === "ar" ? "en" : "ar"}
+                  data-pf="ink"
+                  data-ink={locale === "ar" ? "ltr" : "rtl"}
+                  data-reveal=""
+                  style={{ "--pf-d": "0.7s" } as CSSProperties}
+                  className={
+                    locale === "ar"
+                      ? "text-gilded mt-4 w-fit font-[family-name:var(--font-bodoni)] text-2xl italic sm:text-[1.7rem]"
+                      : "text-gilded mt-3 w-fit font-[family-name:'Khafaji_Digits',var(--font-ruqaa)] text-[1.7rem] leading-[1.5] sm:text-[2rem]"
+                  }
+                >
+                  {/* The prefix is in the page's language; only the name itself is in the other one. */}
+                  <span className="sr-only" lang={locale}>
+                    {t.piece.alsoKnownAs}:{" "}
+                  </span>
+                  <span dir={locale === "ar" ? "ltr" : "rtl"}>{otherTitle}</span>
+                </p>
+              )}
+              <div data-pf="line" data-reveal="" className="hairline my-10" style={{ "--pf-d": "0.85s" } as CSSProperties} />
+              {description && (
+                <div data-pf="rise" data-reveal="" style={{ "--pf-d": "0.95s" } as CSSProperties}>
+                  <Prose text={description} className="max-w-xl" />
+                </div>
+              )}
 
               {details.length > 0 && (
-                <dl className="mt-10 border-t border-line">
-                  {details.map((d) => (
-                    <div key={d.label} className="flex items-center justify-between gap-6 border-b border-line py-4 text-sm">
-                      <dt className="text-mist">{d.label}</dt>
-                      <dd className="text-ivory" dir={d.ltr ? "ltr" : undefined}>
-                        {d.value}
+                <dl className="mt-10">
+                  {details.map((d, i) => (
+                    <div
+                      key={d.label}
+                      className="piece-detail flex items-baseline justify-between gap-6 py-[1.1rem]"
+                      style={{ "--pf-d": `${1.05 + i * 0.1}s` } as CSSProperties}
+                    >
+                      <dt data-pf="fade" data-reveal="" className="text-sm text-mist [:lang(ar)_&]:text-[0.9375rem]">
+                        {d.label}
+                      </dt>
+                      <dd className="text-end font-display text-xl leading-tight text-ivory [:lang(ar)_&]:text-2xl [:lang(ar)_&]:leading-normal" dir={d.ltr ? "ltr" : undefined}>
+                        <span data-pf="fade" data-reveal="">
+                          {d.value}
+                        </span>
+                        {i === 0 && <span aria-hidden="true" data-pf="line" data-reveal="" className="piece-rule top-0" />}
+                        <span aria-hidden="true" data-pf="line" data-reveal="" className="piece-rule bottom-0" />
                       </dd>
                     </div>
                   ))}
@@ -209,8 +262,14 @@ async function PieceContent({ params }: Pick<PageProps<"/[locale]/jewelry/[slug]
               )}
 
               <InquireCta href={inquiryHref} note={t.piece.inquireNote} />
-              <a href={telHref(settings.phone)} className="link-line mt-6 text-sm text-ivory/80 hover:text-gold-light">
-                <Phone className="size-4 text-gold" aria-hidden="true" />
+              <a
+                href={telHref(settings.phone)}
+                data-pf="fade"
+                data-reveal=""
+                style={{ "--pf-d": `${1.3 + details.length * 0.1}s` } as CSSProperties}
+                className="piece-phone link-line mt-5 text-sm text-ivory/80 hover:text-gold-light"
+              >
+                <Phone className="size-4 text-gold" strokeWidth={1.5} aria-hidden="true" />
                 <span dir="ltr">{settings.phone}</span>
               </a>
             </div>
@@ -220,8 +279,8 @@ async function PieceContent({ params }: Pick<PageProps<"/[locale]/jewelry/[slug]
 
       {(previous || next) && (
         <nav aria-label={`${t.piece.previous} / ${t.piece.next}`} className="border-y border-line/70">
-          <div className="shell grid sm:grid-cols-2 sm:divide-x sm:divide-line/70 rtl:sm:divide-x-reverse">
-            <div>{previous && <NeighbourLink piece={previous} locale={locale} label={t.piece.previous} direction="prev" />}</div>
+          <div className="shell grid divide-y divide-line/70 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+            <div className="sm:pe-8">{previous && <NeighbourLink piece={previous} locale={locale} label={t.piece.previous} direction="prev" />}</div>
             <div className="sm:ps-8">{next && <NeighbourLink piece={next} locale={locale} label={t.piece.next} direction="next" />}</div>
           </div>
         </nav>
@@ -230,23 +289,24 @@ async function PieceContent({ params }: Pick<PageProps<"/[locale]/jewelry/[slug]
       {related.length > 0 && (
         <section aria-labelledby="related-title" className="bg-ink-2 py-24 sm:py-32">
           <div className="shell">
-            <Reveal>
-              <Eyebrow>{collectionName ?? t.collections.title}</Eyebrow>
-              <h2 id="related-title" className="display mt-6 text-4xl text-ivory sm:text-5xl">
-                {t.piece.related}
-              </h2>
-            </Reveal>
+            <Eyebrow>{collectionName ?? t.collections.title}</Eyebrow>
+            <SplitReveal
+              as="h2"
+              id="related-title"
+              text={t.piece.related}
+              className="display mt-6 text-4xl text-ivory sm:text-5xl lg:text-6xl"
+            />
             <div className="mt-14 grid gap-x-8 gap-y-14 sm:grid-cols-2 lg:grid-cols-4">
               {related.map((p, i) => (
-                <Reveal key={p.id} delay={i * 0.08}>
-                  <PieceCard
-                    piece={p}
-                    locale={locale}
-                    referenceLabel={t.piece.reference}
-                    showDescription={false}
-                    sizes="(min-width: 1024px) 22vw, (min-width: 640px) 45vw, 92vw"
-                  />
-                </Reveal>
+                <PieceCard
+                  key={p.id}
+                  piece={p}
+                  locale={locale}
+                  referenceLabel={t.piece.reference}
+                  showDescription={false}
+                  delay={(i % 4) * 0.1}
+                  sizes="(min-width: 1024px) 22vw, (min-width: 640px) 45vw, 92vw"
+                />
               ))}
             </div>
           </div>

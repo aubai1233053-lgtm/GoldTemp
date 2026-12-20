@@ -1,0 +1,1235 @@
+/* chrome — owner: chrome. Site header, mobile menu, footer, page headers, page transitions.
+   Components: src/components/site/{header,footer,page-header,language-toggle,smooth-scroll,chrome-*}.tsx,
+   src/components/theme/theme-toggle.tsx, src/app/[locale]/(site)/template.tsx.
+   Component rules live in @layer components so Tailwind utilities passed through className still win;
+   view-transition pseudo-elements are unlayered (nothing else styles them). */
+
+@property --chrome-arch {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@layer components {
+  /* ============================================================================================
+     Header
+     ============================================================================================ */
+  .chrome-header {
+    --chrome-fg: var(--color-ivory);
+    color: var(--chrome-fg);
+    transition: color 0.5s var(--ease-luxe);
+  }
+  /* Over the always-dark hero, or above the plum menu: pearl in both themes. */
+  .chrome-header[data-dark] {
+    --chrome-fg: var(--color-pearl);
+  }
+  /* header.tsx waits for the menu's arch to cover the top before it sets data-dark; with reduced
+     motion the menu simply fades in, so the header follows at once and quickly. */
+  @media (prefers-reduced-motion: reduce) {
+    .chrome-header,
+    .chrome-header .chrome-header__bar {
+      transition-delay: 0s;
+      transition-duration: 0.2s;
+    }
+  }
+
+  .chrome-header__bar {
+    position: relative;
+    border-bottom: 1px solid transparent;
+    transition:
+      background-color 0.6s var(--ease-luxe),
+      border-color 0.6s var(--ease-luxe),
+      backdrop-filter 0.6s var(--ease-luxe);
+  }
+  .chrome-header[data-surface] .chrome-header__bar {
+    background-color: color-mix(in oklab, var(--color-ink) 74%, transparent);
+    border-bottom-color: color-mix(in oklab, var(--color-line) 60%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(1.25);
+    backdrop-filter: blur(18px) saturate(1.25);
+  }
+  /* Over the always-dark hero the compact bar is smoked plum glass in both themes (a pearl bar over
+     the plum field read as a grey smear), with a gold hairline instead of the theme's border. */
+  .chrome-header[data-surface][data-dark] .chrome-header__bar {
+    background-color: rgb(23 13 20 / 0.62);
+    border-bottom-color: rgb(197 160 89 / 0.16);
+  }
+
+  /* Logo: the emblem shrinks a little in the compact bar; light passes over the gold once on hover. */
+  .chrome-logo {
+    display: inline-flex;
+    border-radius: 999px;
+  }
+  .chrome-mark {
+    position: relative;
+    display: inline-flex;
+    transform-origin: center;
+    transition: scale 0.7s var(--ease-luxe);
+  }
+  .chrome-mark.is-compact {
+    scale: 0.84;
+  }
+  /* The sweep is masked by a 7 KB silhouette of the emblem (public/brand/logo-mask-160.webp), only
+     on devices that hover, so phones never fetch it. */
+  @media (hover: hover) {
+    .chrome-mark::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      -webkit-mask: url("/brand/logo-mask-160.webp") center / contain no-repeat;
+      mask: url("/brand/logo-mask-160.webp") center / contain no-repeat;
+      background: linear-gradient(105deg, transparent 38%, rgb(255 246 220 / 0.95) 50%, transparent 62%) 100% 0 / 320%
+        100% no-repeat;
+      opacity: 0;
+      transition:
+        background-position 0s linear 0.6s,
+        opacity 0.4s var(--ease-luxe);
+    }
+    .chrome-logo:hover .chrome-mark::after,
+    .chrome-logo:focus-visible .chrome-mark::after {
+      background-position: 0% 0;
+      opacity: 1;
+      transition:
+        background-position 1.2s var(--ease-pour),
+        opacity 0.2s var(--ease-luxe);
+    }
+  }
+
+  /* Navigation: sentence case; the current page is marked by a molten drop that glides between links. */
+  .chrome-nav__link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.9rem;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    letter-spacing: 0.005em;
+    color: color-mix(in oklab, var(--chrome-fg) 64%, transparent);
+    transition: color 0.45s var(--ease-luxe);
+  }
+  :lang(ar) .chrome-nav__link {
+    font-size: 1rem;
+    letter-spacing: 0;
+  }
+  .chrome-nav__link:hover,
+  .chrome-nav__link:focus-visible,
+  .chrome-nav__link.is-active {
+    color: var(--chrome-fg);
+  }
+  .chrome-nav__drop {
+    position: absolute;
+    left: 50%;
+    bottom: 0.28rem;
+    width: 5px;
+    height: 5px;
+    margin-left: -2.5px;
+    rotate: 45deg;
+    background: var(--color-molten);
+    box-shadow: 0 0 10px 1px color-mix(in oklab, var(--color-molten) 55%, transparent);
+    transition: opacity 0.35s var(--ease-luxe);
+  }
+  html.light .chrome-header:not([data-dark]) .chrome-nav__drop {
+    background: var(--color-gold);
+    box-shadow: 0 0 8px color-mix(in oklab, var(--color-gold) 45%, transparent);
+  }
+  .chrome-nav__drop.is-preview {
+    opacity: 0.5;
+  }
+
+  /* Menu button: two hairlines of unequal length that cross into an X. */
+  .chrome-burger {
+    display: inline-flex;
+    width: 2.75rem;
+    height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    color: inherit;
+  }
+  .chrome-burger__lines {
+    position: relative;
+    display: block;
+    width: 1.5rem;
+    height: 0.625rem;
+  }
+  .chrome-burger__lines > span {
+    position: absolute;
+    inset-inline: 0;
+    height: 1px;
+    background: currentColor;
+    transition:
+      transform 0.6s var(--ease-luxe),
+      inset-inline-start 0.6s var(--ease-luxe);
+  }
+  .chrome-burger__lines > span:first-child {
+    top: 0;
+  }
+  .chrome-burger__lines > span:last-child {
+    bottom: 0;
+    inset-inline-start: 38%;
+  }
+  .chrome-burger[data-open] .chrome-burger__lines > span:first-child {
+    transform: translateY(4.5px) rotate(45deg);
+  }
+  .chrome-burger[data-open] .chrome-burger__lines > span:last-child {
+    inset-inline-start: 0;
+    transform: translateY(-4.5px) rotate(-45deg);
+  }
+
+  /* Reading progress hairline (molten at the leading end). Filled by a scroll timeline where there is
+     one, else by --chrome-progress (header.tsx). */
+  .chrome-hairline__line {
+    transform: scaleX(var(--chrome-progress, 0));
+    transform-origin: left center;
+    background: linear-gradient(
+      90deg,
+      color-mix(in oklab, var(--color-gold-dark) 70%, transparent),
+      var(--color-gold) 60%,
+      var(--color-molten)
+    );
+    box-shadow: 0 0 8px color-mix(in oklab, var(--color-molten) 40%, transparent);
+  }
+  [dir="rtl"] .chrome-hairline__line {
+    transform-origin: right center;
+    background: linear-gradient(
+      270deg,
+      color-mix(in oklab, var(--color-gold-dark) 70%, transparent),
+      var(--color-gold) 60%,
+      var(--color-molten)
+    );
+  }
+  html.light .chrome-hairline__line {
+    background: linear-gradient(90deg, color-mix(in oklab, var(--color-gold) 50%, transparent), var(--color-gold-dark));
+    box-shadow: none;
+  }
+  html.light[dir="rtl"] .chrome-hairline__line {
+    background: linear-gradient(270deg, color-mix(in oklab, var(--color-gold) 50%, transparent), var(--color-gold-dark));
+  }
+  @supports (animation-timeline: scroll()) {
+    .chrome-hairline__line {
+      animation: chrome-progress linear both;
+      animation-timeline: scroll(root block);
+    }
+  }
+
+  /* ---- Language pill: both languages, the current one on a gold thumb ------------------------ */
+  .chrome-lang {
+    --chrome-lang-opt: 2.125rem;
+    position: relative;
+    isolation: isolate;
+    display: inline-grid;
+    grid-auto-flow: column;
+    grid-auto-columns: var(--chrome-lang-opt);
+    align-items: stretch;
+    height: 2.25rem;
+    padding: 3px;
+    border: 1px solid color-mix(in oklab, var(--color-gold) 42%, transparent);
+    border-radius: 999px;
+    color: var(--chrome-fg, var(--color-ivory));
+    transition: border-color 0.45s var(--ease-luxe);
+  }
+  /* A 44 px tall hit area around the 36 px pill (touch guideline), without changing how it looks. */
+  .chrome-lang::before {
+    content: "";
+    position: absolute;
+    inset-block: -5px;
+    inset-inline: 0;
+  }
+  .chrome-lang:hover,
+  .chrome-lang:focus-visible {
+    border-color: color-mix(in oklab, var(--color-gold) 80%, transparent);
+  }
+  .chrome-lang__thumb {
+    position: absolute;
+    z-index: -1;
+    inset-block: 3px;
+    inset-inline-start: 3px;
+    width: var(--chrome-lang-opt);
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--color-gold) 20%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-gold) 55%, transparent);
+    transition: translate 0.55s var(--ease-luxe);
+  }
+  .chrome-lang:hover .chrome-lang__thumb,
+  .chrome-lang:focus-visible .chrome-lang__thumb {
+    translate: var(--chrome-lang-opt) 0;
+  }
+  [dir="rtl"] .chrome-lang:hover .chrome-lang__thumb,
+  [dir="rtl"] .chrome-lang:focus-visible .chrome-lang__thumb {
+    translate: calc(var(--chrome-lang-opt) * -1) 0;
+  }
+  .chrome-lang__opt {
+    display: grid;
+    place-items: center;
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    line-height: 1;
+    transition: color 0.45s var(--ease-luxe);
+  }
+  .chrome-lang__opt:lang(ar) {
+    font-family: var(--font-readex);
+    font-size: 0.9375rem;
+    letter-spacing: 0;
+    /* The ain sits low in its em box; lift it onto the Latin label's optical centre. */
+    translate: 0 -0.36em;
+  }
+  .chrome-lang__opt.is-current {
+    color: var(--color-gold);
+  }
+  html.light .chrome-header:not([data-dark]) .chrome-lang__opt.is-current {
+    color: var(--color-gold-dark);
+  }
+  /* The other language, quieter than the current one: 55% of the pearl text on the dark grounds
+     (5.4:1 or more); ink needs more on pearl to stay legible (68%: 5.4:1 even on the darkest pearl). */
+  .chrome-lang {
+    --chrome-lang-quiet: 55%;
+  }
+  html.light .chrome-header:not([data-dark]) .chrome-lang {
+    --chrome-lang-quiet: 68%;
+  }
+  .chrome-lang__opt.is-next {
+    color: color-mix(in oklab, var(--chrome-fg, var(--color-ivory)) var(--chrome-lang-quiet), transparent);
+  }
+  .chrome-lang:hover .chrome-lang__opt.is-current,
+  .chrome-lang:focus-visible .chrome-lang__opt.is-current {
+    color: color-mix(in oklab, var(--chrome-fg, var(--color-ivory)) var(--chrome-lang-quiet), transparent);
+  }
+  .chrome-lang:hover .chrome-lang__opt.is-next,
+  .chrome-lang:focus-visible .chrome-lang__opt.is-next {
+    color: var(--color-gold);
+  }
+  /* On pearl the thumb's label is the deep gold, as the current one is at rest (gold is 2.2:1 there). */
+  html.light .chrome-header:not([data-dark]) .chrome-lang:is(:hover, :focus-visible) .chrome-lang__opt.is-next {
+    color: var(--color-gold-dark);
+  }
+
+  /* ---- Theme switch: sun and moon trade places ------------------------------------------------ */
+  .chrome-theme {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 999px;
+    color: color-mix(in oklab, var(--chrome-fg, var(--color-ivory)) 80%, transparent);
+    transition:
+      color 0.45s var(--ease-luxe),
+      opacity 0.3s;
+  }
+  /* 44 px hit area around the 40 px button. */
+  .chrome-theme::before {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+  }
+  .chrome-theme:hover,
+  .chrome-theme:focus-visible {
+    color: var(--color-gold);
+  }
+  .chrome-theme__icon {
+    grid-area: 1 / 1;
+    width: 1rem;
+    height: 1rem;
+    transition:
+      opacity 0.5s var(--ease-luxe),
+      rotate 0.7s var(--ease-luxe),
+      scale 0.7s var(--ease-luxe);
+  }
+  /* Keyed to <html> itself, so the new snapshot of a theme reveal already shows the swapped icon. */
+  :root:not(.light) .chrome-theme .chrome-theme__moon,
+  :root.light .chrome-theme .chrome-theme__sun {
+    opacity: 0;
+    rotate: -70deg;
+    scale: 0.5;
+  }
+  .chrome-theme:hover .chrome-theme__sun {
+    rotate: 45deg;
+  }
+
+  /* ============================================================================================
+     Mobile menu
+     ============================================================================================ */
+  .chrome-menu__veil {
+    background:
+      linear-gradient(to bottom, rgb(23 13 20 / 0.62), rgb(23 13 20 / 0.28) 45%, rgb(23 13 20 / 0.7)),
+      radial-gradient(120% 70% at 0% 40%, rgb(14 7 12 / 0.55), transparent 70%);
+  }
+  [dir="rtl"] .chrome-menu__veil {
+    background:
+      linear-gradient(to bottom, rgb(23 13 20 / 0.62), rgb(23 13 20 / 0.28) 45%, rgb(23 13 20 / 0.7)),
+      radial-gradient(120% 70% at 100% 40%, rgb(14 7 12 / 0.55), transparent 70%);
+  }
+  .chrome-menu__rim path {
+    fill: none;
+    stroke: #e9c987;
+    stroke-width: 1.5px;
+    filter: drop-shadow(0 0 6px rgb(242 213 151 / 0.6));
+  }
+  .chrome-menu__rim {
+    filter: drop-shadow(0 0 5px rgb(242 213 151 / 0.55));
+  }
+
+  .chrome-menu__link {
+    display: inline-flex;
+    padding-block: 0.1rem;
+    color: var(--color-pearl);
+    border-radius: 0.25rem;
+  }
+  .chrome-menu__mask {
+    display: inline-block;
+    overflow: clip;
+    padding-block: 0.18em;
+    margin-block: -0.18em;
+    padding-inline: 0.12em;
+    margin-inline: -0.12em;
+  }
+  :lang(ar) .chrome-menu__mask {
+    padding-block: 0.32em;
+    margin-block: -0.32em;
+  }
+  .chrome-menu__word {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.9rem;
+    transform-origin: 0% 100%;
+  }
+  [dir="rtl"] .chrome-menu__word {
+    transform-origin: 100% 100%;
+  }
+  .chrome-menu__scrim {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    flex-shrink: 0;
+    height: 5rem;
+    margin-bottom: -5rem;
+    pointer-events: none;
+    background: linear-gradient(to bottom, rgb(23 13 20 / 0.94) 55%, rgb(23 13 20 / 0));
+  }
+  .chrome-menu__label {
+    font-family: var(--font-display);
+    /* Width-led on phones; short landscape screens size it by height so all five fit. */
+    font-size: clamp(2.75rem, min(14.5vw, 11.5vh), 5.25rem);
+    font-weight: 400;
+    line-height: 1.04;
+    letter-spacing: -0.025em;
+    transition: color 0.4s var(--ease-luxe);
+  }
+  /* Ruqaa stacks some letters high (the lam-meem-jeem of المجموعات) and hangs others low (the yeh of
+     الرئيسية): a taller line keeps neighbours about as clear as the Latin ones (17-24 px of ink gap at
+     360-430 px wide, where 1.45 left 2-3 px), and a height-led size keeps all five on a 360x640 screen. */
+  :lang(ar) .chrome-menu__label {
+    font-size: clamp(2.25rem, min(11.5vw, 6.2vh), 4rem);
+    line-height: 1.8;
+    letter-spacing: 0;
+  }
+  .chrome-menu__link:hover .chrome-menu__label:not(.text-molten),
+  .chrome-menu__link:focus-visible .chrome-menu__label:not(.text-molten) {
+    color: var(--color-molten);
+  }
+  .chrome-menu__drop {
+    width: 0.55rem;
+    height: 0.55rem;
+    rotate: 45deg;
+    flex-shrink: 0;
+    background: var(--color-molten);
+    box-shadow: 0 0 14px 2px rgb(242 213 151 / 0.45);
+    opacity: 0;
+    scale: 0.4;
+    transition:
+      opacity 0.4s var(--ease-luxe),
+      scale 0.5s var(--ease-luxe);
+  }
+  .chrome-menu__link.is-active .chrome-menu__drop {
+    opacity: 1;
+    scale: 1;
+  }
+  .chrome-menu__link:not(.is-active) .chrome-menu__drop {
+    width: 0;
+    margin-inline-end: -0.9rem;
+  }
+  .chrome-menu__rule {
+    height: 1px;
+    background: linear-gradient(90deg, rgb(197 160 89 / 0.55), rgb(197 160 89 / 0.12));
+  }
+  [dir="rtl"] .chrome-menu__rule {
+    background: linear-gradient(270deg, rgb(197 160 89 / 0.55), rgb(197 160 89 / 0.12));
+  }
+  .chrome-menu__contact {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    gap: 0.65rem;
+    font-size: 0.9375rem;
+    color: rgb(247 243 235 / 0.88);
+    transition: color 0.35s var(--ease-luxe);
+  }
+  .chrome-menu__contact:hover,
+  .chrome-menu__contact:focus-visible {
+    color: var(--color-molten);
+  }
+}
+
+@layer components {
+  /* Same ground as MoltenGold's own dark fallback, shown while the arch opens (before the shader runs). */
+  .chrome-menu__metal-still {
+    background:
+      radial-gradient(70% 55% at 72% 34%, rgb(197 160 89 / 0.16), transparent 70%),
+      radial-gradient(55% 45% at 22% 82%, rgb(122 95 48 / 0.18), transparent 70%),
+      linear-gradient(160deg, #170d14 0%, #0e070c 100%);
+  }
+}
+
+@layer components {
+  /* ============================================================================================
+     Footer
+     ============================================================================================ */
+  .chrome-footer {
+    background-color: var(--color-ink-2);
+    border-top: 1px solid color-mix(in oklab, var(--color-line) 70%, transparent);
+  }
+  /* Layout. Full finale: the invitation (heading, WhatsApp, phone) | links | address and follow.
+     Compact finale (data-compact: home, about, contact already end on their own calls to action):
+     no invitation; the links run as one line of display type, the address and follow beside them. */
+  .chrome-footer__head {
+    padding-top: 5rem;
+  }
+  .chrome-footer__grid {
+    display: grid;
+    column-gap: 2.5rem;
+    row-gap: 3.5rem;
+  }
+  .chrome-footer__visit {
+    display: flex;
+    flex-direction: column;
+    gap: 2.5rem;
+  }
+  @media (min-width: 40rem) {
+    .chrome-footer__head {
+      padding-top: 7rem;
+    }
+  }
+  @media (min-width: 64rem) {
+    .chrome-footer__head {
+      padding-top: 8rem;
+    }
+    .chrome-footer__grid {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+    }
+    .chrome-footer__invite {
+      grid-column: span 6 / span 6;
+    }
+    .chrome-footer__explore {
+      grid-column: 8 / span 2;
+    }
+    .chrome-footer__visit {
+      grid-column: span 3 / span 3;
+    }
+  }
+
+  .chrome-footer[data-compact] .chrome-footer__invite {
+    display: none;
+  }
+  .chrome-footer[data-compact] .chrome-footer__head {
+    padding-top: 3.75rem;
+  }
+  .chrome-footer[data-compact] .chrome-footer__grid {
+    row-gap: 2.75rem;
+  }
+  .chrome-footer[data-compact] .chrome-footer__links {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 2.25rem;
+  }
+  @media (min-width: 40rem) {
+    .chrome-footer[data-compact] .chrome-footer__head {
+      padding-top: 5rem;
+    }
+    .chrome-footer[data-compact] .chrome-footer__links {
+      column-gap: 2.75rem;
+    }
+    .chrome-footer[data-compact] .chrome-footer__visit {
+      flex-direction: row;
+      flex-wrap: wrap;
+      column-gap: 4rem;
+    }
+  }
+  @media (min-width: 64rem) {
+    .chrome-footer[data-compact] .chrome-footer__head {
+      padding-top: 6rem;
+    }
+    .chrome-footer[data-compact] .chrome-footer__explore {
+      grid-column: 1 / span 7;
+    }
+    .chrome-footer[data-compact] .chrome-footer__visit {
+      grid-column: 8 / span 5;
+      column-gap: 3rem;
+    }
+  }
+
+  /* Warm light falling from above the invitation. */
+  .chrome-footer__glow {
+    background: radial-gradient(44rem 24rem at 16% 0%, color-mix(in oklab, var(--color-gold) 11%, transparent), transparent 70%);
+  }
+  [dir="rtl"] .chrome-footer__glow {
+    background: radial-gradient(44rem 24rem at 84% 0%, color-mix(in oklab, var(--color-gold) 11%, transparent), transparent 70%);
+  }
+  .chrome-footer__label {
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--color-gold);
+  }
+  :lang(ar) .chrome-footer__label {
+    font-size: 0.875rem;
+  }
+  html.light .chrome-footer__label {
+    color: var(--color-gold-dark);
+  }
+  .chrome-footer__link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    line-height: 1.1;
+    color: var(--color-ivory);
+    transition: color 0.45s var(--ease-luxe);
+  }
+  :lang(ar) .chrome-footer__link {
+    font-size: 1.375rem;
+    line-height: 1.5;
+  }
+  /* A molten drop slides in ahead of the hovered link. */
+  .chrome-footer__link::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: -1rem;
+    top: 50%;
+    width: 5px;
+    height: 5px;
+    margin-top: -2.5px;
+    rotate: 45deg;
+    background: var(--color-gold);
+    opacity: 0;
+    translate: -0.4rem 0;
+    transition:
+      opacity 0.4s var(--ease-luxe),
+      translate 0.5s var(--ease-luxe);
+  }
+  [dir="rtl"] .chrome-footer__link::before {
+    translate: 0.4rem 0;
+  }
+  .chrome-footer__link:hover,
+  .chrome-footer__link:focus-visible {
+    color: var(--color-gold-light);
+  }
+  .chrome-footer__link:hover::before,
+  .chrome-footer__link:focus-visible::before {
+    opacity: 1;
+    translate: 0 0;
+  }
+  .chrome-footer__icon {
+    display: inline-grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 999px;
+    color: color-mix(in oklab, var(--color-ivory) 72%, transparent);
+    transition:
+      color 0.4s var(--ease-luxe),
+      background-color 0.4s var(--ease-luxe);
+  }
+  .chrome-footer__icon:hover,
+  .chrome-footer__icon:focus-visible {
+    color: var(--color-gold);
+    background-color: color-mix(in oklab, var(--color-gold) 10%, transparent);
+  }
+  .chrome-footer__base {
+    border-top: 1px solid color-mix(in oklab, var(--color-line) 75%, transparent);
+  }
+  .chrome-footer__small {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    gap: 0.5rem;
+    transition: color 0.35s var(--ease-luxe);
+  }
+  .chrome-footer__small:hover,
+  .chrome-footer__small:focus-visible {
+    color: var(--color-gold);
+  }
+  .chrome-footer__top-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 999px;
+    border: 1px solid color-mix(in oklab, var(--color-gold) 40%, transparent);
+    overflow: clip;
+    transition: border-color 0.35s var(--ease-luxe);
+  }
+  .chrome-footer__top:hover .chrome-footer__top-icon {
+    border-color: var(--color-gold);
+  }
+  .chrome-footer__top:hover .chrome-footer__top-icon svg {
+    animation: chrome-rise-through 0.7s var(--ease-luxe);
+  }
+  /* Reading start points that receive focus from script (after back to top, and the new page's
+     heading after a client navigation): not controls, so no focus ring. */
+  [data-chrome-focus]:focus {
+    outline: none;
+  }
+
+  /* ---- Molten wordmark --------------------------------------------------------------------- */
+  /* The blend sits on the outermost moving layer: its own transform would otherwise isolate the
+     group below it from the footer, and the letters' black (or white) field would show mid-pour. */
+  .chrome-wordmark__rise {
+    mix-blend-mode: screen;
+  }
+  .chrome-wordmark__group {
+    position: relative;
+    overflow: clip;
+    isolation: isolate;
+  }
+  .chrome-wordmark__ink {
+    position: relative;
+    margin: 0;
+    background: #000;
+    color: #fff;
+    mix-blend-mode: multiply;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-optical-sizing: auto;
+    line-height: 0.86;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+  }
+  .chrome-wordmark__lead {
+    display: block;
+    font-size: clamp(1.6rem, 5.4vw, 6rem);
+    font-style: italic;
+    letter-spacing: -0.01em;
+    line-height: 1;
+    padding-top: 0.12em;
+    padding-inline-start: 0.12em;
+    margin-bottom: -0.02em;
+  }
+  .chrome-wordmark__name {
+    display: block;
+    font-size: clamp(4.25rem, 18.6vw, 23rem);
+    /* Room for the descenders inside the clipped group. */
+    padding-bottom: 0.2em;
+  }
+  .chrome-wordmark:lang(ar) .chrome-wordmark__ink {
+    line-height: 1.2;
+    letter-spacing: 0;
+  }
+  .chrome-wordmark:lang(ar) .chrome-wordmark__name {
+    font-size: clamp(3.6rem, 23vw, 20rem);
+    padding-block: 0.12em 0.22em;
+  }
+  html.light .chrome-wordmark__rise {
+    mix-blend-mode: multiply;
+  }
+  html.light .chrome-wordmark__ink {
+    background: #fff;
+    color: #000;
+    mix-blend-mode: screen;
+  }
+  /* Deeper, antique gold so the letters hold against pearl. */
+  html.light .chrome-wordmark__metal {
+    filter: brightness(0.8) saturate(1.15) contrast(1.06);
+  }
+  .chrome-wordmark__surface {
+    position: absolute;
+    inset-inline: 0;
+    top: 0;
+    height: 0.6rem;
+    background: linear-gradient(to bottom, #fff8e4, rgb(242 213 151 / 0.55) 30%, transparent);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .chrome-wordmark__group {
+      clip-path: none !important;
+    }
+    .chrome-wordmark__rise {
+      transform: none !important;
+    }
+    .chrome-wordmark__level {
+      display: none;
+    }
+  }
+  @media (forced-colors: active) {
+    .chrome-wordmark__rise,
+    .chrome-wordmark__ink {
+      mix-blend-mode: normal;
+      background: transparent;
+      color: CanvasText;
+    }
+    .chrome-wordmark__metal,
+    .chrome-wordmark__level {
+      display: none;
+    }
+  }
+}
+
+@keyframes chrome-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes chrome-rise-through {
+  0% {
+    translate: 0 0;
+  }
+  45% {
+    translate: 0 -130%;
+  }
+  46% {
+    translate: 0 130%;
+  }
+  100% {
+    translate: 0 0;
+  }
+}
+
+@layer components {
+  /* ============================================================================================
+     Page header (inner pages)
+     ============================================================================================ */
+  @media (prefers-reduced-motion: no-preference) {
+    /* Held until the intro loader opens (ChromeHold); SplitReveal's own failsafe still applies. */
+    [data-chrome-hold] .split-reveal[data-split] .sr-word {
+      transform: translate3d(0, calc(100% + 2 * var(--sr-pad)), 0) rotate(var(--sr-turn));
+      transition: none;
+    }
+    .chrome-ph-fade {
+      animation: chrome-fade-rise 1.1s var(--ease-luxe) var(--chrome-d, 0s) both;
+    }
+    [data-chrome-hold] .chrome-ph-fade {
+      opacity: 0;
+      animation: chrome-failsafe 0.01s linear 6s forwards;
+    }
+  }
+
+  /* Niche motif (no photograph of the page's own): three nested pointed arches at the end side, the
+     innermost opening onto the house's photographs, their feet fading out toward the bottom of the
+     header. Phones (under 40rem) do not show it: a corner-sized niche read as a stray outline, and
+     the title owns the screen there (a soft light stands in, .chrome-ph-glow--phone). */
+  .chrome-ph-motif {
+    display: none;
+    aspect-ratio: 3 / 4;
+  }
+  @media (min-width: 40rem) {
+    .chrome-ph-motif {
+      display: block;
+      container-type: inline-size;
+      top: 6.5rem;
+      inset-inline-end: 4%;
+      width: min(26rem, 40vw);
+      /* Never past the header's foot (a short header, e.g. the catalogue's, would cut the photograph
+         off at the filter bar): the niche gets shorter, its fade stays inside. */
+      max-height: calc(100% - 6.5rem);
+      -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent 80%);
+      mask-image: linear-gradient(to bottom, #000 40%, transparent 80%);
+    }
+    /* With photographs the niche fades later, so the photograph reads before it dissolves. */
+    .chrome-ph-motif--photo {
+      -webkit-mask-image: linear-gradient(to bottom, #000 52%, transparent 88%);
+      mask-image: linear-gradient(to bottom, #000 52%, transparent 88%);
+    }
+    .chrome-ph-glow--phone {
+      display: none;
+    }
+    /* The title and intro keep clear of the niche (it starts at about 56% of the width here). */
+    .chrome-ph-text {
+      max-width: min(48rem, calc(56vw - 5.5rem));
+    }
+  }
+  @media (min-width: 64rem) {
+    .chrome-ph-motif {
+      inset-inline-end: 7%;
+      width: min(28rem, 31vw);
+    }
+    .chrome-ph-text {
+      max-width: min(48rem, calc(62vw - 5.5rem));
+    }
+  }
+  .chrome-ph-niche {
+    position: absolute;
+    bottom: 0;
+  }
+  .chrome-ph-niche--outer {
+    inset: 0;
+  }
+  /* Each step in: 7% of the width at the sides, a little more at the pointed apex so the gap reads even
+     (in width units, so a niche shortened by its header keeps the same steps). */
+  .chrome-ph-niche--mid {
+    inset-inline: 7%;
+    top: 5.8%;
+    top: 7.73cqi;
+  }
+  .chrome-ph-niche--inner {
+    inset-inline: 14%;
+    top: 11.6%;
+    top: 15.47cqi;
+  }
+  /* Depth on scroll: while the niche passes the top of the screen (its view timeline's exit-crossing
+     range, the old "start start" → "end start"), the middle arch sinks 7% and the inner one 15% of
+     their own heights, and the light in it dims. CSS scroll-driven, so it runs on the compositor;
+     browsers without view timelines keep the niche still. Reduced motion: still. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .chrome-ph-motif {
+        view-timeline: --chrome-niche block;
+      }
+      .chrome-ph-niche--mid,
+      .chrome-ph-niche--inner,
+      .chrome-ph-motif__light {
+        animation: chrome-niche-deepen linear both;
+        animation-timeline: --chrome-niche;
+        animation-range: exit-crossing 0% exit-crossing 100%;
+      }
+      .chrome-ph-niche--mid {
+        --chrome-depth: 7%;
+      }
+      .chrome-ph-niche--inner {
+        --chrome-depth: 15%;
+      }
+      .chrome-ph-motif__light {
+        animation-name: chrome-niche-dim;
+      }
+      /* Well off screen (past its range, so nothing visible changes) the depth is switched off. */
+      .chrome-ph-motif[data-off] :is(.chrome-ph-niche--mid, .chrome-ph-niche--inner, .chrome-ph-motif__light) {
+        animation: none;
+      }
+    }
+  }
+  .chrome-ph-niche__line--outer {
+    color: color-mix(in oklab, var(--color-gold) 30%, transparent);
+  }
+  .chrome-ph-niche__line--mid {
+    color: color-mix(in oklab, var(--color-gold) 50%, transparent);
+  }
+  .chrome-ph-niche__line--inner {
+    color: color-mix(in oklab, var(--color-gold) 78%, transparent);
+  }
+  html.light .chrome-ph-niche__line--outer {
+    color: color-mix(in oklab, var(--color-gold-dark) 38%, transparent);
+  }
+  html.light .chrome-ph-niche__line--mid {
+    color: color-mix(in oklab, var(--color-gold-dark) 58%, transparent);
+  }
+  html.light .chrome-ph-niche__line--inner {
+    color: color-mix(in oklab, var(--color-gold-dark) 85%, transparent);
+  }
+  .chrome-ph-motif__window {
+    --arch-fill: transparent;
+  }
+  .chrome-ph-motif__window--photo {
+    --arch-fill: color-mix(in oklab, var(--color-ink-2) 80%, var(--color-gold) 6%);
+  }
+  /* Photographs after the first wait under it; once the niche has opened (data-play) each rises in
+     turn, a few seconds apart, settling from a slight zoom with a line of light on its rising edge,
+     and the sequence rests on the last one. They lie stacked with the first on top, and a rise is
+     drawn as the photograph above being cleared from the foot up (the same moving edge): every
+     photograph is painted once, as the arch opens, so none of them becomes a late largest
+     contentful paint. Until the first has loaded the others stay hidden, so none shows in its place. */
+  .chrome-ph-photo {
+    z-index: calc(var(--chrome-n, 1) - var(--chrome-i, 0));
+  }
+  .chrome-ph-motif:not([data-lead]) .chrome-ph-photo:not(:first-child) {
+    visibility: hidden;
+  }
+  .chrome-ph-edge {
+    z-index: calc(var(--chrome-n, 1) + 1);
+    opacity: 0;
+    translate: 0 100%;
+    background: linear-gradient(
+      to bottom,
+      rgb(255 241 207 / 0.95) 0,
+      rgb(242 213 151 / 0.5) 1.5px,
+      rgb(242 213 151 / 0.14) 8px,
+      transparent 3.5rem
+    );
+  }
+  /* At rest (data-done: the sequence has ended, or the visitor scrolled away before its end) the
+     animations are gone and the last photograph simply shows: their final frame, held statically. */
+  @media (prefers-reduced-motion: no-preference) {
+    .chrome-ph-motif {
+      --chrome-niche-first: 3.4s;
+      --chrome-niche-step: 3.8s;
+    }
+    /* Photograph i + 1 rises as photograph i (above it) clears, at the time of the rise. */
+    .chrome-ph-motif[data-play]:not([data-done]) .chrome-ph-photo:not(:last-of-type) {
+      animation: chrome-niche-clear 1.6s var(--ease-pour)
+        calc(var(--chrome-niche-first) + var(--chrome-i) * var(--chrome-niche-step)) both;
+    }
+    .chrome-ph-motif[data-play]:not([data-done]) .chrome-ph-photo:not(:first-child) .chrome-ph-photo__img {
+      animation: chrome-niche-settle 3.2s var(--ease-luxe)
+        calc(var(--chrome-niche-first) + (var(--chrome-i) - 1) * var(--chrome-niche-step)) both;
+    }
+    .chrome-ph-motif[data-play]:not([data-done]) .chrome-ph-edge {
+      animation: chrome-niche-edge 1.6s var(--ease-pour)
+        calc(var(--chrome-niche-first) + (var(--chrome-i) - 1) * var(--chrome-niche-step)) both;
+    }
+    .chrome-ph-motif[data-done] .chrome-ph-photo:not(:last-of-type) {
+      visibility: hidden;
+    }
+  }
+  /* The photographs sit a little darker than the page's own, so the niche reads as depth. */
+  .chrome-ph-motif__veil {
+    background:
+      linear-gradient(to bottom, rgb(14 7 12 / 0.32), transparent 30%),
+      linear-gradient(to top, rgb(14 7 12 / 0.4), transparent 45%);
+  }
+  html.light .chrome-ph-motif__veil {
+    background: linear-gradient(to bottom, rgb(28 22 19 / 0.18), transparent 35%);
+  }
+  /* Light falling into the niche from its apex: brightest at the top, gone by mid-height. */
+  .chrome-ph-motif__light {
+    background:
+      radial-gradient(60% 30% at 50% 0%, color-mix(in oklab, var(--color-molten) 26%, transparent), transparent 80%),
+      radial-gradient(90% 55% at 50% 0%, color-mix(in oklab, var(--color-gold) 12%, transparent), transparent 85%);
+  }
+  html.light .chrome-ph-motif__light {
+    background:
+      radial-gradient(60% 30% at 50% 0%, color-mix(in oklab, var(--color-gold) 26%, transparent), transparent 80%),
+      radial-gradient(90% 55% at 50% 0%, color-mix(in oklab, var(--color-gold) 12%, transparent), transparent 85%);
+  }
+  .chrome-ph-glow {
+    background: radial-gradient(40rem 20rem at 20% 0%, color-mix(in oklab, var(--color-gold) 12%, transparent), transparent 70%);
+  }
+  [dir="rtl"] .chrome-ph-glow {
+    background: radial-gradient(40rem 20rem at 80% 0%, color-mix(in oklab, var(--color-gold) 12%, transparent), transparent 70%);
+  }
+
+  /* Photograph banner. */
+  .chrome-ph-arch__line {
+    color: color-mix(in oklab, var(--color-gold) 70%, transparent);
+  }
+  .chrome-ph-arch__veil {
+    background: linear-gradient(to top, rgb(14 7 12 / 0.28), transparent 35%);
+  }
+}
+
+@keyframes chrome-niche-deepen {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 0 var(--chrome-depth, 0%);
+  }
+}
+
+@keyframes chrome-niche-dim {
+  from {
+    opacity: 1;
+  }
+  80%,
+  to {
+    opacity: 0.3;
+  }
+}
+
+/* The photograph above clears from the foot up, so the one under it seems to rise into the niche. */
+@keyframes chrome-niche-clear {
+  from {
+    clip-path: inset(0 0 0 0);
+  }
+  to {
+    clip-path: inset(0 0 100% 0);
+  }
+}
+
+@keyframes chrome-niche-settle {
+  from {
+    scale: 1.12;
+  }
+  to {
+    scale: 1;
+  }
+}
+
+@keyframes chrome-niche-edge {
+  0% {
+    opacity: 1;
+    translate: 0 100%;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 0;
+  }
+}
+
+@keyframes chrome-fade-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes chrome-failsafe {
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ============================================================================================
+   Page transitions (React <ViewTransition> in app/[locale]/(site)/template.tsx)
+   Unlayered: nothing else styles these pseudo-elements.
+   ============================================================================================ */
+
+/* Clicks pass through to the live page while a transition runs. */
+::view-transition {
+  pointer-events: none;
+}
+/* When the document root itself does not change, React shrinks ::view-transition to 0x0 so the live
+   page stays interactive. Its UA style is `position: fixed; inset: 0`, and with a fixed width an RTL
+   root resolves the over-constrained box from the right: the 0x0 box lands on the right edge and
+   every group (positioned from its top-left) renders off screen, so in Arabic the whole transition,
+   the piece morph included, showed an empty page. Anchoring it to the left keeps it at the origin. */
+html[dir="rtl"]::view-transition {
+  right: auto;
+}
+
+/* The header is named only while a view transition runs. A view-transition-name makes an element a
+   backdrop root, so a permanently named header left the compact bar's frosted glass blurring nothing:
+   the catalogue's search field and every caption read sharp through it. Browsers without
+   :active-view-transition keep the permanent name (and plain tinted glass). */
+.chrome-header {
+  view-transition-name: site-header;
+}
+@supports selector(:active-view-transition) {
+  .chrome-header {
+    view-transition-name: none;
+  }
+  html:active-view-transition .chrome-header {
+    view-transition-name: site-header;
+  }
+}
+
+/* The header, its progress hairline and the open mobile menu stay put, live, above the pages. */
+::view-transition-group(site-header),
+::view-transition-group(chrome-hairline) {
+  animation: none;
+  z-index: 50;
+}
+::view-transition-group(chrome-menu) {
+  animation: none;
+  z-index: 40;
+}
+::view-transition-old(site-header),
+::view-transition-old(chrome-hairline),
+::view-transition-old(chrome-menu) {
+  display: none;
+}
+::view-transition-new(site-header),
+::view-transition-new(chrome-hairline),
+::view-transition-new(chrome-menu) {
+  animation: none;
+}
+
+/* Shared-element morphs (piece-${slug}, share="morph") travel above both pages. */
+::view-transition-group(.morph) {
+  z-index: 30;
+}
+
+/* The page being left dims (toward the ground colour behind it) and sinks a little. */
+::view-transition-old(.chrome-exit) {
+  animation: chrome-page-out 0.95s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* The arriving page unveils through a pointed arch standing on the foot of the screen; the group
+   behind it shows a molten rim (its mask is the same arch, a few px larger). The arch mask is the
+   one from motion-arch.css (100 × 1000: the arch, then straight sides). --chrome-cover is the width
+   that just covers the viewport (set by the header). */
+::view-transition-group(.chrome-enter) {
+  --chrome-rim: 5px;
+  background: #e9c987;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 1000' width='100' height='1000'%3E%3Cpath d='M0,1000 L0,56 C0,44.12 4.92,32.76 13.59,24.63 C24.35,14.55 36.64,6.23 50,0 C63.36,6.23 75.65,14.55 86.41,24.63 C95.08,32.76 100,44.12 100,56 L100,1000 Z'/%3E%3C/svg%3E")
+    no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 1000' width='100' height='1000'%3E%3Cpath d='M0,1000 L0,56 C0,44.12 4.92,32.76 13.59,24.63 C24.35,14.55 36.64,6.23 50,0 C63.36,6.23 75.65,14.55 86.41,24.63 C95.08,32.76 100,44.12 100,56 L100,1000 Z'/%3E%3C/svg%3E")
+    no-repeat;
+  -webkit-mask-size: calc(var(--chrome-arch) + var(--chrome-rim) * 2) auto;
+  mask-size: calc(var(--chrome-arch) + var(--chrome-rim) * 2) auto;
+  -webkit-mask-position: 50% calc(100vh - (var(--chrome-arch) + var(--chrome-rim) * 2) * 0.78);
+  mask-position: 50% calc(100vh - (var(--chrome-arch) + var(--chrome-rim) * 2) * 0.78);
+  animation: chrome-arch-open 1s cubic-bezier(0.38, 0, 0.12, 1) both;
+}
+html.light::view-transition-group(.chrome-enter) {
+  background: #b38a45;
+}
+::view-transition-new(.chrome-enter) {
+  /* Opaque, so the old page never shows through the new one's transparent areas inside the arch. */
+  background-color: var(--color-ink);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 1000' width='100' height='1000'%3E%3Cpath d='M0,1000 L0,56 C0,44.12 4.92,32.76 13.59,24.63 C24.35,14.55 36.64,6.23 50,0 C63.36,6.23 75.65,14.55 86.41,24.63 C95.08,32.76 100,44.12 100,56 L100,1000 Z'/%3E%3C/svg%3E")
+    no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 1000' width='100' height='1000'%3E%3Cpath d='M0,1000 L0,56 C0,44.12 4.92,32.76 13.59,24.63 C24.35,14.55 36.64,6.23 50,0 C63.36,6.23 75.65,14.55 86.41,24.63 C95.08,32.76 100,44.12 100,56 L100,1000 Z'/%3E%3C/svg%3E")
+    no-repeat;
+  -webkit-mask-size: var(--chrome-arch) auto;
+  mask-size: var(--chrome-arch) auto;
+  -webkit-mask-position: 50% calc(100vh - var(--chrome-arch) * 0.78 - var(--chrome-rim, 5px) * 0.5);
+  mask-position: 50% calc(100vh - var(--chrome-arch) * 0.78 - var(--chrome-rim, 5px) * 0.5);
+  animation: chrome-arch-open 1s cubic-bezier(0.38, 0, 0.12, 1) both;
+}
+
+@keyframes chrome-arch-open {
+  from {
+    --chrome-arch: 0px;
+  }
+  to {
+    --chrome-arch: var(--chrome-cover, 260vmax);
+  }
+}
+
+@keyframes chrome-page-out {
+  from {
+    opacity: 1;
+    translate: 0 0;
+  }
+  55% {
+    opacity: 0.22;
+  }
+  to {
+    opacity: 0.18;
+    translate: 0 -4vh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+    -webkit-mask: none !important;
+    mask: none !important;
+  }
+}
+
+/* Theme switch (theme-toggle.tsx): the new theme pours out from the button in a circle (animated
+   from script); every snapshot holds still underneath it. */
+html.chrome-theme-vt::view-transition-group(*),
+html.chrome-theme-vt::view-transition-old(*),
+html.chrome-theme-vt::view-transition-new(*) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html.chrome-theme-vt::view-transition-old(site-header) {
+  display: block;
+}

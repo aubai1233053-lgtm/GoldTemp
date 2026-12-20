@@ -7,7 +7,7 @@ export function Emphasis({ text, emClassName }: { text: string; emClassName?: st
     <>
       {splitEmphasis(text).map((part, i) =>
         part.em ? (
-          <em key={i} className={cn("text-gilded italic [:lang(ar)_&]:not-italic", emClassName)}>
+          <em key={i} className={cn("text-molten italic [:lang(ar)_&]:not-italic", emClassName)}>
             {part.text}
           </em>
         ) : (
@@ -18,15 +18,14 @@ export function Emphasis({ text, emClassName }: { text: string; emClassName?: st
   );
 }
 
-/** Section label — index uses the same metrics as the word so they share one baseline. */
-export function Eyebrow({ children, className, index }: { children: ReactNode; className?: string; index?: string | number }) {
+/**
+ * Section label, led by the brand's rhombus. `index` is accepted for call-site compatibility but no
+ * longer rendered: the homepage sections are not a sequence, so numbering them said nothing.
+ */
+export function Eyebrow({ children, className }: { children: ReactNode; className?: string; index?: string | number }) {
   return (
     <p className={cn("eyebrow inline-flex items-center gap-2.5", className)}>
-      {index != null && (
-        <span className="inline-block font-[inherit] text-[length:inherit] font-[inherit] tracking-[inherit] text-gold tabular-nums leading-none">
-          {index}
-        </span>
-      )}
+      <span aria-hidden="true" className="inline-block size-[0.4rem] shrink-0 rotate-45 bg-current" />
       <span className="leading-none">{children}</span>
     </p>
   );

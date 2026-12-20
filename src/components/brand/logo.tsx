@@ -2,16 +2,38 @@ import Image from "next/image";
 import type { Locale } from "@/i18n/config";
 import { cn } from "@/lib/utils";
 
-/** Official brand emblem — transparent gold mark (no plate). */
-export function BrandMark({ className, priority = false }: { className?: string; priority?: boolean }) {
+/**
+ * Official brand emblem — transparent gold mark (no plate). The source is a 640 px PNG (375 KB), so it
+ * goes through the image optimizer: `sizes` is the width the mark is shown at (default up to 128 px,
+ * the largest placeholder use), and the browser fetches a small AVIF/WebP for it (a few KB).
+ *
+ * It loads lazily by default, also with `priority` (kept for the intro loader's call): an eager image is
+ * preloaded by React in every page's head, and the loader is hidden for returning visitors, so that
+ * preload was never used there ("preloaded but not used") and competed with the page's own photo on
+ * phones. A lazy image in view still loads right after the first layout (where it can first be drawn
+ * anyway), and a hidden one (the returning visitor's loader) is never fetched. Pass `loading="eager"`
+ * only where a preload is wanted.
+ */
+export function BrandMark({
+  className,
+  sizes = "128px",
+  loading = "lazy",
+}: {
+  className?: string;
+  /** Kept for compatibility (the intro loader): the mark is small and loads lazily either way. */
+  priority?: boolean;
+  sizes?: string;
+  loading?: "lazy" | "eager";
+}) {
   return (
     <Image
       src="/brand/logo.png"
       alt=""
       width={640}
       height={640}
-      priority={priority}
-      unoptimized
+      sizes={sizes}
+      quality={90}
+      loading={loading}
       className={cn("h-full w-full object-contain bg-transparent", className)}
       aria-hidden="true"
     />
@@ -43,11 +65,13 @@ type LogoProps = {
 export function Logo({ locale, className, size = "md", markOnly = true }: LogoProps) {
   const isAr = locale === "ar";
   const markSize = size === "lg" ? "size-[4.5rem]" : size === "sm" ? "size-10" : "size-12";
+  /** The mark's CSS width, for the optimizer (matches markSize). */
+  const markPx = size === "lg" ? "72px" : size === "sm" ? "40px" : "48px";
 
   if (markOnly) {
     return (
       <span className={cn("inline-flex shrink-0 items-center justify-center", markSize, className)}>
-        <BrandMark priority={size !== "sm"} />
+        <BrandMark sizes={markPx} />
       </span>
     );
   }
@@ -55,7 +79,7 @@ export function Logo({ locale, className, size = "md", markOnly = true }: LogoPr
   return (
     <span className={cn("inline-flex items-center gap-3 text-ivory", className)}>
       <span className={cn("inline-flex shrink-0", markSize)}>
-        <BrandMark />
+        <BrandMark sizes={markPx} />
       </span>
       {isAr ? (
         <span className="flex flex-col leading-none">

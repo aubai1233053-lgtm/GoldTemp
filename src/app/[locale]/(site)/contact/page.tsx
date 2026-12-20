@@ -1,16 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { MapPin, Navigation, Phone } from "lucide-react";
+import { SplitReveal } from "@/components/motion/split-reveal";
 import { ContactForm } from "@/components/site/contact-form";
-import { HoursTable } from "@/components/site/hours-table";
-import { OpenStatus } from "@/components/site/open-status";
 import { PageHeader } from "@/components/site/page-header";
-import { hoursRows, StoreMap } from "@/components/site/visit-store";
+import { StoreActions, StoreDetails, StoreHours, StoreMap } from "@/components/site/visit-store";
 import { Reveal } from "@/components/ui/reveal";
 import { Eyebrow } from "@/components/ui/typography";
 import { getDictionary } from "@/i18n";
-import { isLocale, pick } from "@/i18n/config";
-import { directionsHref, telHref } from "@/lib/business";
+import { isLocale } from "@/i18n/config";
 import { getSettings } from "@/lib/data/catalog";
 import { jewelryStoreJsonLd, jsonLd, pageMetadata } from "@/lib/seo";
 
@@ -26,75 +23,43 @@ export default async function ContactPage({ params }: PageProps<"/[locale]/conta
   if (!isLocale(locale)) notFound();
   const t = getDictionary(locale);
   const settings = await getSettings();
-  const address = pick(locale, settings.addressAr, settings.addressEn);
 
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(jewelryStoreJsonLd(settings, locale, settings.heroImage)) }} />
       <PageHeader eyebrow={t.contact.eyebrow} title={t.contact.title} intro={t.contact.intro} compact />
 
-      <section className="shell pb-16 sm:pb-20">
-        <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
-          <Reveal className="lg:col-span-7">
+      <section className="contact relative isolate pb-24 sm:pb-32">
+        <div aria-hidden="true" className="contact-aura" />
+        <div className="shell grid gap-x-12 gap-y-16 lg:grid-cols-12 lg:grid-rows-[auto_1fr] xl:gap-x-20">
+          {/* Write to us — composed into a WhatsApp message */}
+          <div className="lg:col-span-7 lg:row-start-1">
             <Eyebrow>{t.contact.formEyebrow}</Eyebrow>
-            <h2 className="display mt-5 text-4xl text-ivory sm:text-5xl">{t.contact.formTitle}</h2>
-            <div className="mt-8">
+            <SplitReveal
+              as="h2"
+              text={t.contact.formTitle}
+              className="display mt-5 text-[2.6rem] text-ivory sm:text-5xl lg:text-6xl [:lang(ar)_&]:text-5xl lg:[:lang(ar)_&]:text-6xl"
+            />
+            <div className="mt-12 sm:mt-14">
               <ContactForm whatsapp={settings.whatsapp} />
             </div>
-          </Reveal>
+          </div>
 
-          <Reveal delay={0.08} className="space-y-8 lg:col-span-5">
-            <div className="border border-line bg-ink-2 p-6 sm:p-7">
-              <ul className="space-y-5">
-                <li>
-                  <a href={telHref(settings.phone)} className="group flex items-start gap-3">
-                    <Phone className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden="true" />
-                    <span>
-                      <span className="eyebrow block text-[0.62rem] [:lang(ar)_&]:text-xs">{t.contact.phone}</span>
-                      <span className="mt-1 block text-ivory transition-colors group-hover:text-gold" dir="ltr">
-                        {settings.phone}
-                      </span>
-                    </span>
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href={settings.googleMapsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="group flex items-start gap-3"
-                  >
-                    <MapPin className="mt-0.5 size-4 shrink-0 text-gold" aria-hidden="true" />
-                    <span>
-                      <span className="eyebrow block text-[0.62rem] [:lang(ar)_&]:text-xs">{t.contact.address}</span>
-                      <span className="mt-1 block leading-relaxed text-ivory transition-colors group-hover:text-gold">
-                        {address}
-                      </span>
-                    </span>
-                  </a>
-                </li>
-              </ul>
-
-              <div className="mt-7 border-t border-line pt-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="eyebrow">{t.contact.hours}</h2>
-                  <OpenStatus hours={settings.openingHours} />
-                </div>
-                <HoursTable rows={hoursRows(locale, t, settings)} className="mt-2" />
-              </div>
+          {/* The map in an arch, beside the form (stays in view on wide screens) */}
+          <div className="lg:col-span-5 lg:col-start-8 lg:row-span-2 lg:row-start-1">
+            <div className="lg:sticky lg:top-28">
+              <StoreMap locale={locale} t={t} settings={settings} delay={0.1} className="contact-map mx-auto w-full" />
             </div>
+          </div>
 
-            <div className="overflow-hidden border border-line">
-              <StoreMap locale={locale} t={t} settings={settings} className="h-52 border-0 sm:h-60" />
-              <div className="flex flex-wrap gap-3 border-t border-line bg-ink-2 p-4">
-                <a href={directionsHref()} target="_blank" rel="noopener noreferrer" className="btn btn-gold min-h-11 px-4">
-                  <Navigation className="size-4" aria-hidden="true" />
-                  {t.contact.directions}
-                </a>
-                <a href={settings.googleMapsUrl} target="_blank" rel="noopener noreferrer" className="btn btn-outline min-h-11 px-4">
-                  {t.contact.openInMaps}
-                </a>
+          {/* Address, phone, directions and opening hours */}
+          <Reveal y={18} className="contact-store lg:col-span-7 lg:row-start-2">
+            <div className="grid gap-x-12 gap-y-12 md:grid-cols-2">
+              <div>
+                <StoreDetails locale={locale} t={t} settings={settings} className="sm:grid-cols-2 md:grid-cols-1" />
+                <StoreActions t={t} settings={settings} whatsapp={false} className="mt-10" />
               </div>
+              <StoreHours locale={locale} t={t} settings={settings} headingLevel="h2" />
             </div>
           </Reveal>
         </div>

@@ -1,0 +1,1097 @@
+/* catalog — owner: catalog. The exhibition: /collections (catalogue browser), /collections/[slug],
+   PieceCard (also on the piece page), CollectionTile.
+   Rules sit in @layer components so Tailwind utilities passed through className still win. */
+
+@layer components {
+  /* ==========================================================================================
+     The wall: an asymmetric vitrine rhythm.
+     Phone: one column, the arches alternating between the start and the end edge.
+     Tablet: two columns, the second set lower. Desktop: three columns stepping down and back
+     (the middle one lowest), like pieces hung at different heights in a vitrine.
+     Slots come from data-alt / data-c2 / data-c3 (wall.ts: an incomplete last row is composed —
+     centred under the pair above, or as a pendant / a flanking pair in three columns), not
+     :nth-child, so a filtered list re-flows with layout animation instead of jumping.
+     ========================================================================================== */
+
+  .catalog-wall {
+    container-type: inline-size;
+  }
+
+  .catalog-grid {
+    --cg-gap-x: 2rem;
+    --cg-gap-y: 3.75rem;
+    --cg-cols: 1;
+    --cg-col: calc((100cqi - (var(--cg-cols) - 1) * var(--cg-gap-x)) / var(--cg-cols));
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--cg-gap-y) var(--cg-gap-x);
+  }
+
+  .catalog-grid > * {
+    width: 84%;
+    min-width: 0;
+  }
+  .catalog-grid > [data-alt="1"] {
+    justify-self: end;
+  }
+
+  @media (min-width: 40rem) {
+    .catalog-grid {
+      --cg-cols: 2;
+      --cg-gap-y: 4.5rem;
+      --cg-drop-2: calc(var(--cg-col) * 0.42);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .catalog-grid > *,
+    .catalog-grid > [data-alt] {
+      width: auto;
+      justify-self: stretch;
+    }
+    .catalog-grid > [data-c2="1"] {
+      translate: 0 var(--cg-drop-2);
+    }
+    /* The odd piece out, centred under the pair above and hung as low as the second column. */
+    .catalog-grid > [data-c2="m"] {
+      grid-column: 1 / -1;
+      justify-self: center;
+      width: var(--cg-col);
+      translate: 0 var(--cg-drop-2);
+    }
+  }
+  /* Room below the grid only when its last row holds a lowered card (data-tail2/3, wall.ts). */
+  @media (min-width: 40rem) and (max-width: 63.999rem) {
+    .catalog-grid[data-tail2="1"] {
+      padding-bottom: var(--cg-drop-2);
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .catalog-grid {
+      --cg-cols: 3;
+      --cg-gap-x: clamp(2.25rem, 3.4vw, 4rem);
+      --cg-gap-y: 5.5rem;
+      --cg-drop-3: calc(var(--cg-col) * 0.5);
+      --cg-drop-3b: calc(var(--cg-col) * 0.18);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .catalog-grid > [data-c2] {
+      width: auto;
+      justify-self: stretch;
+      translate: none;
+    }
+    .catalog-grid > [data-c3="0"] {
+      grid-column: 1;
+    }
+    .catalog-grid > [data-c3="1"] {
+      grid-column: 2;
+      translate: 0 var(--cg-drop-3);
+    }
+    .catalog-grid > [data-c3="2"] {
+      grid-column: 3;
+      translate: 0 var(--cg-drop-3b);
+    }
+    .catalog-grid[data-tail3="1"] {
+      padding-bottom: var(--cg-drop-3);
+    }
+    .catalog-grid[data-tail3="2"] {
+      padding-bottom: var(--cg-drop-3b);
+    }
+  }
+  /* A single piece: centred at the top of the wall, nothing above it to step away from. */
+  @media (min-width: 40rem) {
+    .catalog-grid[data-solo] > * {
+      translate: none;
+    }
+  }
+
+  /* ==========================================================================================
+     The lead (collection pages; wall.ts wallLead): the wall is built from full rows of three, and
+     what does not fill a row opens it instead of trailing alone at the foot — one piece as a feature
+     (its label beside the arch), two as a pair of large arches hung at different heights.
+     Mirrors the page header above it: there the photograph stands at the end side, here at the start.
+     ========================================================================================== */
+
+  .catalog-wall--after-lead {
+    margin-top: 6rem;
+  }
+  @media (min-width: 64rem) {
+    .catalog-wall--after-lead {
+      margin-top: clamp(7rem, 9vw, 10rem);
+    }
+  }
+
+  /* ---- One piece over: a whole vitrine for it ----------------------------------------------- */
+
+  .pc-link.pc-feature {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pc-feature-media {
+    width: 88%;
+    min-width: 0;
+  }
+  .pc-feature-caption {
+    min-width: 0;
+    margin-top: 2rem;
+  }
+  @media (min-width: 40rem) {
+    .pc-link.pc-feature {
+      grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+      column-gap: clamp(2.5rem, 6vw, 4.5rem);
+      align-items: end;
+    }
+    .pc-feature-media {
+      width: auto;
+    }
+    .pc-feature-caption {
+      margin-top: 0;
+      padding-bottom: 1rem;
+    }
+  }
+  @media (min-width: 64rem) {
+    .pc-link.pc-feature {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: clamp(1.25rem, 2.2vw, 2rem);
+    }
+    .pc-feature-media {
+      grid-column: 1 / span 5;
+    }
+    .pc-feature-caption {
+      grid-column: 7 / span 5;
+      padding-bottom: clamp(2.5rem, 5vw, 5rem);
+    }
+  }
+  .pc-feature .pc-meta {
+    max-width: 28rem;
+  }
+  .pc-feature .pc-title {
+    margin-top: 1rem;
+    font-size: clamp(2.375rem, 1.7rem + 2.3vw, 4rem);
+    line-height: 1.02;
+    letter-spacing: -0.025em;
+  }
+  :lang(ar) .pc-feature .pc-title {
+    font-size: clamp(2.25rem, 1.7rem + 1.8vw, 3.5rem);
+    line-height: 1.4;
+    letter-spacing: 0;
+  }
+  .pc-feature .pc-desc {
+    display: block;
+    max-width: 42ch;
+    margin-top: 1.25rem;
+    overflow: visible;
+    -webkit-line-clamp: unset;
+    line-clamp: none;
+    font-size: 1rem;
+    line-height: 1.75;
+  }
+  :lang(ar) .pc-feature .pc-desc {
+    margin-top: 1.5rem;
+    font-size: 1.0625rem;
+    line-height: 1.9;
+  }
+  /* "View details": a hairline under it draws from the reading start and the arrow leans on hover. */
+  .pc-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.7rem;
+    margin-top: 2rem;
+    padding-bottom: 0.35rem;
+    font-size: 0.9375rem;
+    color: var(--color-gold-light);
+    background: linear-gradient(currentColor, currentColor) no-repeat 0 100% / 1.5rem 1px;
+    transition: background-size 0.8s var(--ease-luxe);
+  }
+  :lang(ar) .pc-cta {
+    font-size: 1rem;
+  }
+  [dir="rtl"] .pc-cta {
+    background-position: 100% 100%;
+  }
+  html.light .pc-cta {
+    color: var(--color-gold-dark);
+  }
+  .pc-cta svg {
+    transition: translate 0.6s var(--ease-luxe);
+  }
+  .pc-link:focus-visible .pc-cta {
+    background-size: 100% 1px;
+  }
+  @media (hover: hover) {
+    .pc-link:hover .pc-cta {
+      background-size: 100% 1px;
+    }
+    .pc-link:hover .pc-cta svg {
+      translate: 0.3rem 0;
+    }
+    [dir="rtl"] .pc-link:hover .pc-cta svg {
+      translate: -0.3rem 0;
+    }
+  }
+
+  /* ---- Two pieces over: a pair of large arches, the second hung lower ------------------------ */
+
+  .catalog-pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 3.75rem;
+  }
+  .catalog-pair > * {
+    width: 84%;
+    min-width: 0;
+  }
+  .catalog-pair > :nth-child(2) {
+    justify-self: end;
+  }
+  @media (min-width: 40rem) {
+    .catalog-pair {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: clamp(2rem, 5vw, 4rem);
+      padding-bottom: 14cqi;
+    }
+    .catalog-pair > * {
+      width: auto;
+    }
+    .catalog-pair > :nth-child(2) {
+      justify-self: stretch;
+      translate: 0 14cqi;
+    }
+  }
+  @media (min-width: 64rem) {
+    .catalog-pair {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      column-gap: clamp(1.25rem, 2.2vw, 2rem);
+      padding-bottom: 11cqi;
+    }
+    .catalog-pair > :first-child {
+      grid-column: 1 / span 5;
+    }
+    .catalog-pair > :nth-child(2) {
+      grid-column: 8 / span 5;
+      translate: 0 11cqi;
+    }
+    .catalog-pair .pc-title {
+      font-size: clamp(1.875rem, 1.2rem + 1.1vw, 2.375rem);
+    }
+    :lang(ar) .catalog-pair .pc-title {
+      font-size: clamp(1.875rem, 1.3rem + 0.9vw, 2.25rem);
+    }
+  }
+
+  /* ==========================================================================================
+     PieceCard
+     ========================================================================================== */
+
+  .piece-card {
+    position: relative;
+  }
+
+  .pc-link {
+    display: block;
+    border-radius: 2px;
+  }
+  /* The outer line drawing round the arch is the focus indicator (with the title underline). */
+  .pc-link:focus-visible {
+    outline: none;
+  }
+
+  .pc-arch {
+    --pc-gap: 8px;
+    position: relative;
+  }
+
+  .pc-window {
+    --arch-fill: var(--color-ink-2);
+  }
+
+  /* Soft depth at the foot of the photograph, like a vitrine lit from above. */
+  .pc-veil {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(130% 80% at 50% 18%, transparent 58%, rgb(14 7 12 / 0.26) 100%),
+      linear-gradient(to top, rgb(14 7 12 / 0.22), transparent 28%);
+    pointer-events: none;
+  }
+  html.light .pc-veil {
+    background:
+      radial-gradient(130% 80% at 50% 18%, transparent 62%, rgb(28 22 19 / 0.14) 100%),
+      linear-gradient(to top, rgb(28 22 19 / 0.1), transparent 26%);
+  }
+
+  /* The outer line: a box one gap wider on each side and taller at the top (the outer arch's apex
+     stands ~1.12 gaps above the photo's), sharing the photo's bottom edge. */
+  .pc-line {
+    position: absolute;
+    inset-inline: calc(var(--pc-gap) * -1);
+    top: calc(var(--pc-gap) * -1.12);
+    bottom: 0;
+    pointer-events: none;
+  }
+  .pc-line-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    color: var(--color-molten);
+    filter: drop-shadow(0 0 2.5px color-mix(in oklab, var(--color-molten) 55%, transparent));
+  }
+  html.light .pc-line-svg {
+    color: color-mix(in oklab, var(--color-gold) 55%, var(--color-gold-dark));
+    filter: none;
+  }
+  .pc-line-svg path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1;
+    stroke-linecap: butt;
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 1;
+    opacity: 0;
+    transition:
+      stroke-dashoffset 0.55s var(--ease-pour),
+      opacity 0.25s linear 0.3s;
+  }
+  /* The brand's rhombus, set like a keystone where the two halves meet. */
+  .pc-keystone {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 6px;
+    height: 6px;
+    background: var(--color-molten);
+    box-shadow: 0 0 10px color-mix(in oklab, var(--color-molten) 70%, transparent);
+    transform: translate(-50%, -50%) rotate(45deg) scale(0);
+    transition: transform 0.3s var(--ease-luxe);
+  }
+  html.light .pc-keystone {
+    background: color-mix(in oklab, var(--color-gold) 55%, var(--color-gold-dark));
+    box-shadow: none;
+  }
+
+  .pc-link:focus-visible .pc-line-svg path {
+    stroke-dashoffset: 0;
+    opacity: 1;
+    stroke-width: 1.5;
+    transition:
+      stroke-dashoffset 1s var(--ease-luxe),
+      opacity 0.15s linear;
+  }
+  .pc-link:focus-visible .pc-keystone {
+    transform: translate(-50%, -50%) rotate(45deg) scale(1);
+    transition: transform 0.5s var(--ease-luxe) 0.6s;
+  }
+  @media (hover: hover) {
+    .pc-link:hover .pc-line-svg path {
+      stroke-dashoffset: 0;
+      opacity: 1;
+      transition:
+        stroke-dashoffset 1s var(--ease-luxe),
+        opacity 0.15s linear;
+    }
+    .pc-link:hover .pc-keystone {
+      transform: translate(-50%, -50%) rotate(45deg) scale(1);
+      transition: transform 0.5s var(--ease-luxe) 0.6s;
+    }
+  }
+
+  /* ---- Arrival: a piece landing in a filtered result (PieceCardArch entrance="arrive") ---------
+     The arch is simply there; the photo fades up as it loads, and one band of light runs round the
+     outer line from the base corners to the keystone, then cools — gild, not a second unveil. Pieces
+     that stay but move to a new place in the result catch the light too (data-gild, re-keyed). */
+
+  .pc-img {
+    transition: opacity 0.7s var(--ease-luxe);
+  }
+  .pc-img-pending {
+    opacity: 0;
+  }
+  .piece-card[data-arrive] .pc-caption {
+    transition-delay: 0.12s, 0.08s;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .pc-line[data-gild] path {
+      animation: pc-arrive-line 1.5s var(--ease-luxe) calc(var(--pc-delay, 0s) + 0.08s) backwards;
+    }
+    .pc-line[data-gild] .pc-keystone {
+      animation: pc-arrive-key 1.5s var(--ease-luxe) calc(var(--pc-delay, 0s) + 0.08s) backwards;
+    }
+  }
+
+  /* ---- Caption: an exhibition label -------------------------------------------------------- */
+
+  .pc-caption {
+    margin-top: 1.4rem;
+    transition:
+      opacity 0.9s var(--ease-luxe) calc(var(--pc-delay, 0s) + 0.5s),
+      transform 1.1s var(--ease-luxe) calc(var(--pc-delay, 0s) + 0.45s);
+  }
+  /* Settles once its arch has opened (PieceCardArch sets data-shown). No JS: the layout's noscript
+     rule for [data-reveal] shows it; reduced motion: always shown. */
+  @media (prefers-reduced-motion: no-preference) {
+    .piece-card:not([data-shown]) .pc-caption[data-reveal] {
+      opacity: 0;
+      transform: translateY(0.9rem);
+    }
+  }
+
+  .pc-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+  .pc-collection {
+    flex: none;
+    max-width: 70%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-sans);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--color-gold);
+  }
+  :lang(ar) .pc-collection {
+    font-size: 0.875rem;
+  }
+  /* Small gold type on pearl needs the deeper gold to stay legible (4.5:1). */
+  html.light .pc-collection {
+    color: var(--color-gold-dark);
+  }
+  /* A hairline between collection and reference, as on a museum label; it warms on hover. */
+  .pc-meta::after {
+    content: "";
+    order: 2;
+    flex: 1 1 auto;
+    min-width: 1.5rem;
+    height: 1px;
+    background: linear-gradient(
+      to var(--pc-rule-to, right),
+      color-mix(in oklab, var(--color-gold) 38%, transparent),
+      color-mix(in oklab, var(--color-line) 80%, transparent)
+    );
+    transition: opacity 0.6s var(--ease-luxe);
+  }
+  [dir="rtl"] .pc-meta {
+    --pc-rule-to: left;
+  }
+  .pc-ref {
+    order: 3;
+    flex: none;
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    line-height: 1.4;
+    color: var(--color-mist);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pc-title {
+    margin-top: 0.55rem;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-optical-sizing: auto;
+    font-size: 1.625rem;
+    line-height: 1.08;
+    letter-spacing: -0.015em;
+    color: var(--color-ivory);
+    text-wrap: balance;
+    transition: color 0.5s var(--ease-luxe);
+  }
+  :lang(ar) .pc-title {
+    font-size: 1.75rem;
+    line-height: 1.4;
+    letter-spacing: 0;
+    /* Ruqaa's narrow space lets its final tails run into the next word: open it up (globals.css). */
+    word-spacing: var(--display-word-space, normal);
+  }
+  @media (min-width: 64rem) {
+    .pc-title {
+      font-size: 1.75rem;
+    }
+    :lang(ar) .pc-title {
+      font-size: 1.875rem;
+    }
+  }
+  @media (hover: hover) {
+    .pc-link:hover .pc-title {
+      color: var(--color-gold-light);
+    }
+  }
+  .pc-link:focus-visible .pc-title {
+    color: var(--color-gold-light);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.22em;
+  }
+
+  .pc-desc {
+    margin-top: 0.6rem;
+    max-width: 38ch;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    font-size: 0.875rem;
+    line-height: 1.65;
+    color: var(--color-mist);
+  }
+  :lang(ar) .pc-desc {
+    font-size: 0.9375rem;
+    line-height: 1.8;
+  }
+
+  /* ==========================================================================================
+     Filter bar: chips with a molten indicator, and the search field
+     ========================================================================================== */
+
+  .catalog-chips {
+    display: flex;
+    gap: 0.25rem;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    /* Soft edges where the row scrolls on phones. */
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 1.25rem, #000 calc(100% - 2rem), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 1.25rem, #000 calc(100% - 2rem), transparent);
+    padding-inline: 1.25rem;
+    margin-inline: -1.25rem;
+    scroll-padding-inline: 1.25rem;
+  }
+  [dir="rtl"] .catalog-chips {
+    -webkit-mask-image: linear-gradient(to left, transparent, #000 1.25rem, #000 calc(100% - 2rem), transparent);
+    mask-image: linear-gradient(to left, transparent, #000 1.25rem, #000 calc(100% - 2rem), transparent);
+  }
+  @media (min-width: 80rem) {
+    .catalog-chips {
+      flex-wrap: wrap;
+      overflow: visible;
+      -webkit-mask-image: none;
+      mask-image: none;
+      padding-inline: 0;
+      margin-inline: -0.25rem 0;
+    }
+  }
+
+  .catalog-chip {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1.05rem;
+    border-radius: 999px;
+    font-size: 0.9375rem;
+    line-height: 1.2;
+    white-space: nowrap;
+    color: color-mix(in oklab, var(--color-ivory) 64%, transparent);
+    transition: color 0.45s var(--ease-luxe);
+    -webkit-tap-highlight-color: transparent;
+  }
+  :lang(ar) .catalog-chip {
+    font-size: 1rem;
+  }
+  .catalog-chip:hover,
+  .catalog-chip[aria-pressed="true"] {
+    color: var(--color-ivory);
+  }
+  .catalog-chip:focus-visible {
+    outline-offset: 1px;
+  }
+  .catalog-chip > :not(.catalog-chip-ind) {
+    position: relative;
+    z-index: 1;
+  }
+  .catalog-chip-count {
+    font-size: 0.8125rem;
+    color: var(--color-mist);
+    font-variant-numeric: tabular-nums;
+    transform: translateY(-0.3em);
+    transition: color 0.45s var(--ease-luxe);
+  }
+  .catalog-chip[aria-pressed="true"] .catalog-chip-count {
+    color: var(--color-gold);
+  }
+  html.light .catalog-chip[aria-pressed="true"] .catalog-chip-count {
+    color: var(--color-gold-dark);
+  }
+
+  /* The molten indicator: a band of gold light caught on the edge of a pill, sliding between chips. */
+  .catalog-chip-ind {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    background:
+      radial-gradient(120% 140% at 50% 120%, color-mix(in oklab, var(--color-molten) 22%, transparent), transparent 62%),
+      linear-gradient(to bottom, color-mix(in oklab, var(--color-gold) 13%, transparent), color-mix(in oklab, var(--color-gold) 5%, transparent));
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--color-gold) 58%, transparent),
+      inset 0 1px 0 color-mix(in oklab, var(--color-molten) 45%, transparent),
+      0 8px 24px -12px color-mix(in oklab, var(--color-gold) 70%, transparent);
+  }
+  html.light .catalog-chip-ind {
+    background:
+      radial-gradient(120% 140% at 50% 120%, color-mix(in oklab, var(--color-molten) 45%, transparent), transparent 62%),
+      linear-gradient(to bottom, color-mix(in oklab, var(--color-gold) 16%, transparent), color-mix(in oklab, var(--color-gold) 8%, transparent));
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--color-gold) 70%, var(--color-gold-dark)),
+      0 8px 22px -12px color-mix(in oklab, var(--color-gold-dark) 60%, transparent);
+  }
+  /* A molten bead of light along the foot of the pill. */
+  .catalog-chip-ind::after {
+    content: "";
+    position: absolute;
+    inset-inline: 18%;
+    bottom: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--color-molten), transparent);
+    box-shadow: 0 0 8px 1px color-mix(in oklab, var(--color-molten) 60%, transparent);
+  }
+  html.light .catalog-chip-ind::after {
+    background: linear-gradient(90deg, transparent, var(--color-gold-dark), transparent);
+    box-shadow: none;
+  }
+  /* One glint crossing the pill as it lands on a chip (remounted per selection). */
+  .catalog-chip-glint {
+    position: absolute;
+    inset: -20% -60%;
+    background: linear-gradient(
+      105deg,
+      transparent 40%,
+      color-mix(in oklab, var(--color-molten) 30%, transparent) 47%,
+      rgb(255 248 230 / 0.45) 50%,
+      color-mix(in oklab, var(--color-molten) 30%, transparent) 53%,
+      transparent 60%
+    );
+    mix-blend-mode: screen;
+    opacity: 0;
+    animation: catalog-glint 1.1s var(--ease-pour) 0.28s both;
+  }
+  html.light .catalog-chip-glint {
+    mix-blend-mode: normal;
+  }
+  [dir="rtl"] .catalog-chip-glint {
+    animation-name: catalog-glint-rtl;
+  }
+
+  /* ---- Search: an underline that draws from the reading start on focus ---------------------- */
+
+  .catalog-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .catalog-search-icon {
+    position: absolute;
+    inset-inline-start: 0;
+    width: 1rem;
+    height: 1rem;
+    color: var(--color-gold);
+    pointer-events: none;
+    transition:
+      transform 0.6s var(--ease-luxe),
+      color 0.4s var(--ease-luxe);
+  }
+  .catalog-search:focus-within .catalog-search-icon {
+    transform: scale(1.12) rotate(-8deg);
+    color: var(--color-gold-light);
+  }
+  html.light .catalog-search-icon {
+    color: var(--color-gold-dark);
+  }
+  .catalog-search-input {
+    width: 100%;
+    min-height: 2.75rem;
+    padding-block: 0.6rem;
+    padding-inline: 1.75rem 2.75rem;
+    border: 0;
+    background: transparent;
+    /* Never under 16px: iOS Safari zooms the page into any smaller field when it takes focus. */
+    font-size: max(1rem, 16px);
+    color: var(--color-ivory);
+    outline: none;
+  }
+  /* Solid mist: 4.5:1 or better on both themes (focus is marked by the gold line drawing under it). */
+  .catalog-search-input::placeholder {
+    color: var(--color-mist);
+    opacity: 1;
+  }
+  .catalog-search-input::-webkit-search-cancel-button,
+  .catalog-search-input::-webkit-search-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+  }
+  .catalog-search-rule,
+  .catalog-search-draw {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 1px;
+    pointer-events: none;
+  }
+  .catalog-search-rule {
+    background: var(--color-line);
+  }
+  .catalog-search-draw {
+    height: 1.5px;
+    background: linear-gradient(to right, var(--color-gold-dark), var(--color-molten) 55%, var(--color-gold));
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 0.75s var(--ease-luxe);
+  }
+  [dir="rtl"] .catalog-search-draw {
+    background: linear-gradient(to left, var(--color-gold-dark), var(--color-molten) 55%, var(--color-gold));
+    transform-origin: right center;
+  }
+  html.light .catalog-search-draw {
+    background: linear-gradient(to right, var(--color-gold-dark), var(--color-gold) 60%, var(--color-gold-light));
+  }
+  .catalog-search:focus-within .catalog-search-draw {
+    transform: scaleX(1);
+  }
+  /* A query stays marked with a quieter gold line after the field loses focus. */
+  .catalog-search[data-filled] .catalog-search-draw {
+    transform: scaleX(1);
+    opacity: 0.55;
+  }
+  .catalog-search:focus-within[data-filled] .catalog-search-draw {
+    opacity: 1;
+  }
+  .catalog-search-clear {
+    position: absolute;
+    inset-inline-end: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 999px;
+    color: var(--color-mist);
+    transition: color 0.3s var(--ease-luxe);
+  }
+  .catalog-search-clear:hover {
+    color: var(--color-ivory);
+  }
+
+  /* ---- Result count ------------------------------------------------------------------------ */
+
+  .catalog-count {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    color: var(--color-mist);
+    font-size: 0.9375rem;
+    line-height: 1;
+  }
+  :lang(ar) .catalog-count {
+    font-size: 1rem;
+  }
+  .catalog-roll {
+    position: relative;
+    display: inline-grid;
+    overflow: clip;
+    /* Room for Bodoni's figures and Arabic marks while the value rolls. */
+    padding-block: 0.18em;
+    margin-block: -0.18em;
+  }
+  .catalog-roll > * {
+    grid-area: 1 / 1;
+    white-space: nowrap;
+  }
+  .catalog-count-num {
+    font-family: var(--font-bodoni), var(--font-display);
+    font-optical-sizing: auto;
+    font-size: 2.5rem;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--color-ivory);
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+  @media (min-width: 40rem) {
+    .catalog-count-num {
+      font-size: 3rem;
+    }
+  }
+
+  /* ==========================================================================================
+     Empty niche: an arch with nothing in it yet
+     ========================================================================================== */
+
+  .catalog-niche .arch-window {
+    --arch-fill: color-mix(in oklab, var(--color-gold) 5%, transparent);
+  }
+
+  /* ==========================================================================================
+     CollectionTile: an arch with the collection's name standing in its foot
+     ========================================================================================== */
+
+  .ct-link {
+    display: block;
+    border-radius: 2px;
+  }
+  .ct-link:focus-visible {
+    outline-offset: 6px;
+  }
+  .ct-veil {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    /* Deep enough behind a two-line name over a bright gold photograph. */
+    background: linear-gradient(
+      to top,
+      rgb(14 7 12 / 0.92) 0%,
+      rgb(14 7 12 / 0.74) 24%,
+      rgb(14 7 12 / 0.4) 44%,
+      rgb(14 7 12 / 0.12) 60%,
+      transparent 74%
+    );
+    transition: opacity 0.8s var(--ease-luxe);
+  }
+  .ct-veil-deep {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(to top, rgb(14 7 12 / 0.55), rgb(23 13 20 / 0.15) 60%, transparent);
+    opacity: 0;
+    transition: opacity 0.8s var(--ease-luxe);
+  }
+  .ct-caption {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    padding: 1.5rem 1.5rem 1.65rem;
+    color: var(--color-pearl);
+  }
+  @media (min-width: 40rem) {
+    .ct-caption {
+      padding: 1.75rem 1.85rem 2rem;
+    }
+  }
+  .ct-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: color-mix(in oklab, var(--color-molten) 88%, var(--color-pearl));
+    text-shadow: 0 1px 10px rgb(14 7 12 / 0.7);
+  }
+  :lang(ar) .ct-count {
+    font-size: 0.875rem;
+  }
+  .ct-count::before {
+    content: "";
+    width: 0.38rem;
+    height: 0.38rem;
+    background: currentColor;
+    transform: rotate(45deg);
+  }
+  .ct-name {
+    margin-top: 0.5rem;
+    font-family: var(--font-display);
+    font-weight: 400;
+    font-optical-sizing: auto;
+    font-size: clamp(1.9rem, 1.4rem + 1.4vw, 2.6rem);
+    line-height: 1;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    color: var(--color-pearl);
+    text-shadow: 0 1px 18px rgb(14 7 12 / 0.55);
+  }
+  :lang(ar) .ct-name {
+    font-size: clamp(1.75rem, 1.35rem + 1.1vw, 2.3rem);
+    line-height: 1.35;
+    letter-spacing: 0;
+    word-spacing: var(--display-word-space, normal);
+  }
+  .ct-more {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+      grid-template-rows 0.7s var(--ease-luxe),
+      opacity 0.5s var(--ease-luxe);
+  }
+  .ct-more > div {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .ct-desc {
+    margin-top: 0.75rem;
+    max-width: 30ch;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    font-size: 0.875rem;
+    line-height: 1.6;
+    color: rgb(247 243 235 / 0.78);
+  }
+  .ct-explore {
+    margin-top: 0.9rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    font-size: 0.875rem;
+    color: var(--color-molten);
+  }
+  .ct-explore::after {
+    content: "";
+    width: 0;
+    height: 1px;
+    background: currentColor;
+    transition: width 0.8s var(--ease-luxe) 0.15s;
+  }
+  /* Touch: the description is always open, so the caption stands taller in the photo — deepen the
+     veil behind it from the start (on hover devices it deepens as the caption opens). */
+  @media (hover: none) {
+    .ct-more {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+    .ct-veil-deep {
+      opacity: 1;
+    }
+    .ct-explore::after {
+      width: 1.5rem;
+    }
+  }
+  @media (hover: hover) {
+    .ct-link:hover .ct-veil-deep,
+    .ct-link:focus-visible .ct-veil-deep {
+      opacity: 1;
+    }
+    .ct-link:hover .ct-more,
+    .ct-link:focus-visible .ct-more {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+    .ct-link:hover .ct-explore::after,
+    .ct-link:focus-visible .ct-explore::after {
+      width: 2rem;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ct-more {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+    .ct-veil-deep {
+      opacity: 1;
+    }
+  }
+
+  /* ---- Rail of other collections ------------------------------------------------------------ */
+
+  .catalog-rail {
+    display: flex;
+    gap: 1.25rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    padding-top: 1rem;
+    padding-bottom: 1.25rem;
+  }
+  @media (min-width: 64rem) {
+    .catalog-rail {
+      gap: 1.75rem;
+    }
+  }
+  .catalog-rail > * {
+    flex: none;
+    scroll-snap-align: start;
+  }
+  .catalog-rail-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 999px;
+    border: 1px solid color-mix(in oklab, var(--color-gold) 40%, transparent);
+    color: var(--color-ivory);
+    transition:
+      border-color 0.4s var(--ease-luxe),
+      color 0.4s var(--ease-luxe),
+      opacity 0.4s var(--ease-luxe);
+  }
+  .catalog-rail-btn:hover:not(:disabled) {
+    border-color: var(--color-gold);
+    color: var(--color-gold-light);
+  }
+  .catalog-rail-btn:disabled {
+    opacity: 0.32;
+    cursor: default;
+  }
+}
+
+@keyframes pc-arrive-line {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  55% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+@keyframes pc-arrive-key {
+  0%,
+  40% {
+    transform: translate(-50%, -50%) rotate(45deg) scale(0);
+  }
+  60%,
+  75% {
+    transform: translate(-50%, -50%) rotate(45deg) scale(1);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(45deg) scale(0);
+  }
+}
+@keyframes catalog-glint {
+  0% {
+    opacity: 0;
+    transform: translateX(-60%);
+  }
+  25%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(60%);
+  }
+}
+@keyframes catalog-glint-rtl {
+  0% {
+    opacity: 0;
+    transform: translateX(60%);
+  }
+  25%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(-60%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catalog-chip-glint {
+    display: none;
+  }
+}

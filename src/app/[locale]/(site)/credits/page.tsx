@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/site/page-header";
+import { Reveal } from "@/components/ui/reveal";
 import { getDictionary } from "@/i18n";
 import { isLocale } from "@/i18n/config";
 import { getSampleImagesInUse } from "@/lib/data/credits";
@@ -27,47 +29,60 @@ export default async function CreditsPage({ params }: PageProps<"/[locale]/credi
       <PageHeader eyebrow={t.footer.credits} title={t.credits.title} intro={credits.length > 0 ? t.credits.intro : t.credits.none} />
       {credits.length > 0 && (
         <section className="shell pb-32">
-          <ul className="divide-y divide-line border-y border-line">
-            {credits.map((c) => (
-              <li key={c.file} className="grid gap-2 py-5 text-sm sm:grid-cols-12 sm:gap-6">
-                <p className="text-ivory sm:col-span-5" lang="en" dir="ltr">
-                  {c.sourceUrl ? (
-                    <a href={c.sourceUrl} target="_blank" rel="noopener noreferrer" className="hover:text-gold-light">
-                      {c.title || c.file}
-                    </a>
-                  ) : (
-                    c.title || c.file
-                  )}
-                </p>
-                <p className="text-mist sm:col-span-4">
-                  {t.credits.by}{" "}
-                  <span lang="en" dir="ltr">
-                    {c.creatorUrl ? (
-                      <a href={c.creatorUrl} target="_blank" rel="noopener noreferrer" className="text-ivory/80 hover:text-gold-light">
-                        {c.creator}
+          <Reveal y={16}>
+            <ul className="border-t border-line">
+              {credits.map((c) => (
+                <li
+                  key={c.file}
+                  className="credit-row grid grid-cols-[4.25rem_minmax(0,1fr)] items-center gap-x-5 gap-y-1 py-5 text-sm sm:grid-cols-[5rem_minmax(0,5fr)_minmax(0,4fr)_minmax(0,3fr)] sm:gap-x-8 sm:py-6"
+                >
+                  <div className="credit-thumb row-span-3 aspect-square w-full self-start sm:row-span-1 sm:self-center">
+                    <Image src={c.file} alt="" fill sizes="80px" quality={70} className="object-cover" />
+                  </div>
+                  <p className="credit-title font-[family-name:var(--font-bodoni)] text-lg leading-snug text-ivory sm:text-xl" lang="en" dir="ltr">
+                    {c.sourceUrl ? (
+                      <a href={c.sourceUrl} target="_blank" rel="noopener noreferrer" className="credit-title-link">
+                        {c.title || c.file}
                       </a>
                     ) : (
-                      c.creator
+                      c.title || c.file
                     )}
-                  </span>
-                  {c.provider && <span className="text-mist/70"> · {c.provider}</span>}
-                </p>
-                <p className="text-mist sm:col-span-3 sm:text-end">
-                  {t.credits.license}:{" "}
-                  <span lang="en" dir="ltr">
-                    {c.licenseUrl ? (
-                      <a href={c.licenseUrl} target="_blank" rel="noopener noreferrer" className="text-gold-light/90 hover:text-gold-light">
-                        {c.license}
-                      </a>
-                    ) : (
-                      c.license
+                  </p>
+                  <p className="text-mist">
+                    {t.credits.by}{" "}
+                    <span lang="en" dir="ltr">
+                      {c.creatorUrl ? (
+                        <a href={c.creatorUrl} target="_blank" rel="noopener noreferrer" className="credit-link text-ivory hover:text-gold-light focus-visible:text-gold-light light:hover:text-gold-dark light:focus-visible:text-gold-dark">
+                          {c.creator}
+                        </a>
+                      ) : (
+                        c.creator
+                      )}
+                    </span>
+                    {c.provider && <span> · {c.provider}</span>}
+                  </p>
+                  <p className="text-mist sm:text-end">
+                    {t.credits.license}:{" "}
+                    <span lang="en" dir="ltr">
+                      {c.licenseUrl ? (
+                        <a href={c.licenseUrl} target="_blank" rel="noopener noreferrer" className="credit-link text-gold-light hover:text-ivory focus-visible:text-ivory light:text-gold-dark light:hover:text-ivory light:focus-visible:text-ivory">
+                          {c.license}
+                        </a>
+                      ) : (
+                        c.license
+                      )}
+                    </span>
+                    {c.modifications && (
+                      <span className="mt-0.5 block text-xs text-mist" lang="en">
+                        {c.modifications}
+                      </span>
                     )}
-                  </span>
-                  {c.modifications && <span className="block text-xs text-mist/70" lang="en">{c.modifications}</span>}
-                </p>
-              </li>
-            ))}
-          </ul>
+                  </p>
+                  <span aria-hidden="true" className="credit-rule pointer-events-none absolute inset-x-0 bottom-0 h-px bg-line" />
+                </li>
+              ))}
+            </ul>
+          </Reveal>
         </section>
       )}
     </>
