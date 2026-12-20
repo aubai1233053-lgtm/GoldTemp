@@ -1,7 +1,8 @@
 "use client";
 
+import { motion, useScroll, useTransform } from "motion/react";
 import Image from "next/image";
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ArchFrame } from "@/components/motion/arch";
 import { useLoaderGate } from "@/components/site/loader-gate";
 import type { StoredImage } from "@/lib/types";
@@ -21,24 +22,57 @@ export function ChromeHold({ children, className, style }: { children: ReactNode
 }
 
 /**
- * The arch motif behind a page opening without a photograph: a tall pointed arch at the end side, its
- * gold outline drawing up from both feet while a soft molten light rises inside it, like a lit niche.
+ * The motif of a page opening without a photograph: a recessed niche, like the stepped portals of
+ * Abbasid Baghdad — three pointed arches set one inside the other. Their gold lines draw up from the
+ * feet one after another, outermost first, and a soft molten light rises inside the innermost. As
+ * the page scrolls the inner arches lag behind the outer one, so the niche seems to deepen.
+ * On phones it shrinks to a small hallmark in the top corner, clear of the text (chrome.css).
  */
 export function ChromeArchMotif() {
   const ready = useLoaderGate();
+  const ref = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
+  // Percentages of each layer's own height, so the depth scales with the motif (phone or desktop).
+  // Reduced motion: chrome.css pins the layers (not read here, so server and client markup match).
+  const midY = useTransform(scrollYProgress, [0, 1], ["0%", "7%"]);
+  const innerY = useTransform(scrollYProgress, [0, 1], ["0%", "15%"]);
+  const glow = useTransform(scrollYProgress, [0, 0.8], [1, 0.3]);
   return (
-    <div aria-hidden="true" className="chrome-ph-motif pointer-events-none absolute">
+    <div ref={ref} aria-hidden="true" className="chrome-ph-motif pointer-events-none absolute">
       <ArchFrame
-        className="aspect-[3/4] w-full"
+        className="chrome-ph-niche chrome-ph-niche--outer"
         reveal="load"
         ready={ready}
-        delay={0.1}
-        gap={18}
-        outlineClassName="chrome-ph-motif__line"
+        delay={0.05}
+        outlineClassName="chrome-ph-niche__line chrome-ph-niche__line--outer"
         windowClassName="chrome-ph-motif__window"
       >
-        <div className="chrome-ph-motif__light absolute inset-0" />
+        {null}
       </ArchFrame>
+      <motion.div className="chrome-ph-niche chrome-ph-niche--mid" style={{ y: midY }}>
+        <ArchFrame
+          className="h-full w-full"
+          reveal="load"
+          ready={ready}
+          delay={0.28}
+          outlineClassName="chrome-ph-niche__line chrome-ph-niche__line--mid"
+          windowClassName="chrome-ph-motif__window"
+        >
+          {null}
+        </ArchFrame>
+      </motion.div>
+      <motion.div className="chrome-ph-niche chrome-ph-niche--inner" style={{ y: innerY }}>
+        <ArchFrame
+          className="h-full w-full"
+          reveal="load"
+          ready={ready}
+          delay={0.5}
+          outlineClassName="chrome-ph-niche__line chrome-ph-niche__line--inner"
+          windowClassName="chrome-ph-motif__window"
+        >
+          <motion.div className="chrome-ph-motif__light absolute inset-0" style={{ opacity: glow }} />
+        </ArchFrame>
+      </motion.div>
     </div>
   );
 }

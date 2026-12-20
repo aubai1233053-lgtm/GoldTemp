@@ -66,9 +66,10 @@ export function PageHeader({
             duration={1.1}
             className={cn(
               "display text-ivory",
+              // Ruqaa's tall strokes (alif, lam) rise well above the line box: keep them off the eyebrow.
               compact
-                ? "mt-5 text-[2.5rem] sm:text-5xl lg:text-[3.5rem]"
-                : "mt-6 text-[2.75rem] sm:mt-7 sm:text-6xl lg:text-7xl xl:text-[5.5rem]",
+                ? "mt-5 text-[2.5rem] sm:text-5xl lg:text-[3.5rem] [:lang(ar)_&]:mt-[calc(1.25rem+0.38em)]"
+                : "mt-6 text-[2.75rem] sm:mt-7 sm:text-6xl lg:text-7xl xl:text-[5.5rem] [:lang(ar)_&]:mt-[calc(1.5rem+0.38em)] sm:[:lang(ar)_&]:mt-[calc(1.75rem+0.38em)]",
             )}
           />
           {intro && (
@@ -77,7 +78,10 @@ export function PageHeader({
               style={delay(compact ? 0.45 : 0.6)}
               className={cn(
                 "chrome-ph-fade max-w-xl leading-[1.75] text-ivory/75 [:lang(ar)_&]:leading-[1.9]",
-                compact ? "mt-4 text-sm sm:text-base" : "mt-7 text-base sm:text-lg [:lang(ar)_&]:text-lg",
+                // …and its descenders (ي، ج) hang below it: a little more air above the intro in Arabic.
+                compact
+                  ? "mt-4 text-sm sm:text-base [:lang(ar)_&]:mt-7"
+                  : "mt-7 text-base sm:text-lg [:lang(ar)_&]:mt-9 [:lang(ar)_&]:text-lg",
               )}
             >
               {intro}

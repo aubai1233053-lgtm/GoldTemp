@@ -23,14 +23,11 @@
   .chrome-header[data-dark] {
     --chrome-fg: var(--color-pearl);
   }
-  /* The menu's arch needs a moment to cover the top of the screen before the header turns pearl. */
-  .chrome-header[data-menu] {
-    transition-delay: 0.45s;
-  }
-  /* With reduced motion the menu simply fades in, so the header follows at once. */
+  /* header.tsx waits for the menu's arch to cover the top before it sets data-dark; with reduced
+     motion the menu simply fades in, so the header follows at once and quickly. */
   @media (prefers-reduced-motion: reduce) {
     .chrome-header,
-    .chrome-header[data-menu] {
+    .chrome-header .chrome-header__bar {
       transition-delay: 0s;
       transition-duration: 0.2s;
     }
@@ -49,6 +46,12 @@
     border-bottom-color: color-mix(in oklab, var(--color-line) 60%, transparent);
     -webkit-backdrop-filter: blur(18px) saturate(1.25);
     backdrop-filter: blur(18px) saturate(1.25);
+  }
+  /* Over the always-dark hero the compact bar is smoked plum glass in both themes (a pearl bar over
+     the plum field read as a grey smear), with a gold hairline instead of the theme's border. */
+  .chrome-header[data-surface][data-dark] .chrome-header__bar {
+    background-color: rgb(23 13 20 / 0.62);
+    border-bottom-color: rgb(197 160 89 / 0.16);
   }
 
   /* Logo: the emblem shrinks a little in the compact bar; light passes over the gold once on hover. */
@@ -358,16 +361,27 @@
   [dir="rtl"] .chrome-menu__word {
     transform-origin: 100% 100%;
   }
+  .chrome-menu__scrim {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    flex-shrink: 0;
+    height: 5rem;
+    margin-bottom: -5rem;
+    pointer-events: none;
+    background: linear-gradient(to bottom, rgb(23 13 20 / 0.94) 55%, rgb(23 13 20 / 0));
+  }
   .chrome-menu__label {
     font-family: var(--font-display);
-    font-size: clamp(2.75rem, 14.5vw, 5.25rem);
+    /* Width-led on phones; short landscape screens size it by height so all five fit. */
+    font-size: clamp(2.75rem, min(14.5vw, 11.5vh), 5.25rem);
     font-weight: 400;
     line-height: 1.04;
     letter-spacing: -0.025em;
     transition: color 0.4s var(--ease-luxe);
   }
   :lang(ar) .chrome-menu__label {
-    font-size: clamp(2.4rem, 12.5vw, 4.25rem);
+    font-size: clamp(2.4rem, min(12.5vw, 9.5vh), 4.25rem);
     line-height: 1.45;
     letter-spacing: 0;
   }
@@ -674,35 +688,70 @@
     }
   }
 
-  /* Arch motif (no photograph): end side, its feet running off the bottom of the header. */
+  /* Niche motif (no photograph): three nested pointed arches at the end side, their feet fading
+     out toward the bottom of the header. Phones: a small hallmark in the top corner, above the
+     eyebrow's line and clear of the title (the eyebrow is start-aligned and short). */
   .chrome-ph-motif {
-    top: 5.5rem;
-    inset-inline-end: -5rem;
-    width: min(30rem, 70vw);
-    opacity: 0.55;
+    top: 4.5rem;
+    inset-inline-end: 1.25rem;
+    width: 4.75rem;
+    aspect-ratio: 3 / 4;
+    -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent);
+    mask-image: linear-gradient(to bottom, #000 62%, transparent);
   }
   @media (min-width: 40rem) {
     .chrome-ph-motif {
       top: 6.5rem;
       inset-inline-end: 4%;
-      width: min(26rem, 42vw);
-      opacity: 1;
+      width: min(26rem, 40vw);
+      -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent 80%);
+      mask-image: linear-gradient(to bottom, #000 40%, transparent 80%);
     }
   }
   @media (min-width: 64rem) {
     .chrome-ph-motif {
       inset-inline-end: 7%;
-      width: min(28rem, 32vw);
+      width: min(28rem, 31vw);
     }
   }
-  .chrome-ph-motif__line {
-    color: color-mix(in oklab, var(--color-gold) 62%, transparent);
+  .chrome-ph-niche {
+    position: absolute;
+    bottom: 0;
   }
-  /* On phones the text spans the screen and the outline would cross it: only the light remains. */
-  @media (max-width: 39.99rem) {
-    .chrome-ph-motif__line {
-      visibility: hidden;
+  .chrome-ph-niche--outer {
+    inset: 0;
+  }
+  /* Each step in: 7% of the width at the sides, a little more at the pointed apex so the gap reads even. */
+  .chrome-ph-niche--mid {
+    inset-inline: 7%;
+    top: 5.8%;
+  }
+  .chrome-ph-niche--inner {
+    inset-inline: 14%;
+    top: 11.6%;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .chrome-ph-niche {
+      transform: none !important;
     }
+  }
+  .chrome-ph-niche__line--outer {
+    color: color-mix(in oklab, var(--color-gold) 30%, transparent);
+  }
+  .chrome-ph-niche__line--mid {
+    color: color-mix(in oklab, var(--color-gold) 50%, transparent);
+  }
+  .chrome-ph-niche__line--inner {
+    color: color-mix(in oklab, var(--color-gold) 78%, transparent);
+  }
+  html.light .chrome-ph-niche__line--outer {
+    color: color-mix(in oklab, var(--color-gold-dark) 38%, transparent);
+  }
+  html.light .chrome-ph-niche__line--mid {
+    color: color-mix(in oklab, var(--color-gold-dark) 58%, transparent);
+  }
+  html.light .chrome-ph-niche__line--inner {
+    color: color-mix(in oklab, var(--color-gold-dark) 85%, transparent);
   }
   .chrome-ph-motif__window {
     --arch-fill: transparent;
@@ -770,6 +819,22 @@ html[dir="rtl"]::view-transition {
   right: auto;
 }
 
+/* The header is named only while a view transition runs. A view-transition-name makes an element a
+   backdrop root, so a permanently named header left the compact bar's frosted glass blurring nothing:
+   the catalogue's search field and every caption read sharp through it. Browsers without
+   :active-view-transition keep the permanent name (and plain tinted glass). */
+.chrome-header {
+  view-transition-name: site-header;
+}
+@supports selector(:active-view-transition) {
+  .chrome-header {
+    view-transition-name: none;
+  }
+  html:active-view-transition .chrome-header {
+    view-transition-name: site-header;
+  }
+}
+
 /* The header, its progress hairline and the open mobile menu stay put, live, above the pages. */
 ::view-transition-group(site-header),
 ::view-transition-group(chrome-hairline) {
@@ -816,7 +881,7 @@ html[dir="rtl"]::view-transition {
   mask-size: calc(var(--chrome-arch) + var(--chrome-rim) * 2) auto;
   -webkit-mask-position: 50% calc(100vh - (var(--chrome-arch) + var(--chrome-rim) * 2) * 0.78);
   mask-position: 50% calc(100vh - (var(--chrome-arch) + var(--chrome-rim) * 2) * 0.78);
-  animation: chrome-arch-open 1.05s cubic-bezier(0.5, 0, 0.18, 1) both;
+  animation: chrome-arch-open 1s cubic-bezier(0.38, 0, 0.12, 1) both;
 }
 html.light::view-transition-group(.chrome-enter) {
   background: #b38a45;
@@ -832,7 +897,7 @@ html.light::view-transition-group(.chrome-enter) {
   mask-size: var(--chrome-arch) auto;
   -webkit-mask-position: 50% calc(100vh - var(--chrome-arch) * 0.78 - var(--chrome-rim, 5px) * 0.5);
   mask-position: 50% calc(100vh - var(--chrome-arch) * 0.78 - var(--chrome-rim, 5px) * 0.5);
-  animation: chrome-arch-open 1.05s cubic-bezier(0.5, 0, 0.18, 1) both;
+  animation: chrome-arch-open 1s cubic-bezier(0.38, 0, 0.12, 1) both;
 }
 
 @keyframes chrome-arch-open {

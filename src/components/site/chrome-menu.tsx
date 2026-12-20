@@ -11,7 +11,7 @@ import {
   type MotionValue,
 } from "motion/react";
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useLenis } from "lenis/react";
 import { Phone, X } from "lucide-react";
 import { WhatsAppIcon } from "@/components/icons/brand-icons";
@@ -28,6 +28,8 @@ export type ChromeMenuProps = {
   whatsappHref: string;
   phone: string;
   phoneHref: string;
+  /** The site header: it stays above the open menu, so its controls (the X among them) join the focus loop. */
+  headerRef?: RefObject<HTMLElement | null>;
 };
 
 const EASE_POUR = [0.65, 0, 0.35, 1] as const;
@@ -109,7 +111,15 @@ export function ChromeMenu(props: ChromeMenuProps) {
   return <AnimatePresence>{props.open && <MenuRoom key="menu" {...props} />}</AnimatePresence>;
 }
 
-function MenuRoom({ onClose, links, isActive, whatsappHref, phone, phoneHref }: ChromeMenuProps) {
+const FOCUSABLE = "a[href], button:not([disabled])";
+
+/** Focusable elements that are actually rendered (the header's desktop links are display:none here). */
+function focusables(root: HTMLElement | null | undefined): HTMLElement[] {
+  if (!root) return [];
+  return [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.getClientRects().length > 0);
+}
+
+function MenuRoom({ onClose, links, isActive, whatsappHref, phone, phoneHref, headerRef }: ChromeMenuProps) {
   const { t, dir } = useI18n();
   const reduce = useReducedMotion() ?? false;
   const lenis = useLenis();
@@ -162,36 +172,45 @@ function MenuRoom({ onClose, links, isActive, whatsappHref, phone, phoneHref }: 
     return () => c.stop();
   }, [isPresent, reduce, grow, fade, safeToRemove]);
 
-  // Dialog behaviour: scroll lock (Lenis and native), initial focus, Escape, focus trap.
+  // Dialog behaviour: scroll lock (Lenis and native), the page behind made inert, initial focus,
+  // Escape, and a focus loop over the header (logo, theme, language, the X) and the menu.
   useEffect(() => {
     if (!isPresent) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     lenis?.stop();
-    roomRef.current?.querySelector<HTMLElement>("a, button")?.focus({ preventScroll: true });
+    const behind = [document.getElementById("main"), document.querySelector<HTMLElement>("footer.chrome-footer")].filter(
+      (el): el is HTMLElement => !!el && !el.inert,
+    );
+    behind.forEach((el) => (el.inert = true));
+    roomRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
-      if (e.key === "Tab" && roomRef.current) {
-        const focusable = roomRef.current.querySelectorAll<HTMLElement>("a, button");
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        if (!first || !last) return;
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
+      if (e.key !== "Tab") return;
+      const loop = [...focusables(headerRef?.current), ...focusables(roomRef.current)];
+      const first = loop[0];
+      const last = loop[loop.length - 1];
+      if (!first || !last) return;
+      const active = document.activeElement as HTMLElement | null;
+      if (!active || !loop.includes(active)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && active === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = previousOverflow;
       lenis?.start();
+      behind.forEach((el) => (el.inert = false));
       window.removeEventListener("keydown", onKey);
     };
-  }, [isPresent, onClose, lenis]);
+  }, [isPresent, onClose, lenis, headerRef]);
 
   const state = isPresent ? "in" : "out";
 
@@ -213,6 +232,8 @@ function MenuRoom({ onClose, links, isActive, whatsappHref, phone, phoneHref }: 
           <div aria-hidden="true" className="chrome-menu__metal-still pointer-events-none absolute inset-0" />
         )}
         <div aria-hidden="true" className="chrome-menu__veil pointer-events-none absolute inset-0" />
+        {/* Shade under the header, so links scrolled up (short landscape screens) pass beneath it cleanly. */}
+        <div aria-hidden="true" className="chrome-menu__scrim" />
 
         <nav aria-label={t.nav.primary} className="shell relative flex flex-1 flex-col justify-center pt-24 pb-8">
           <ul className="flex flex-col gap-1 xs:gap-2">

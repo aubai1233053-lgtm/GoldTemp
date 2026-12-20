@@ -52,7 +52,9 @@ export function Header({ whatsappHref, phone, phoneHref }: HeaderProps) {
   useMotionValueEvent(scrollY, "change", (y) => {
     setScrolled(y > 48);
     if (menuOpenRef.current || reduceRef.current) return;
-    if (headerRef.current?.contains(document.activeElement)) return setHidden(false);
+    // Keyboard focus keeps it in view. A link clicked with the mouse keeps focus too (and still has
+    // it on the next page), so only :focus-visible counts — or the header would never tuck away.
+    if (headerRef.current?.querySelector(":focus-visible")) return setHidden(false);
     const prev = scrollY.getPrevious() ?? y;
     const delta = y - prev;
     if (y < HIDE_AFTER) setHidden(false);
@@ -77,14 +79,25 @@ export function Header({ whatsappHref, phone, phoneHref }: HeaderProps) {
   useEffect(() => {
     const heroEl = document.querySelector("[data-hero]");
     if (!heroEl) return;
-    const io = new IntersectionObserver(
-      ([entry]) => setHero({ path: pathname, visible: entry.isIntersecting && entry.intersectionRatio > 0.2 }),
-      { threshold: [0, 0.2, 0.5, 1] },
-    );
+    // Is the hero under the header? The observed band is the top strip of the screen (about the
+    // header's height), so a tall, pinned hero counts for exactly as long as it sits behind the bar.
+    const io = new IntersectionObserver(([entry]) => setHero({ path: pathname, visible: entry.isIntersecting }), {
+      rootMargin: "0px 0px -91% 0px",
+    });
     io.observe(heroEl);
     return () => io.disconnect();
   }, [pathname]);
   const overHero = hero.path === pathname && hero.visible;
+
+  // The menu is a phone/tablet layer (lg:hidden): if the window grows past that while it is open,
+  // close it, or the page would stay scroll-locked and inert behind an invisible dialog.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const wide = window.matchMedia("(min-width: 64rem)");
+    const onChange = () => wide.matches && setMenuOpen(false);
+    wide.addEventListener("change", onChange);
+    return () => wide.removeEventListener("change", onChange);
+  }, [menuOpen]);
   /** The header never tucks away while the menu is open or with reduced motion. */
   const tucked = hidden && !menuOpen && !reduce;
 
@@ -96,9 +109,25 @@ export function Header({ whatsappHref, phone, phoneHref }: HeaderProps) {
     if (menuOpen) setMenuOpen(false);
   }
 
-  /** Transparent header over the always-dark hero (or the plum menu) needs pearl text even in light mode. */
-  const onDarkField = (overHero && !scrolled) || menuOpen;
-  const surface = scrolled && !menuOpen;
+  /**
+   * The header turns "over the plum menu" (pearl text, no bar) only once the rising arch has covered
+   * the top of the screen, and turns back only once the sinking arch has uncovered it again. Doing
+   * this in one place, rather than with CSS delays, keeps every child (theme icon, language pill)
+   * in step with the bar, so nothing goes pearl-on-pearl or flashes a pearl bar over the plum.
+   */
+  const [menuVeil, setMenuVeil] = useState(false);
+  useEffect(() => {
+    if (menuOpen === menuVeil) return;
+    const id = window.setTimeout(() => setMenuVeil(menuOpen), reduce ? 0 : menuOpen ? 420 : 480);
+    return () => window.clearTimeout(id);
+  }, [menuOpen, menuVeil, reduce]);
+
+  /**
+   * Over the always-dark hero (or the plum menu) the header keeps pearl text in both themes; once it
+   * is a compact bar there, the bar is smoked plum glass rather than pearl (chrome.css).
+   */
+  const onDarkField = overHero || menuVeil;
+  const surface = scrolled && !menuVeil;
 
   const base = `/${locale}`;
   const links = [
@@ -135,7 +164,6 @@ export function Header({ whatsappHref, phone, phoneHref }: HeaderProps) {
         animate={{ y: tucked ? "-100%" : "0%" }}
         transition={{ duration: tucked ? 0.5 : 0.7, ease: EASE_LUXE }}
         onFocusCapture={() => setHidden(false)}
-        style={{ viewTransitionName: "site-header" }}
       >
         <div className="chrome-header__bar">
           <nav
@@ -212,11 +240,18 @@ export function Header({ whatsappHref, phone, phoneHref }: HeaderProps) {
         </div>
       </motion.header>
 
+      {/* Without JavaScript the menu button and the theme switch cannot work: hide them rather than
+          leave dead controls (the footer carries the site's links). */}
+      <noscript>
+        <style>{".chrome-burger,.chrome-theme{display:none!important}"}</style>
+      </noscript>
+
       <ScrollHairline progress={scrollYProgress} visible={surface} lifted={tucked} />
 
       <ChromeMenu
         open={menuOpen}
         onClose={closeMenu}
+        headerRef={headerRef}
         links={links}
         isActive={isActive}
         whatsappHref={whatsappHref}
