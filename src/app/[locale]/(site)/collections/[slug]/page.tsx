@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, ParamMatching } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -17,6 +17,13 @@ import { breadcrumbJsonLd, jsonLd, pageMetadata } from "@/lib/seo";
 import type { ImageDTO, PieceDTO, StoredImage } from "@/lib/types";
 
 const PLACEHOLDER = "__none__";
+
+/**
+ * A slug that was not prerendered waits for its complete render instead of streaming the generic shell:
+ * an unknown collection then answers a real 404 (notFound() runs before the first byte, not after a 200
+ * was sent), and a collection added after the build still renders on its first visit and is stored.
+ */
+export const unstable_paramMatching = { slug: "blocking" } satisfies ParamMatching<"slug">;
 
 /** Card sizes for the lead of the page (catalog.css, "The lead"): about 5 of 12 columns on desktop. */
 const FEATURE_SIZES = "(min-width: 1536px) 560px, (min-width: 64rem) 38vw, (min-width: 40rem) 52vw, 88vw";
@@ -66,7 +73,8 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/collecti
   const { locale, slug } = await params;
   if (!isLocale(locale)) return {};
   const collection = await getCollectionBySlug(slug);
-  if (!collection) return {};
+  // Not `return {}`: crawlers that get metadata before the body (Bingbot, link previews) need the 404 here.
+  if (!collection) notFound();
   const pieces = await getPieces();
   const t = getDictionary(locale);
   const name = pick(locale, collection.nameAr, collection.nameEn);

@@ -936,13 +936,20 @@
   .chrome-ph-motif__window--photo {
     --arch-fill: color-mix(in oklab, var(--color-ink-2) 80%, var(--color-gold) 6%);
   }
-  /* Photographs after the first wait below the foot of the arch; once the niche has opened
-     (data-play) each rises in turn, a few seconds apart, settling from a slight zoom with a line of
-     light on its rising edge, and the sequence rests on the last one. */
-  .chrome-ph-photo:not(:first-child) {
-    clip-path: inset(100% 0 0 0);
+  /* Photographs after the first wait under it; once the niche has opened (data-play) each rises in
+     turn, a few seconds apart, settling from a slight zoom with a line of light on its rising edge,
+     and the sequence rests on the last one. They lie stacked with the first on top, and a rise is
+     drawn as the photograph above being cleared from the foot up (the same moving edge): every
+     photograph is painted once, as the arch opens, so none of them becomes a late largest
+     contentful paint. Until the first has loaded the others stay hidden, so none shows in its place. */
+  .chrome-ph-photo {
+    z-index: calc(var(--chrome-n, 1) - var(--chrome-i, 0));
+  }
+  .chrome-ph-motif:not([data-lead]) .chrome-ph-photo:not(:first-child) {
+    visibility: hidden;
   }
   .chrome-ph-edge {
+    z-index: calc(var(--chrome-n, 1) + 1);
     opacity: 0;
     translate: 0 100%;
     background: linear-gradient(
@@ -960,9 +967,10 @@
       --chrome-niche-first: 3.4s;
       --chrome-niche-step: 3.8s;
     }
-    .chrome-ph-motif[data-play]:not([data-done]) .chrome-ph-photo:not(:first-child) {
-      animation: chrome-niche-unveil 1.6s var(--ease-pour)
-        calc(var(--chrome-niche-first) + (var(--chrome-i) - 1) * var(--chrome-niche-step)) both;
+    /* Photograph i + 1 rises as photograph i (above it) clears, at the time of the rise. */
+    .chrome-ph-motif[data-play]:not([data-done]) .chrome-ph-photo:not(:last-of-type) {
+      animation: chrome-niche-clear 1.6s var(--ease-pour)
+        calc(var(--chrome-niche-first) + var(--chrome-i) * var(--chrome-niche-step)) both;
     }
     .chrome-ph-motif[data-play]:not([data-done]) .chrome-ph-photo:not(:first-child) .chrome-ph-photo__img {
       animation: chrome-niche-settle 3.2s var(--ease-luxe)
@@ -972,8 +980,8 @@
       animation: chrome-niche-edge 1.6s var(--ease-pour)
         calc(var(--chrome-niche-first) + (var(--chrome-i) - 1) * var(--chrome-niche-step)) both;
     }
-    .chrome-ph-motif[data-done] .chrome-ph-photo:not(:first-child) {
-      clip-path: none;
+    .chrome-ph-motif[data-done] .chrome-ph-photo:not(:last-of-type) {
+      visibility: hidden;
     }
   }
   /* The photographs sit a little darker than the page's own, so the niche reads as depth. */
@@ -1031,12 +1039,13 @@
   }
 }
 
-@keyframes chrome-niche-unveil {
+/* The photograph above clears from the foot up, so the one under it seems to rise into the niche. */
+@keyframes chrome-niche-clear {
   from {
-    clip-path: inset(100% 0 0 0);
+    clip-path: inset(0 0 0 0);
   }
   to {
-    clip-path: inset(0 0 0 0);
+    clip-path: inset(0 0 100% 0);
   }
 }
 

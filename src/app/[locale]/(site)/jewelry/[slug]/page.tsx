@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, ParamMatching } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -20,6 +20,13 @@ import { truncate } from "@/lib/utils";
 
 const PLACEHOLDER = "__none__";
 
+/**
+ * A slug that was not prerendered waits for its complete render instead of streaming the generic shell:
+ * an unknown piece then answers a real 404 (notFound() runs before the first byte, not after a 200 was
+ * sent), and a piece added after the build still renders on its first visit and is stored for the next.
+ */
+export const unstable_paramMatching = { slug: "blocking" } satisfies ParamMatching<"slug">;
+
 export async function generateStaticParams() {
   const pieces = await getPieces();
   return pieces.length > 0 ? pieces.map((p) => ({ slug: p.slug })) : [{ slug: PLACEHOLDER }];
@@ -29,7 +36,8 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/jewelry/
   const { locale, slug } = await params;
   if (!isLocale(locale)) return {};
   const result = await getPieceBySlug(slug);
-  if (!result) return {};
+  // Not `return {}`: crawlers that get metadata before the body (Bingbot, link previews) need the 404 here.
+  if (!result) notFound();
   const { piece } = result;
   const t = getDictionary(locale);
   const title = pick(locale, piece.titleAr, piece.titleEn);

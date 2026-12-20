@@ -45,7 +45,9 @@ export function ChromeArchMotif({ photos = [] }: { photos?: NichePhoto[] }) {
   const ref = useRef<HTMLDivElement>(null);
   // Near the screen (with a margin, so the scroll-driven depth is back on before the niche shows again).
   const near = useInView(ref, { margin: "200px 0px 200px 0px" });
-  const [loaded, setLoaded] = useState(false);
+  /** Bit i: photograph i has loaded (or failed). */
+  const [settled, setSettled] = useState(0);
+  const settle = (i: number) => () => setSettled((m) => m | (1 << i));
   const [play, setPlay] = useState(false);
   /**
    * The photographs' sequence is over and the niche rests on the last one, with no animation left
@@ -55,11 +57,14 @@ export function ChromeArchMotif({ photos = [] }: { photos?: NichePhoto[] }) {
   const [done, setDone] = useState(false);
   if (play && !near && !done) setDone(true);
   const hasPhotos = photos.length > 0;
+  const allSettled = settled === (1 << photos.length) - 1;
   return (
     <div
       ref={ref}
       aria-hidden="true"
       className={cn("chrome-ph-motif pointer-events-none absolute", hasPhotos && "chrome-ph-motif--photo")}
+      style={hasPhotos ? ({ "--chrome-n": photos.length } as CSSProperties) : undefined}
+      data-lead={settled & 1 ? "" : undefined}
       data-play={play || undefined}
       data-done={done || undefined}
       data-off={near ? undefined : ""}
@@ -94,7 +99,7 @@ export function ChromeArchMotif({ photos = [] }: { photos?: NichePhoto[] }) {
           className="h-full w-full"
           reveal="load"
           ready={ready}
-          loaded={!hasPhotos || loaded}
+          loaded={!hasPhotos || allSettled}
           delay={0.5}
           onReveal={hasPhotos ? () => setPlay(true) : undefined}
           outlineClassName="chrome-ph-niche__line chrome-ph-niche__line--inner"
@@ -102,7 +107,11 @@ export function ChromeArchMotif({ photos = [] }: { photos?: NichePhoto[] }) {
           overlay={hasPhotos ? <div className="chrome-ph-motif__veil absolute inset-0" /> : undefined}
         >
           {hasPhotos ? (
-            <div className="absolute inset-0">
+            // The photographs lie stacked, the first on top, all painted from the moment the arch
+            // opens (it waits for them all, within its own load timeout); each next one "rises" as
+            // the one above it is cleared from the foot up (chrome.css). Nothing new is painted
+            // later, so no photograph of the sequence lands as a late largest contentful paint.
+            <div className="absolute inset-0 isolate">
               {photos.map((photo, i) => (
                 <Fragment key={photo.url}>
                   <div
@@ -117,8 +126,8 @@ export function ChromeArchMotif({ photos = [] }: { photos?: NichePhoto[] }) {
                       sizes="(min-width: 90.5rem) 20.25rem, (min-width: 64rem) 22.5vw, (min-width: 40rem) 29vw, 1px"
                       loading="lazy"
                       className="chrome-ph-photo__img object-cover"
-                      onLoad={i === 0 ? () => setLoaded(true) : undefined}
-                      onError={i === 0 ? () => setLoaded(true) : undefined}
+                      onLoad={settle(i)}
+                      onError={settle(i)}
                     />
                   </div>
                   {/* Light on the rising edge of the next photograph. */}
