@@ -7,6 +7,7 @@ import { CollectionsMarquee } from "@/components/home/collections-marquee";
 import { CollectionsShowcase } from "@/components/home/collections-showcase";
 import { FeaturedScroll } from "@/components/home/featured-scroll";
 import { StoreIntro } from "@/components/home/store-intro";
+import { PageHydrated } from "@/components/site/page-hydrated";
 import { VisitStore } from "@/components/site/visit-store";
 import { getDictionary } from "@/i18n";
 import { isLocale, pick } from "@/i18n/config";
@@ -147,6 +148,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
         image={settings.storeImage}
       />
       <VisitStore locale={locale} t={t} settings={settings} index={6} />
+      <PageHydrated />
     </>
   );
 }

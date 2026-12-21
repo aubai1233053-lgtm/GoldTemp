@@ -1,4 +1,5 @@
 import { NotFoundText } from "@/components/site/not-found-text";
+import { PageHydrated } from "@/components/site/page-hydrated";
 
 export default function NotFound() {
   return (
@@ -7,6 +8,7 @@ export default function NotFound() {
       <div className="shell relative">
         <NotFoundText />
       </div>
+      <PageHydrated />
     </section>
   );
 }

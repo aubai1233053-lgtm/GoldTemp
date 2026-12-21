@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { SplitReveal } from "@/components/motion/split-reveal";
 import { ContactForm } from "@/components/site/contact-form";
 import { PageHeader } from "@/components/site/page-header";
+import { PageHydrated } from "@/components/site/page-hydrated";
 import { StoreActions, StoreDetails, StoreHours, StoreMap } from "@/components/site/visit-store";
 import { Reveal } from "@/components/ui/reveal";
 import { Eyebrow } from "@/components/ui/typography";
@@ -64,6 +65,7 @@ export default async function ContactPage({ params }: PageProps<"/[locale]/conta
           </Reveal>
         </div>
       </section>
+      <PageHydrated />
     </>
   );
 }

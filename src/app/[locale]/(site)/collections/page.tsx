@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CatalogBrowser } from "@/components/catalog/catalog-browser";
 import { PageHeader } from "@/components/site/page-header";
+import { PageHydrated } from "@/components/site/page-hydrated";
 import { getDictionary } from "@/i18n";
 import { isLocale } from "@/i18n/config";
 import { getCollections, getPieces } from "@/lib/data/catalog";
@@ -37,6 +38,7 @@ export default async function CollectionsPage({ params }: PageProps<"/[locale]/c
           collections={collections.map((c) => ({ id: c.id, slug: c.slug, nameAr: c.nameAr, nameEn: c.nameEn }))}
         />
       </section>
+      <PageHydrated />
     </>
   );
 }

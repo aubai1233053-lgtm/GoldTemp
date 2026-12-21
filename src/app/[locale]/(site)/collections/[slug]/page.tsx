@@ -8,6 +8,7 @@ import { EmptyNiche } from "@/components/catalog/empty-niche";
 import { PieceCard } from "@/components/catalog/piece-card";
 import { wallAttrs, wallGridAttrs, wallLead, wallSlots } from "@/components/catalog/wall";
 import { PageHeader } from "@/components/site/page-header";
+import { PageHydrated } from "@/components/site/page-hydrated";
 import { Eyebrow } from "@/components/ui/typography";
 import { getDictionary, plural } from "@/i18n";
 import { isLocale, pick } from "@/i18n/config";
@@ -275,6 +276,7 @@ async function CollectionContent({ params }: Pick<PageProps<"/[locale]/collectio
           </div>
         </section>
       )}
+      <PageHydrated />
     </>
   );
 }

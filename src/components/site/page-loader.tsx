@@ -1,17 +1,42 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BrandMark } from "@/components/brand/logo";
 import { MoltenGold } from "@/components/motion/molten-gold";
 import { cn } from "@/lib/utils";
 
-import { LOADER_EXIT_EVENT, LOADER_OPENING_ATTR } from "./loader-gate";
-import { LOADER_SEEN_ATTR as SEEN_ATTR, LOADER_SESSION_KEY as SESSION_KEY } from "./page-loader-boot";
+import { LOADER_EXIT_EVENT } from "./loader-gate";
+import { LOADER_OPENING_ATTR, LOADER_SEEN_ATTR as SEEN_ATTR, LOADER_SESSION_KEY as SESSION_KEY } from "./page-loader-boot";
+import { LOADER_CAP_MS, endWarmUp, pageReady } from "./page-ready";
 
-/** Shortest time the loader stays up, measured from the start of the page load (the vessel fills by then). */
+/** The loader has opened, or was never needed, in this document. */
+let seen = false;
+
+/**
+ * Whether this visit has had its loader. The attribute alone does not tell: a language switch mounts the
+ * other language's whole layout, and React strips <html> of its attributes when it does.
+ */
+function alreadySeen(): boolean {
+  if (seen || document.documentElement.hasAttribute(SEEN_ATTR)) return true;
+  try {
+    return sessionStorage.getItem(SESSION_KEY) === "1";
+  } catch {
+    return false; // private mode
+  }
+}
+
+/** Shortest time the loader stays up, measured from the start of the page load (its outline has drawn by then). */
 const MIN_MS = 1150;
-/** Longest the loader waits for the page after hydration before opening anyway. */
-const MAX_WAIT_MS = 2500;
+/**
+ * The gold's level, 0–1 of the vessel. Until hydration it rises to LEVEL_START by CSS alone
+ * (molten-loader-rise-half in motion-molten.css); from there it follows the real progress and fills the
+ * vessel when the page is ready.
+ */
+const LEVEL_START = 0.5;
+const LEVEL_WAITING = 0.92;
+/** How long the gold takes to a new level while loading, and to the brim at the end. */
+const RISE_MS = 700;
+const FILL_MS = 380;
 /** The screen opening through the arch. */
 const EXIT_MS = 820;
 /** Reduced motion: a plain fade. */
@@ -58,22 +83,36 @@ const smooth = (t: number) => {
  * First-visit session loader: a pointed-arch vessel draws its gold outline and fills with molten
  * gold behind the brand monogram, then the screen opens through an arch growing from the centre.
  *
+ * It opens once the page behind it is ready to use: interactive, its photographs loaded (also those
+ * further down), its molten gold drawn and the browser keeping up (page-ready.ts), or after
+ * LOADER_CAP_MS at the latest. The level of the gold shows how far that is.
+ *
  * It is part of the server-rendered HTML so it covers the page from the very first paint; the page
  * is never visible before it. Until hydration it is driven by CSS alone (outline, rising fill, CSS
  * gradient gold); the WebGL gold fades in once it hydrates. Returning visitors are marked by
  * PageLoaderBoot and the loader is hidden by CSS before anything is painted.
  */
 export function PageLoader() {
-  const [phase, setPhase] = useState<"show" | "exit" | "done">("show");
+  // `seen` is only ever set in the browser, after hydration: the server and the hydrating render agree.
+  const [phase, setPhase] = useState<"show" | "full" | "exit" | "done">(() => (seen ? "done" : "show"));
   const curtainRef = useRef<HTMLDivElement>(null);
   const vesselRef = useRef<HTMLDivElement>(null);
   const traceRef = useRef<SVGPathElement>(null);
+  const screenRef = useRef<HTMLDivElement>(null);
+  const fillRef = useRef<HTMLDivElement>(null);
+  const fillInnerRef = useRef<HTMLDivElement>(null);
+
+  // Before paint: put back what React stripped from <html> (alreadySeen), so the CSS keyed on it holds.
+  useLayoutEffect(() => {
+    if (alreadySeen()) document.documentElement.setAttribute(SEEN_ATTR, "");
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
     // Already seen this session: CSS has kept it hidden from the first paint; drop it from the page
     // (and its dormant MoltenGold) once hydrated.
-    if (root.hasAttribute(SEEN_ATTR)) {
+    if (alreadySeen()) {
+      seen = true;
       const id = requestAnimationFrame(() => setPhase("done"));
       return () => cancelAnimationFrame(id);
     }
@@ -83,6 +122,21 @@ export function PageLoader() {
     let raf = 0;
     const timers: number[] = [];
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    /** Raise the gold to `level` (never down). Compositor-only, like the CSS rise it takes over from. */
+    let level = LEVEL_START;
+    const raise = (to: number, ms: number) => {
+      const fill = fillRef.current;
+      const inner = fillInnerRef.current;
+      if (reduced || !fill || !inner || to <= level) return;
+      level = to;
+      const from = new DOMMatrixReadOnly(getComputedStyle(fill).transform).m42;
+      const goal = (1 - to) * fill.offsetHeight;
+      const timing: KeyframeAnimationOptions = { duration: ms, easing: "cubic-bezier(0.3, 0, 0.3, 1)", fill: "forwards" };
+      // The inner box moves the other way by the same distance: the gold stays put, only its surface travels.
+      fill.animate([{ transform: `translateY(${from}px)` }, { transform: `translateY(${goal}px)` }], timing);
+      inner.animate([{ transform: `translateY(${-from}px)` }, { transform: `translateY(${-goal}px)` }], timing);
+    };
 
     /** The arch hole: cut it into the curtain, trace it in gold, swell and dissolve the vessel. */
     const openArch = () => {
@@ -128,6 +182,13 @@ export function PageLoader() {
     const finish = () => {
       if (cancelled || finished) return;
       finished = true;
+      seen = true;
+      try {
+        sessionStorage.setItem(SESSION_KEY, "1");
+      } catch {
+        /* private mode — ignore */
+      }
+      endWarmUp();
       setPhase("exit");
       // Let first-screen choreography (hero, page headers) start while the arch opens.
       root.setAttribute(LOADER_OPENING_ATTR, "");
@@ -137,11 +198,6 @@ export function PageLoader() {
         window.setTimeout(
           () => {
             if (cancelled) return;
-            try {
-              sessionStorage.setItem(SESSION_KEY, "1");
-            } catch {
-              /* private mode — ignore */
-            }
             root.setAttribute(SEEN_ATTR, "");
             root.removeAttribute(LOADER_OPENING_ATTR);
             setPhase("done");
@@ -151,26 +207,41 @@ export function PageLoader() {
       );
     };
 
-    if (reduced) {
-      timers.push(window.setTimeout(finish, 280));
-    } else {
-      const pageLoaded =
-        document.readyState === "complete"
-          ? Promise.resolve()
-          : new Promise<void>((resolve) => window.addEventListener("load", () => resolve(), { once: true }));
-      const fontsReady = document.fonts.ready.catch(() => undefined);
+    /** Fill the vessel to the brim, then open. */
+    let filling = false;
+    const fillAndOpen = () => {
+      if (cancelled || filling) return;
+      filling = true;
+      setPhase("full");
+      raise(1, FILL_MS);
+      timers.push(window.setTimeout(finish, reduced ? 0 : FILL_MS));
+    };
 
-      void Promise.all([pageLoaded, fontsReady]).then(() => {
-        // performance.now() counts from the start of the navigation, when the loader first painted.
-        timers.push(window.setTimeout(finish, Math.max(MIN_MS - performance.now(), 0)));
-      });
-      timers.push(window.setTimeout(finish, MAX_WAIT_MS));
-    }
+    // The page would scroll unseen under the screen (Lenis leaves this element alone: data-lenis-prevent).
+    const screen = screenRef.current;
+    const holdScroll = (event: Event) => {
+      if (!finished && event.cancelable) event.preventDefault();
+    };
+    screen?.addEventListener("wheel", holdScroll, { passive: false });
+    screen?.addEventListener("touchmove", holdScroll, { passive: false });
+
+    void pageReady((done) => {
+      if (cancelled || filling) return;
+      const to = LEVEL_START + (LEVEL_WAITING - LEVEL_START) * done;
+      if (to - level >= 0.05) raise(to, RISE_MS);
+    }, () => cancelled || filling).then(() => {
+      if (cancelled) return;
+      // performance.now() counts from the start of the navigation, when the loader first painted.
+      timers.push(window.setTimeout(fillAndOpen, Math.max((reduced ? 0 : MIN_MS - FILL_MS) - performance.now(), 0)));
+    });
+    timers.push(window.setTimeout(fillAndOpen, Math.max(LOADER_CAP_MS - FILL_MS - performance.now(), 0)));
 
     return () => {
       cancelled = true;
       cancelAnimationFrame(raf);
       timers.forEach((id) => window.clearTimeout(id));
+      screen?.removeEventListener("wheel", holdScroll);
+      screen?.removeEventListener("touchmove", holdScroll);
     };
   }, []);
 
@@ -178,8 +249,10 @@ export function PageLoader() {
 
   return (
     <div
+      ref={screenRef}
       aria-hidden="true"
       data-page-loader
+      data-lenis-prevent
       data-phase={phase}
       className={cn("molten-loader fixed inset-0 z-[100]", phase === "exit" && "pointer-events-none")}
     >
@@ -201,15 +274,15 @@ export function PageLoader() {
               <BrandMark priority />
             </div>
             {/* The level rises (outer moves up) while its content stays put (inner moves down). */}
-            <div className="molten-loader__fill absolute overflow-hidden">
-              <div className="molten-loader__fill-inner absolute">
+            <div ref={fillRef} className="molten-loader__fill absolute overflow-hidden">
+              <div ref={fillInnerRef} className="molten-loader__fill-inner absolute">
                 <MoltenGold
                   tone="bright"
                   interactive={false}
                   speed={2.2}
                   intensity={0.7}
                   scale={1.35}
-                  paused={phase !== "show"}
+                  paused={phase === "exit"}
                 />
                 {/* The monogram, cut into the gold as plum once the level passes it. */}
                 <div className="molten-loader__mark molten-loader__mark--cut absolute" />

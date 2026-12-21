@@ -7,6 +7,7 @@ import { Magnetic } from "@/components/motion/magnetic";
 import { ScrollFill } from "@/components/motion/scroll-fill";
 import { SplitReveal } from "@/components/motion/split-reveal";
 import { PageHeader } from "@/components/site/page-header";
+import { PageHydrated } from "@/components/site/page-hydrated";
 import { Eyebrow, Prose } from "@/components/ui/typography";
 import { getDictionary } from "@/i18n";
 import { isLocale, pick } from "@/i18n/config";
@@ -186,6 +187,7 @@ export default async function AboutPage({ params }: PageProps<"/[locale]/about">
           </div>
         </div>
       </section>
+      <PageHydrated />
     </>
   );
 }

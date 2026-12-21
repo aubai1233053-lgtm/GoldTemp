@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, type RefObject } from "react";
+import { isLoaderGone } from "@/components/site/loader-gate";
+import { WARM_UP_EVENT } from "@/components/site/page-ready";
 import { cn } from "@/lib/utils";
 
 export type MoltenGoldProps = {
@@ -228,6 +230,13 @@ const FLOW_RATE = 0.26;
 const MAX_DPR = 1.5;
 const RENDER_SCALE = 0.6;
 const MIN_RENDER_SCALE = 0.36;
+/** What one frame of a large canvas may cost the GPU (ms), so the page above it keeps 60 frames a second. */
+const FRAME_BUDGET_MS = 7;
+/**
+ * The render scale this GPU was timed to keep up with (calibrate), shared by every canvas of the visit.
+ * adaptQuality leaves it alone: long frames can also be a busy page or a phone saving power.
+ */
+let affordableScale = RENDER_SCALE;
 /** Small canvases (the loader vessel, a text fill) can afford full resolution: target this many pixels. */
 const SMALL_CANVAS_PIXELS = 360_000;
 /** Hard cap on drawing-buffer pixels for very large canvases. */
@@ -295,7 +304,7 @@ function createEngine(canvas: HTMLCanvasElement, settings: RefObject<Settings>):
   let lastNow = 0;
 
   let time = SEED_TIME;
-  let renderScale = RENDER_SCALE;
+  let renderScale = affordableScale;
   let sizeDirty = true;
   let frameCount = 0;
   let avgFrameMs = 16;
@@ -315,6 +324,7 @@ function createEngine(canvas: HTMLCanvasElement, settings: RefObject<Settings>):
   const fireReady = () => {
     if (readyFired) return;
     readyFired = true;
+    canvas.parentElement?.setAttribute("data-molten-ready", ""); // the intro loader waits for it (page-ready.ts)
     settings.current.onReady?.();
   };
 
@@ -386,6 +396,7 @@ function createEngine(canvas: HTMLCanvasElement, settings: RefObject<Settings>):
     for (const name of UNIFORMS) uniforms[name] = gl.getUniformLocation(program, name);
     compiled = true;
     sizeDirty = true;
+    calibrate();
     sync(true);
   };
 
@@ -427,7 +438,8 @@ function createEngine(canvas: HTMLCanvasElement, settings: RefObject<Settings>):
     const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
     const area = Math.max(cssW * cssH * dpr * dpr, 1);
     // Big canvases render below CSS resolution; small ones climb back toward full resolution.
-    const scale = clamp(Math.sqrt(SMALL_CANVAS_PIXELS / area), renderScale, 1);
+    // On a GPU timed as slow (affordableScale lowered) the small ones give up the same share.
+    const scale = clamp(Math.sqrt(SMALL_CANVAS_PIXELS / area) * (affordableScale / RENDER_SCALE), renderScale, 1);
     let ratio = dpr * scale;
     if (cssW * cssH * ratio * ratio > MAX_PIXELS) ratio = Math.sqrt(MAX_PIXELS / (cssW * cssH));
     const w = Math.max(1, Math.round(cssW * ratio));
@@ -494,6 +506,31 @@ function createEngine(canvas: HTMLCanvasElement, settings: RefObject<Settings>):
       canvas.setAttribute("data-ready", "");
       fireReady();
     }
+  };
+
+  /**
+   * Under the intro loader, time a few real frames (reading a pixel back waits for the GPU) and start at
+   * the scale this GPU can afford. Without it a slow GPU ran the first seconds of the visit at a few
+   * frames a second while adaptQuality stepped down. Only while covered: the wait would show.
+   */
+  const calibrate = () => {
+    if (!gl || reducedMotion.matches || isLoaderGone() || canvas.closest("[data-page-loader]")) return;
+    applySize();
+    if (canvas.width * canvas.height < SMALL_CANVAS_PIXELS / 2) return;
+    const pixel = new Uint8Array(4);
+    let cost = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < 4; i++) {
+      const before = performance.now();
+      draw();
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      // The first frame also pays for the driver's own set-up.
+      if (i > 0) cost = Math.min(cost, performance.now() - before);
+      if (cost > FRAME_BUDGET_MS * 6 && i > 0) break;
+    }
+    if (cost <= FRAME_BUDGET_MS) return;
+    renderScale = Math.max(MIN_RENDER_SCALE, renderScale * Math.sqrt(FRAME_BUDGET_MS / cost));
+    affordableScale = Math.min(affordableScale, renderScale);
+    sizeDirty = true;
   };
 
   /** Drop the render scale when frames run long (weak GPU), down to a floor. */
@@ -600,6 +637,12 @@ function createEngine(canvas: HTMLCanvasElement, settings: RefObject<Settings>):
     { rootMargin: "160px" },
   );
 
+  // On a first visit the intro loader has every canvas start (and draw its first frame) under it.
+  const onWarmUp = () => {
+    if (canvas.clientWidth > 0) start();
+  };
+  window.addEventListener(WARM_UP_EVENT, onWarmUp);
+
   resizeObserver.observe(canvas);
   intersectionObserver.observe(canvas);
   window.addEventListener("pointermove", onPointerMove, { passive: true });
@@ -618,6 +661,7 @@ function createEngine(canvas: HTMLCanvasElement, settings: RefObject<Settings>):
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
       window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener(WARM_UP_EVENT, onWarmUp);
       document.removeEventListener("visibilitychange", onVisibility);
       reducedMotion.removeEventListener("change", onMotionPreference);
       canvas.removeEventListener("webglcontextlost", onContextLost);
@@ -673,6 +717,7 @@ export function MoltenGold({
     return () => {
       engineRef.current = null;
       engine.dispose();
+      root.removeAttribute("data-molten-ready");
     };
   }, []);
 

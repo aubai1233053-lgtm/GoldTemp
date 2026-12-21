@@ -153,7 +153,16 @@ Each section has one signature moment; nothing else in it competes.
 
 - **Intro loader** (`page-loader.tsx`, first visit per session): a pointed-arch vessel draws its outline and fills with
   molten gold behind the monogram, then the screen opens through an arch growing from the centre. Server-rendered, so
-  nothing shows before it. `PageLoaderBoot` (an inline script, server HTML only) marks returning visitors with
+  nothing shows before it. **It opens only when the page is ready to use** (`page-ready.ts`): the page's own content
+  hydrated (every page ends in `<PageHydrated />`, inside its Suspense boundary where it has one; a new page needs it
+  too), every photograph the page shows loaded (the lazy ones below are fetched under the loader, up to 60), its molten
+  gold drawn, fonts in, the whole page drawn once unseen, and frames coming evenly again; at the latest after 12 s
+  (`LOADER_CAP_MS`), and 14 s if the scripts never run (`LOADER_FAILSAFE_MS`). That unseen pass (`warmUp`) scrolls from
+  top to bottom and back under the loader so photographs are decoded and the graphics card's programs built before the
+  visitor's own first scroll; meanwhile `<html data-loader-warming>` shows what waits for its entrance (and holds
+  mid-movement effects such as the arch's gleam in view: motion-molten.css lists them, a new one belongs there) and no
+  `IntersectionObserver` reports, so every entrance still plays later. The gold's level follows the progress and reaches
+  the brim just before it opens. `PageLoaderBoot` (an inline script, server HTML only) marks returning visitors with
   `data-loader-seen` before paint; the loader is then hidden by CSS and removed after hydration. It frees its WebGL
   context once open.
 - **Header** (`header.tsx`): a frosted compact bar once the page moves (over the always-dark hero it keeps pearl text in
@@ -224,7 +233,7 @@ components ("use client") that server components can render with serialisable pr
 | `ArchFrame`, `ArchImage` (`arch.tsx`) | Pointed four-centred arch (rise 0.56 × width, aspect-locked to the width; frames wider than ~1.8:1 become domes, so prefer portrait ratios) or `shape="round"`. `ArchFrame`: `children` (required), `className` (size it), `outline` (true), `reveal` `"view"`/`"load"`/`"none"` (the outline draws from both corners to the apex while the photo unveils upward and settles from 1.14 zoom), `delay`, `parallax` (e.g. 0.08), `shape`, `gap` px (outline outside the photo, a mihrab niche), `outlineClassName` (stroke is `currentColor`), `overlay`, `mediaClassName`, `windowClassName`, `ratio`, `gild` (hot tip on the line, true), `amount` (0.15), **`ready`** (a real hold: while false the arch stays closed, e.g. `ready={useLoaderGate()}`), **`loaded`** (media loaded: a soft wait of at most 1.2 s once in view and ready — use this, never `ready`, for an image's onLoad), `onReveal`, `style`, `id`, `ref`. `ArchImage` = `ArchFrame` + `next/image` (sets `loaded` itself): `src`, `alt`, `sizes` (required), `quality`, `preload`/`priority`, `loading`, `fetchPriority`, `imgClassName`, `children` (above the photo, does not move). CSS hooks: `.arch-mask` / `.arch-mask-round` (on any element), `.arch-frame`, `.arch-window` (`--arch-fill` placeholder), `.arch-layer` (do not style its transform), `.arch-media` (hover zooms go here), `.arch-outline-svg` (`--arch-stroke`), `.arch-hover-zoom` (opt-in slow zoom + brighter line on hover/focus, also inside `.group`). A CSS failsafe opens arches after 5 s if scripts never hydrate. |
 | `archPath`, `archSpring`, `archMaskPath` (`arch.tsx`) | `archPath(flatten 0–1, spring, shape)`: objectBoundingBox SVG path (0 = arch, 1 = rectangle; same commands for every value, so it interpolates). `archSpring(width, height, shape)`: the matching `spring` for a box. `archMaskPath(shape)`: the 100 × 1000 mask path behind `.arch-mask` (reuse it for custom masks, as the hero and colonnade do). |
 | `Reveal`, `ImageReveal` (`components/ui/reveal.tsx`) | `Reveal({ children, delay, y = 24, as, className, …html attributes })` fades and rises on view. `ImageReveal({ children, className, delay, from: "bottom" \| "start" })` clip-path unveil (`start` mirrors in Arabic). Both usable from server components; CSS failsafe if hydration never happens. |
-| Loader gate (`components/site/loader-gate.ts`) | `useLoaderGate(fallbackMs = 3200)`: false while the intro loader covers the page, true as soon as it starts opening (immediately for returning visitors and client navigations; the timer guarantees it). Also `LOADER_EXIT_EVENT` (`"khafaji:loader-exit"` on `window`), `LOADER_OPENING_ATTR` (`data-loader-opening` on `<html>` while it opens), `isLoaderGone()`. Returning visitors: `data-loader-seen` on `<html>` (session key `khafaji-loader-seen`). CSS-only entrances key on those attributes. |
+| Loader gate (`components/site/loader-gate.ts`) | `useLoaderGate()`: false while the intro loader covers the page, true as soon as it starts opening (immediately for returning visitors and client navigations; a timer after the loader's failsafe guarantees it). Also `LOADER_EXIT_EVENT` (`"khafaji:loader-exit"` on `window`), `LOADER_OPENING_ATTR` (`data-loader-opening` on `<html>` while it opens), `isLoaderGone()`. Returning visitors: `data-loader-seen` on `<html>` (session key `khafaji-loader-seen`). CSS-only entrances key on those attributes. |
 
 Typography helpers live in `src/components/ui/typography.tsx` (`Emphasis`, `Eyebrow`, `Prose`, `SectionHeading`); global
 classes in `globals.css`: `.shell`, `.display`, `.eyebrow`, `.btn` + `.btn-gold` / `.btn-outline` / `.btn-ghost`,
@@ -265,7 +274,12 @@ classes in `globals.css`: `.shell`, `.display`, `.eyebrow`, `.btn` + `.btn-gold`
   `useScroll({ target })` — Motion caches every tracked element for good.
 - A section holding sticky children or view timelines uses `overflow: clip`, never `overflow: hidden` (which makes it
   the scroll container and freezes them).
-- **No new WebGL.** `MoltenGold` stays on the four Pour surfaces; page headers, niches and arches are CSS/SVG.
+- **No new WebGL.** `MoltenGold` stays on the four Pour surfaces; page headers, niches and arches are CSS/SVG. Under the
+  loader the hero's field draws one frame, times the GPU and settles on a render scale it can afford (`calibrate`); it
+  only starts to flow once uncovered.
+- **Nothing heavy is left for the opening.** Work a first visit needs belongs under the loader (`page-ready.ts`), not in
+  the first seconds after it. Rules keyed on the loader attributes must keep a class on their subject and must not make
+  Chrome restyle the whole document when the attribute changes.
 - Images: `next/image` with real `sizes`; only a page's first-screen photo preloads (hero, piece main photo, page-header
   photo); the logo goes through the optimizer at its shown size, lazily.
 - Fonts: Bodoni regular, Urbanist, Ruqaa 400 and Readex's Arabic subset preload (four files); Bodoni italic loads on
