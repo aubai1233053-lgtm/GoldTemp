@@ -6,6 +6,7 @@ import { GemMark } from "@/components/brand/logo";
 import { Magnetic } from "@/components/motion/magnetic";
 import { useI18n } from "@/components/providers";
 import { Doorway } from "@/components/site/not-found-text";
+import { PageHydrated } from "@/components/site/page-hydrated";
 
 export default function SiteError({ error, retry }: { error: unknown; retry: () => void }) {
   const { locale, t } = useI18n();
@@ -36,6 +37,7 @@ export default function SiteError({ error, retry }: { error: unknown; retry: () 
           </Magnetic>
         </div>
       </div>
+      <PageHydrated />
     </section>
   );
 }

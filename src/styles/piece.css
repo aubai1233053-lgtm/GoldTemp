@@ -170,13 +170,25 @@
     }
   }
 
-  /* Held on the first frame while the intro loader covers the page. */
+  /* Held on the first frame while the intro loader covers the page. The niche's parts are named (the
+     list above, :where() so they weigh what a * would): a bare * or ::after here makes the browser
+     restyle every element of every page at the moment the loader opens, and again when it is gone. */
   html:not([data-loader-seen]):not([data-loader-opening]) .pf {
     & [data-pf],
     & .piece-title.split-reveal .sr-word,
     & .piece-rule::after,
-    & .piece-gallery *,
-    & .piece-gallery ::after {
+    & .piece-gallery
+      :where(
+        .piece-halo,
+        .arch-outline,
+        .arch-window,
+        .piece-photo,
+        .piece-gleam,
+        .piece-thumbs > li,
+        .piece-controls,
+        .piece-caption
+      ),
+    & .piece-gallery :where(.piece-stage)::after {
       animation-play-state: paused;
     }
   }

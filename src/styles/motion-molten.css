@@ -33,13 +33,14 @@
    transforms and opacity so it keeps moving while the main thread is busy hydrating:
      0.05–0.80s  the vessel's gold outline draws upward from the base, a hot band at its edge
      0.10–1.00s  the monogram settles in
-     0.35–1.20s  molten gold rises; the monogram turns to plum as the level passes it
-     0.85–1.55s  a sheen crosses the gold
-   then page-loader.tsx opens the screen through an arch growing from the vessel (clip-path).
+     0.35–1.95s  molten gold rises half way; the monogram turns to plum as the level passes it
+   then, hydrated, page-loader.tsx raises the level with the real progress of the page. When everything
+   is ready the gold reaches the brim, a sheen crosses it (data-phase="full") and the screen opens
+   through an arch growing from the vessel (clip-path).
    --------------------------------------------------------------------------------------------- */
 .molten-loader {
   --loader-draw: 0.75s var(--ease-pour) 0.05s;
-  --loader-rise: 0.85s cubic-bezier(0.45, 0.05, 0.25, 1) 0.35s;
+  --loader-rise: 1.6s cubic-bezier(0.35, 0.1, 0.25, 1) 0.35s;
   --loader-wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 6' preserveAspectRatio='none'%3E%3Cpath d='M0 3Q10 -0.6 20 3T40 3V6H0Z'/%3E%3C/svg%3E");
 }
 
@@ -102,20 +103,21 @@
   mask: url("/brand/logo-mask-320.webp") center / contain no-repeat;
 }
 
-/* The rising level. The outer box moves up with a wavy top edge; the inner box moves down by the
+/* (The gradient overlaps the wave by 1px, or a dark seam shows between the two masks.)
+   The rising level. The outer box moves up with a wavy top edge; the inner box moves down by the
    same distance, so the gold stays put and only its surface travels. The outer box reaches 6%
    above the vessel, so at rest its wave sits above the apex. */
 .molten-loader__fill {
   inset: -6% 0 0;
   -webkit-mask:
     var(--loader-wave) 0 0 / 2.5rem 0.4rem repeat-x,
-    linear-gradient(#000 0 0) 0 0.4rem / 100% 100% no-repeat;
+    linear-gradient(#000 0 0) 0 calc(0.4rem - 1px) / 100% 100% no-repeat;
   mask:
     var(--loader-wave) 0 0 / 2.5rem 0.4rem repeat-x,
-    linear-gradient(#000 0 0) 0 0.4rem / 100% 100% no-repeat;
+    linear-gradient(#000 0 0) 0 calc(0.4rem - 1px) / 100% 100% no-repeat;
   animation:
-    molten-loader-rise var(--loader-rise) both,
-    molten-loader-wave 1.3s linear 2;
+    molten-loader-rise-half var(--loader-rise) both,
+    molten-loader-wave 1.3s linear infinite;
 }
 
 .molten-loader__fill-inner {
@@ -130,13 +132,20 @@
 .molten-loader__meniscus {
   height: 0.9rem;
   background: linear-gradient(to bottom, rgb(255 246 220 / 0.95), rgb(242 213 151 / 0.4) 35%, rgb(242 213 151 / 0));
-  animation: molten-loader-fade-late 1.2s linear 0.35s both;
+  transition: opacity 0.35s linear;
+}
+
+.molten-loader:is([data-phase="full"], [data-phase="exit"]) .molten-loader__meniscus {
+  opacity: 0;
 }
 
 .molten-loader__sweep {
   background: linear-gradient(105deg, transparent 30%, rgb(255 246 220 / 0.5) 47%, rgb(255 246 220 / 0) 62%);
   transform: translateX(-110%);
-  animation: molten-loader-sweep 0.7s var(--ease-pour) 0.85s both;
+}
+
+.molten-loader:is([data-phase="full"], [data-phase="exit"]) .molten-loader__sweep {
+  animation: molten-loader-sweep 0.6s var(--ease-pour) both;
 }
 
 [dir="rtl"] .molten-loader__sweep {
@@ -192,6 +201,16 @@
   }
 }
 
+/* The gold's level before hydration: LEVEL_START in page-loader.tsx, and its counter-move below. */
+@keyframes molten-loader-rise-half {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(50%);
+  }
+}
+
 @keyframes molten-loader-hold {
   from {
     transform: translateY(-100%);
@@ -206,7 +225,7 @@
     transform: translateY(-106%);
   }
   to {
-    transform: none;
+    transform: translateY(-53%);
   }
 }
 
@@ -242,22 +261,12 @@
 
 @keyframes molten-loader-wave {
   from {
-    -webkit-mask-position: 0 0, 0 0.4rem;
-    mask-position: 0 0, 0 0.4rem;
+    -webkit-mask-position: 0 0, 0 calc(0.4rem - 1px);
+    mask-position: 0 0, 0 calc(0.4rem - 1px);
   }
   to {
-    -webkit-mask-position: 2.5rem 0, 0 0.4rem;
-    mask-position: 2.5rem 0, 0 0.4rem;
-  }
-}
-
-@keyframes molten-loader-fade-late {
-  0%,
-  65% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
+    -webkit-mask-position: 2.5rem 0, 0 calc(0.4rem - 1px);
+    mask-position: 2.5rem 0, 0 calc(0.4rem - 1px);
   }
 }
 
@@ -268,6 +277,29 @@
   to {
     transform: translateX(110%);
   }
+}
+
+/* While the page is drawn once under the loader (warmUp in page-ready.ts): what waits for its entrance
+   is shown, or there would be nothing to draw; the screen is a hair short of opaque, or the browser
+   would skip everything behind it (0.3% of the page cannot be seen); the scrollbar does not move; the
+   map stays lazy. Then ("ending") everything goes back to waiting without playing a transition. */
+html[data-loader-warming] {
+  scrollbar-color: transparent transparent;
+}
+html[data-loader-warming] .molten-loader__curtain {
+  opacity: 0.997;
+}
+html[data-loader-warming] iframe {
+  display: none;
+}
+html[data-loader-warming] [data-reveal] {
+  transition: none !important;
+}
+html[data-loader-warming=""] [data-reveal] {
+  opacity: 1 !important;
+  transform: none !important;
+  clip-path: none !important;
+  filter: none !important;
 }
 
 /* Reduced motion: the finished composition at once (outline drawn, vessel full, still gold), then a

@@ -219,12 +219,13 @@ export function Hero({ title, description, image, imageAlt, exploreHref, whatsap
       <div ref={stageRef} className="hero-stage">
         <motion.div aria-hidden="true" className="hero-field-dim" style={motionOK ? { opacity: fieldOpacity } : undefined}>
           <div className="hero-field" data-reveal="">
-            <MoltenGold tone="dark" intensity={0.72} speed={0.85} paused={menuOpen} />
+            {/* Under the intro loader: one frame (which the loader waits for), then it flows once uncovered. */}
+            <MoltenGold tone="dark" intensity={0.72} speed={0.85} paused={menuOpen || !gate} />
           </div>
           <div className="hero-veil" />
         </motion.div>
 
-        <HeroArch image={image} alt={imageAlt} progress={scrollYProgress} live={motionOK} paused={menuOpen} />
+        <HeroArch image={image} alt={imageAlt} progress={scrollYProgress} live={motionOK} paused={menuOpen || !gate} />
 
         <div ref={copyRef} className="hero-copy">
           <motion.div

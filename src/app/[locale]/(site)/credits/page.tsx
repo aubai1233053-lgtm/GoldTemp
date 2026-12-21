@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/site/page-header";
+import { PageHydrated } from "@/components/site/page-hydrated";
 import { Reveal } from "@/components/ui/reveal";
 import { getDictionary } from "@/i18n";
 import { isLocale } from "@/i18n/config";
@@ -85,6 +86,7 @@ export default async function CreditsPage({ params }: PageProps<"/[locale]/credi
           </Reveal>
         </section>
       )}
+      <PageHydrated />
     </>
   );
 }

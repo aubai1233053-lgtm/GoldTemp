@@ -8,6 +8,7 @@ import { PieceCard } from "@/components/catalog/piece-card";
 import { SplitReveal } from "@/components/motion/split-reveal";
 import { InquireCta } from "@/components/piece/inquire-cta";
 import { PieceGallery } from "@/components/piece/piece-gallery";
+import { PageHydrated } from "@/components/site/page-hydrated";
 import { Eyebrow, Prose } from "@/components/ui/typography";
 import { format, getDictionary } from "@/i18n";
 import { isLocale, pick, type Locale } from "@/i18n/config";
@@ -312,6 +313,7 @@ async function PieceContent({ params }: Pick<PageProps<"/[locale]/jewelry/[slug]
           </div>
         </section>
       )}
+      <PageHydrated />
     </>
   );
 }

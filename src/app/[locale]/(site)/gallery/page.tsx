@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { GemMark } from "@/components/brand/logo";
 import { GalleryWall } from "@/components/gallery/gallery-wall";
 import { PageHeader } from "@/components/site/page-header";
+import { PageHydrated } from "@/components/site/page-hydrated";
 import { getDictionary, plural } from "@/i18n";
 import { isLocale } from "@/i18n/config";
 import { getPieces } from "@/lib/data/catalog";
@@ -41,6 +42,7 @@ export default async function GalleryPage({ params }: PageProps<"/[locale]/galle
           </div>
         )}
       </section>
+      <PageHydrated />
     </>
   );
 }

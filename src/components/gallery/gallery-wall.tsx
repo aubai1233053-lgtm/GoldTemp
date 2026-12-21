@@ -6,8 +6,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProper
 import { ArrowRight } from "lucide-react";
 import { ArchImage } from "@/components/motion/arch";
 import { SplitReveal } from "@/components/motion/split-reveal";
-import { useEntranceKey } from "@/components/piece/piece-motion";
 import { useI18n } from "@/components/providers";
+import { useLoaderGate } from "@/components/site/loader-gate";
 import { Eyebrow } from "@/components/ui/typography";
 import { Lightbox, type LightboxItem } from "./lightbox";
 
@@ -212,7 +212,7 @@ const WallItem = memo(function WallItem({
   column,
   first,
   label,
-  entrance,
+  ready,
   onOpen,
 }: {
   entry: Entry;
@@ -220,8 +220,8 @@ const WallItem = memo(function WallItem({
   /** Top of its column in the first band: on the first screen, so it loads at once (largest paint). */
   first: boolean;
   label: string;
-  /** Remounts the arch once the intro loader opens, so the first rows unveil in front of the visitor. */
-  entrance: string;
+  /** False while the intro loader covers the page: the first rows unveil in front of the visitor. */
+  ready: boolean;
   onOpen: (index: number) => void;
 }) {
   const { item, index, ratio } = entry;
@@ -235,7 +235,6 @@ const WallItem = memo(function WallItem({
         data-cursor="view"
       >
         <ArchImage
-          key={entrance}
           src={item.src}
           alt={item.alt}
           ratio={ratio}
@@ -246,6 +245,7 @@ const WallItem = memo(function WallItem({
           fetchPriority={first && column % 2 === 0 ? "high" : undefined}
           gap={7}
           reveal="view"
+          ready={ready}
           amount={0.12}
           // The plain draw and unveil: the molten tip and gleam are kept for the feature niches, where
           // they read; on a wall of small arches they are a repaint per arch per frame few would see.
@@ -349,7 +349,7 @@ export function GalleryWall({ items }: { items: LightboxItem[] }) {
   const segments = useMemo(() => plan(items), [items]);
   const open = useCallback((i: number) => setIndex(i), []);
   const reduce = useReducedMotionConfig();
-  const entrance = useEntranceKey();
+  const ready = useLoaderGate();
 
   useEffect(() => {
     const wall = wallRef.current;
@@ -470,7 +470,7 @@ export function GalleryWall({ items }: { items: LightboxItem[] }) {
                             column={c}
                             first={isFirst && row === 0}
                             label={label}
-                            entrance={entrance}
+                            ready={ready}
                             onOpen={open}
                           />
                         ))}
