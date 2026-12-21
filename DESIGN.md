@@ -159,7 +159,8 @@ Each section has one signature moment; nothing else in it competes.
   gold drawn, fonts in, the whole page drawn once unseen, and frames coming evenly again; at the latest after 12 s
   (`LOADER_CAP_MS`), and 14 s if the scripts never run (`LOADER_FAILSAFE_MS`). That unseen pass (`warmUp`) scrolls from
   top to bottom and back under the loader so photographs are decoded and the graphics card's programs built before the
-  visitor's own first scroll; meanwhile `<html data-loader-warming>` shows what waits for its entrance and no
+  visitor's own first scroll; meanwhile `<html data-loader-warming>` shows what waits for its entrance (and holds
+  mid-movement effects such as the arch's gleam in view: motion-molten.css lists them, a new one belongs there) and no
   `IntersectionObserver` reports, so every entrance still plays later. The gold's level follows the progress and reaches
   the brim just before it opens. `PageLoaderBoot` (an inline script, server HTML only) marks returning visitors with
   `data-loader-seen` before paint; the loader is then hidden by CSS and removed after hydration. It frees its WebGL

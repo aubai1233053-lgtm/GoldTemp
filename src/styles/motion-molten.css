@@ -301,6 +301,22 @@ html[data-loader-warming=""] [data-reveal] {
   clip-path: none !important;
   filter: none !important;
 }
+/* Effects that only draw in the middle of a movement, held there: the graphics card builds a program for
+   each gradient the first time it draws it (50–125 ms), and that is what a first scroll stuttered on.
+   The light on an opening arch; the ground of the map's niche, on a layer of its own as it is once the
+   map lies over it; the bright surface of the gold rising in the footer's wordmark. */
+html[data-loader-warming=""] .arch-gleam {
+  opacity: 0.5 !important;
+  transform: translateY(40.5px) !important;
+}
+html[data-loader-warming] .store-map-ground {
+  will-change: transform !important;
+  transform: scale(1.013) !important;
+}
+html[data-loader-warming=""] .chrome-wordmark__level {
+  opacity: 0.85 !important;
+  transform: translateY(50%) !important;
+}
 
 /* Reduced motion: the finished composition at once (outline drawn, vessel full, still gold), then a
    short fade instead of the arch opening. */

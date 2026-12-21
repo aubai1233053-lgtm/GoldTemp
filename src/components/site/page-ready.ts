@@ -2,7 +2,7 @@
  * What the intro loader waits for: the page behind it being ready to be used, not just downloaded.
  * Everything here runs in the browser, on the first visit of a session only.
  */
-import { LOADER_WARMING_ATTR } from "./page-loader-boot";
+import { LOADER_QUIET_EVENT, LOADER_WARMING_ATTR } from "./page-loader-boot";
 
 /** The loader opens by this time whatever happens, measured from the start of the page load. */
 export const LOADER_CAP_MS = 12_000;
@@ -14,6 +14,8 @@ const WARM_STEP = 0.6;
 const WARM_MAX_MS = 2_500;
 /** The longest one step waits for its photographs to decode. */
 const WARM_DECODE_MS = 120;
+/** The longest the molten gold is waited for: one that cannot start must not cost the visit its warm-up. */
+const MOLTEN_MAX_MS = 4_000;
 /** The browser is keeping up: this many frames in a row no longer than CALM_FRAME_MS… */
 const CALM_FRAMES = 6;
 const CALM_FRAME_MS = 40;
@@ -91,11 +93,12 @@ function loadImages(onProgress: (done: number) => void): Promise<unknown> {
 /** The page's molten gold has compiled its shader and drawn (or fallen back to its gradient). */
 function moltenDrawn(): Promise<void> {
   return new Promise((resolve) => {
+    const start = performance.now();
     const check = () => {
       const waiting = [...document.querySelectorAll("[data-molten]:not([data-molten-ready])")].some(
         (el) => !insideLoader(el) && el.getClientRects().length > 0,
       );
-      if (waiting) requestAnimationFrame(check);
+      if (waiting && performance.now() - start < MOLTEN_MAX_MS) requestAnimationFrame(check);
       else resolve();
     };
     check();
@@ -105,27 +108,65 @@ function moltenDrawn(): Promise<void> {
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** Two frames and what they report to observers. */
+const settled = async () => {
+  await nextFrame();
+  await nextFrame();
+  await pause(0);
+};
+
+let endPass: () => void = () => {};
+
+/** Ends the unseen pass at once, wherever it is: the loader is about to uncover the page. */
+export function endWarmUp() {
+  endPass();
+}
+
 /**
  * Scrolls through the page once, unseen, so that the browser decodes each photograph, draws each
  * section and builds the graphics card's programs for its effects now. Done on the visitor's first
  * scroll instead, each of those dropped frames (about ten stutters of 50–120 ms on a fast desktop).
  *
- * While <html> carries LOADER_WARMING_ATTR: content that waits for its entrance is shown and the
- * loader's screen stops hiding the page from the browser's own culling (motion-molten.css), and no
- * IntersectionObserver reports anything (page-loader-boot.tsx).
+ * While <html> carries LOADER_WARMING_ATTR, content that waits for its entrance is shown and the
+ * loader's screen stops hiding the page from the browser's own culling (motion-molten.css). From
+ * before that until the page has settled again, no IntersectionObserver reports (page-loader-boot.tsx).
  */
 async function warmUp(isOver: () => boolean): Promise<void> {
   const root = document.documentElement;
+  const go = (top: number) => window.scrollTo({ top, behavior: "instant" });
+  const quiet = (on: boolean) => {
+    window.dispatchEvent(new CustomEvent(LOADER_QUIET_EVENT, { detail: on }));
+  };
+  // The observers' first reports go through before they fall quiet.
+  await settled();
+  // A tab nobody looks at has no frames to draw.
+  if (isOver() || document.hidden) return;
+
   const start = performance.now();
   const from = window.scrollY;
   const step = Math.max(200, window.innerHeight * WARM_STEP);
   const end = root.scrollHeight - window.innerHeight;
   const decoded = new Set<HTMLImageElement>();
-  const go = (top: number) => window.scrollTo({ top, behavior: "instant" });
+  let ended = false;
+  let listening = Promise.resolve();
 
+  endPass = () => {
+    if (ended) return;
+    ended = true;
+    document.removeEventListener("visibilitychange", endPass);
+    go(from);
+    // Hide what still waits for its entrance, without playing a transition.
+    root.setAttribute(LOADER_WARMING_ATTR, "ending");
+    void document.body.offsetWidth;
+    root.removeAttribute(LOADER_WARMING_ATTR);
+    listening = settled().then(() => quiet(false));
+  };
+  document.addEventListener("visibilitychange", endPass);
+
+  quiet(true);
   root.setAttribute(LOADER_WARMING_ATTR, "");
   try {
-    for (let top = 0; !isOver() && performance.now() - start < WARM_MAX_MS; top = Math.min(top + step, end)) {
+    for (let top = 0; !ended && !isOver() && performance.now() - start < WARM_MAX_MS; top = Math.min(top + step, end)) {
       go(top);
       const fresh = [...document.images].filter((img) => !decoded.has(img) && img.complete && !insideLoader(img) && onFirstScreen(img));
       fresh.forEach((img) => decoded.add(img));
@@ -135,16 +176,9 @@ async function warmUp(isOver: () => boolean): Promise<void> {
       if (top >= end) break;
     }
   } finally {
-    go(from);
-    // Let the observers' last (unheard) reports pass, then hide what still waits, without a transition.
-    await nextFrame();
-    await nextFrame();
-    await pause(0);
-    await nextFrame();
-    root.setAttribute(LOADER_WARMING_ATTR, "ending");
-    void document.body.offsetWidth;
-    root.removeAttribute(LOADER_WARMING_ATTR);
+    endPass();
   }
+  await listening;
 }
 
 /** The work all of this set off is over: frames come evenly again and the network has gone quiet. */
@@ -184,8 +218,8 @@ export async function pageReady(onProgress: (done: number) => void, isOver: () =
   window.dispatchEvent(new Event(WARM_UP_EVENT));
   await Promise.all([loadImages((done) => onProgress(0.1 + 0.6 * done)), moltenDrawn(), windowLoaded(), fontsLoaded()]);
   onProgress(0.7);
-  // A page opened at an anchor, or in a tab nobody looks at (no frames there), is left where it is.
-  if (!isOver() && !window.location.hash && !document.hidden) await warmUp(isOver);
+  // A page opened at an anchor is left where it is.
+  if (!isOver() && !window.location.hash) await warmUp(isOver);
   onProgress(0.9);
   await calm();
   onProgress(1);

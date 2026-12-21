@@ -1,13 +1,29 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BrandMark } from "@/components/brand/logo";
 import { MoltenGold } from "@/components/motion/molten-gold";
 import { cn } from "@/lib/utils";
 
 import { LOADER_EXIT_EVENT } from "./loader-gate";
 import { LOADER_OPENING_ATTR, LOADER_SEEN_ATTR as SEEN_ATTR, LOADER_SESSION_KEY as SESSION_KEY } from "./page-loader-boot";
-import { LOADER_CAP_MS, pageReady } from "./page-ready";
+import { LOADER_CAP_MS, endWarmUp, pageReady } from "./page-ready";
+
+/** The loader has opened, or was never needed, in this document. */
+let seen = false;
+
+/**
+ * Whether this visit has had its loader. The attribute alone does not tell: a language switch mounts the
+ * other language's whole layout, and React strips <html> of its attributes when it does.
+ */
+function alreadySeen(): boolean {
+  if (seen || document.documentElement.hasAttribute(SEEN_ATTR)) return true;
+  try {
+    return sessionStorage.getItem(SESSION_KEY) === "1";
+  } catch {
+    return false; // private mode
+  }
+}
 
 /** Shortest time the loader stays up, measured from the start of the page load (its outline has drawn by then). */
 const MIN_MS = 1150;
@@ -77,7 +93,8 @@ const smooth = (t: number) => {
  * PageLoaderBoot and the loader is hidden by CSS before anything is painted.
  */
 export function PageLoader() {
-  const [phase, setPhase] = useState<"show" | "full" | "exit" | "done">("show");
+  // `seen` is only ever set in the browser, after hydration: the server and the hydrating render agree.
+  const [phase, setPhase] = useState<"show" | "full" | "exit" | "done">(() => (seen ? "done" : "show"));
   const curtainRef = useRef<HTMLDivElement>(null);
   const vesselRef = useRef<HTMLDivElement>(null);
   const traceRef = useRef<SVGPathElement>(null);
@@ -85,11 +102,17 @@ export function PageLoader() {
   const fillRef = useRef<HTMLDivElement>(null);
   const fillInnerRef = useRef<HTMLDivElement>(null);
 
+  // Before paint: put back what React stripped from <html> (alreadySeen), so the CSS keyed on it holds.
+  useLayoutEffect(() => {
+    if (alreadySeen()) document.documentElement.setAttribute(SEEN_ATTR, "");
+  }, []);
+
   useEffect(() => {
     const root = document.documentElement;
     // Already seen this session: CSS has kept it hidden from the first paint; drop it from the page
     // (and its dormant MoltenGold) once hydrated.
-    if (root.hasAttribute(SEEN_ATTR)) {
+    if (alreadySeen()) {
+      seen = true;
       const id = requestAnimationFrame(() => setPhase("done"));
       return () => cancelAnimationFrame(id);
     }
@@ -159,6 +182,13 @@ export function PageLoader() {
     const finish = () => {
       if (cancelled || finished) return;
       finished = true;
+      seen = true;
+      try {
+        sessionStorage.setItem(SESSION_KEY, "1");
+      } catch {
+        /* private mode — ignore */
+      }
+      endWarmUp();
       setPhase("exit");
       // Let first-screen choreography (hero, page headers) start while the arch opens.
       root.setAttribute(LOADER_OPENING_ATTR, "");
@@ -168,11 +198,6 @@ export function PageLoader() {
         window.setTimeout(
           () => {
             if (cancelled) return;
-            try {
-              sessionStorage.setItem(SESSION_KEY, "1");
-            } catch {
-              /* private mode — ignore */
-            }
             root.setAttribute(SEEN_ATTR, "");
             root.removeAttribute(LOADER_OPENING_ATTR);
             setPhase("done");
