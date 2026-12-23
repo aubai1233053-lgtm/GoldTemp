@@ -440,7 +440,7 @@ function FeaturedVitrine({ locale, t, pieces }: FeaturedScrollProps) {
     <section
       ref={sectionRef}
       aria-labelledby="pieces-title"
-      className="fs-section bg-ink-2"
+      className="fs-section section-blend"
       style={{ "--fs-n": count } as CSSProperties}
       data-fs-section=""
       onBlur={onBlur}

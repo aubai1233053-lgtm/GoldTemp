@@ -26,12 +26,12 @@ export default async function CollectionsPage({ params }: PageProps<"/[locale]/c
   const t = getDictionary(locale);
   const [collections, pieces] = await Promise.all([getCollections(), getPieces()]);
 
-  // Only the primary photograph is needed for the catalogue grid.
-  const lightPieces = pieces.map((p) => ({ ...p, images: p.images.slice(0, 1) }));
+  // Keep the primary photo and one alternate for pointer previews.
+  const lightPieces = pieces.map((p) => ({ ...p, images: p.images.slice(0, 2) }));
 
   return (
     <>
-      <PageHeader eyebrow={t.collections.eyebrow} title={t.collections.title} intro={t.collections.intro} />
+      <PageHeader className="catalog-heading" eyebrow={t.collections.eyebrow} title={t.collections.title} intro={t.collections.intro} />
       <section className="shell pb-32">
         <CatalogBrowser
           pieces={lightPieces}

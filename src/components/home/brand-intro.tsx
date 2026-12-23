@@ -82,7 +82,7 @@ export function BrandIntro({
           />
           <ScrollFill
             text={text}
-            from={0.16}
+            from={0.72}
             className="mt-10 max-w-xl text-[1.1875rem] leading-[1.65] text-ivory sm:text-[1.3125rem] [:lang(ar)_&]:text-[1.25rem] [:lang(ar)_&]:leading-[1.95] sm:[:lang(ar)_&]:text-[1.375rem]"
           />
           <Magnetic className="mt-12 inline-flex">

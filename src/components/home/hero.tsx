@@ -220,7 +220,7 @@ export function Hero({ title, description, image, imageAlt, exploreHref, whatsap
         <motion.div aria-hidden="true" className="hero-field-dim" style={motionOK ? { opacity: fieldOpacity } : undefined}>
           <div className="hero-field" data-reveal="">
             {/* Under the intro loader: one frame (which the loader waits for), then it flows once uncovered. */}
-            <MoltenGold tone="dark" intensity={0.72} speed={0.85} paused={menuOpen || !gate} />
+            <MoltenGold tone="dark" intensity={0.36} speed={0.55} paused={menuOpen || !gate} />
           </div>
           <div className="hero-veil" />
         </motion.div>
@@ -238,6 +238,7 @@ export function Hero({ title, description, image, imageAlt, exploreHref, whatsap
                 : undefined
             }
           >
+            <span className="hero-signature">{t.brand.name} · {t.brand.location}</span>
             <SplitReveal as="h1" id="hero-title" text={title} trigger="load" delay={0.6} stagger={0.085} duration={1.1} className={headlineClass} />
             {fine && gate && <HeroSpecular text={title} />}
           </motion.div>
@@ -250,12 +251,12 @@ export function Hero({ title, description, image, imageAlt, exploreHref, whatsap
             onFocusCapture={onFollowFocus}
             onBlurCapture={onFollowBlur}
           >
-            <p className="hero-desc hero-in" data-reveal="" style={delay(1.02)}>
+            <p className="hero-desc hero-in" data-reveal="" style={delay(0.72)}>
               {description}
             </p>
 
-            <div className="hero-ctas hero-in" data-reveal="" style={delay(1.16)}>
-              <Magnetic className="hero-magnet inline-flex" strength={0.32}>
+            <div className="hero-ctas hero-in" data-reveal="" style={delay(0.84)}>
+              <Magnetic className="hero-magnet inline-flex" strength={0.15}>
                 <Link href={exploreHref} className="btn btn-gold hero-cta" tabIndex={ctasOut ? -1 : undefined}>
                   <span>{t.hero.explore}</span>
                   <ArrowRight aria-hidden="true" className="flip-rtl size-4" strokeWidth={1.5} />

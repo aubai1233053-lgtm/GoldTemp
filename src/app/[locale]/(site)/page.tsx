@@ -6,7 +6,6 @@ import { BrandIntro } from "@/components/home/brand-intro";
 import { CollectionsMarquee } from "@/components/home/collections-marquee";
 import { CollectionsShowcase } from "@/components/home/collections-showcase";
 import { FeaturedScroll } from "@/components/home/featured-scroll";
-import { StoreIntro } from "@/components/home/store-intro";
 import { PageHydrated } from "@/components/site/page-hydrated";
 import { VisitStore } from "@/components/site/visit-store";
 import { getDictionary } from "@/i18n";
@@ -117,7 +116,9 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
         exploreHref={`/${locale}/collections`}
         whatsappHref={whatsappHref(settings.whatsapp, t.contact.defaultWhatsappMessage)}
       />
-      <CollectionsMarquee locale={locale} t={t} collections={allCollections} />
+      <CollectionsMarquee locale={locale} t={t} collections={allCollections.filter(c => c.itemCount > 0)} />
+      <CollectionsShowcase locale={locale} t={t} collections={collections.filter(c => c.itemCount > 0)} pieces={pieces} />
+      <FeaturedScroll locale={locale} t={t} pieces={featured} />
       <BrandIntro
         locale={locale}
         t={t}
@@ -126,8 +127,6 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
         image={settings.introImage}
         detailImage={introDetailImage(settings, collections, pieces, featured)}
       />
-      <CollectionsShowcase locale={locale} t={t} collections={collections} pieces={pieces} />
-      <FeaturedScroll locale={locale} t={t} pieces={featured} />
       <Editorial
         chapter={4}
         eyebrow={t.home.editorialEyebrow}
@@ -140,14 +139,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
             : ""
         }
       />
-      <StoreIntro
-        locale={locale}
-        t={t}
-        title={pick(locale, settings.storeTitleAr, settings.storeTitleEn)}
-        text={pick(locale, settings.storeTextAr, settings.storeTextEn)}
-        image={settings.storeImage}
-      />
-      <VisitStore locale={locale} t={t} settings={settings} index={6} />
+      <VisitStore locale={locale} t={t} settings={settings} showStory />
       <PageHydrated />
     </>
   );

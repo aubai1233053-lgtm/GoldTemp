@@ -71,6 +71,7 @@ function HoverLine({ gild = false }: { gild?: boolean }) {
 type PieceCardArchProps = {
   slug: string;
   src: string | null;
+  alternate?: string;
   alt: string;
   sizes: string;
   eager?: boolean;
@@ -100,6 +101,7 @@ type PieceCardArchProps = {
 export function PieceCardArch({
   slug,
   src,
+  alternate,
   alt,
   sizes,
   eager = false,
@@ -168,6 +170,7 @@ export function PieceCardArch({
               <BrandMark />
             </span>
           )}
+          {alternate && <Image src={alternate} alt="" fill sizes={sizes} quality={80} className="pc-alternate object-cover" />}
         </ArchFrame>
         <HoverLine key={gildKey ?? "rest"} gild={gildKey !== undefined} />
       </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import {
   AnimatePresence,
   animate,
@@ -251,6 +252,7 @@ function MenuRoom({ onClose, links, isActive, whatsappHref, phone, phoneHref, he
                   >
                     <MenuWord index={i} count={links.length} state={state} reduce={reduce} turn={dir === "rtl" ? -4 : 4}>
                       <span aria-hidden="true" className="chrome-menu__drop" />
+                      {link.href.endsWith("/collections") && <Image className="menu-jewel" src="/samples/covers/rings.webp" alt="" width={48} height={48} />}
                       <span className={cn("chrome-menu__label", active && "text-molten")}>{link.label}</span>
                     </MenuWord>
                   </Link>

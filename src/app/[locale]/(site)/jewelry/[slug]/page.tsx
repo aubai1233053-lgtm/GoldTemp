@@ -288,7 +288,7 @@ async function PieceContent({ params }: Pick<PageProps<"/[locale]/jewelry/[slug]
       )}
 
       {related.length > 0 && (
-        <section aria-labelledby="related-title" className="bg-ink-2 py-24 sm:py-32">
+        <section aria-labelledby="related-title" className="section-blend py-24 sm:py-32">
           <div className="shell">
             <Eyebrow>{collectionName ?? t.collections.title}</Eyebrow>
             <SplitReveal

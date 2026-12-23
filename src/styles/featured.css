@@ -361,7 +361,7 @@
     .fs-section {
       --fs-w: min(66vw, (100svh - 17rem) * var(--fs-ratio));
       --fs-h: calc(var(--fs-w) / var(--fs-ratio));
-      --fs-step: clamp(15rem, 34svh, 22rem);
+      --fs-step: clamp(12rem, 26svh, 18rem);
       --fs-hold: max(8svh, 4.5rem);
       padding-bottom: 0;
     }

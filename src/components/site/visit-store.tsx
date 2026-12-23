@@ -193,28 +193,30 @@ export function VisitStore({
   locale,
   t,
   settings,
+  showStory = false,
   headingLevel = "h2",
 }: {
   locale: Locale;
   t: Dictionary;
   settings: SiteSettingsDTO;
+  showStory?: boolean;
   headingLevel?: "h2" | "h1";
   /** Kept for call-site compatibility; sections are not numbered. */
   index?: string | number;
 }) {
   return (
-    <section aria-labelledby="visit-title" className="visit relative isolate overflow-clip border-t border-line/50 bg-ink-2 py-24 sm:py-32 lg:py-40">
+    <section aria-labelledby="visit-title" className="visit section-blend relative isolate overflow-clip py-24 sm:py-32 lg:py-40">
       <div aria-hidden="true" className="visit-aura" />
       <div className="shell relative grid gap-x-12 gap-y-14 lg:grid-cols-12 lg:grid-rows-[auto_1fr] xl:gap-x-16">
         <div className="lg:col-span-6 lg:row-start-1 xl:col-span-5">
-          <Eyebrow>{t.home.visitEyebrow}</Eyebrow>
+          <Eyebrow>{showStory ? (locale === "ar" ? settings.storeTitleAr : settings.storeTitleEn) : t.home.visitEyebrow}</Eyebrow>
           <SplitReveal
             as={headingLevel}
             id="visit-title"
             text={t.home.visitTitle}
             className="display mt-6 text-[2.75rem] text-ivory sm:text-6xl lg:text-7xl xl:text-[5.25rem] [:lang(ar)_&]:text-5xl sm:[:lang(ar)_&]:text-6xl lg:[:lang(ar)_&]:text-7xl"
           />
-          <p className="mt-7 max-w-md text-balance leading-[1.75] text-mist sm:text-lg [:lang(ar)_&]:text-lg [:lang(ar)_&]:leading-[1.9]">{t.home.visitText}</p>
+          <p className="mt-7 max-w-md text-balance leading-[1.75] text-mist sm:text-lg [:lang(ar)_&]:text-lg [:lang(ar)_&]:leading-[1.9]">{showStory ? (locale === "ar" ? settings.storeTextAr : settings.storeTextEn) : t.home.visitText}</p>
         </div>
 
         <div className="lg:col-span-6 lg:col-start-7 lg:row-span-2 lg:row-start-1">

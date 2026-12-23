@@ -18,6 +18,26 @@
 /* Touch screens have no hover: show the details that desktop reveals on hover. */
 @custom-variant touch (@media (hover: none));
 
+/* Resolve the page color outside photo sections that set their own dark palette. */
+:root {
+  --section-edge: var(--color-ink);
+  --section-fade: clamp(4rem, 10vw, 10rem);
+}
+
+/* Only blend background layers. Text, focus rings and sticky content stay opaque. */
+.section-blend {
+  background: linear-gradient(
+    var(--section-edge),
+    var(--color-ink-2) var(--section-fade),
+    var(--color-ink-2) calc(100% - var(--section-fade)),
+    var(--section-edge)
+  );
+}
+
+:is(.visit-aura, .contact-aura, .about-values-aura, .about-closing-aura) {
+  mask-image: linear-gradient(transparent, black var(--section-fade), black calc(100% - var(--section-fade)), transparent);
+}
+
 /* ==========================================================================
    Mohammed Al-Khafaji — brand identity
    Dark: Imperial Velvet Plum & Champagne Gold

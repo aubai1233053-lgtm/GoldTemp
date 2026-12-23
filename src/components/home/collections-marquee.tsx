@@ -17,8 +17,7 @@ export function CollectionsMarquee({ locale, t, collections }: { locale: Locale;
 
   return (
     <div className="cm relative">
-      <div aria-hidden="true" className="hairline cm-rule" />
-      <Marquee label={t.ui.marqueeLabel} duration={Math.max(36, collections.length * 9)} gap="var(--cm-gap)" className="cm-band">
+      <Marquee label={t.ui.marqueeLabel} duration={Math.max(50, collections.length * 13)} gap="var(--cm-gap)" className="cm-band">
         <ul className="cm-list">
           {collections.map((c, i) => {
             const name = pick(locale, c.nameAr, c.nameEn);
@@ -39,7 +38,6 @@ export function CollectionsMarquee({ locale, t, collections }: { locale: Locale;
           })}
         </ul>
       </Marquee>
-      <div aria-hidden="true" className="hairline cm-rule" />
     </div>
   );
 }

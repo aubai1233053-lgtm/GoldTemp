@@ -26,7 +26,7 @@ function alreadySeen(): boolean {
 }
 
 /** Shortest time the loader stays up, measured from the start of the page load (its outline has drawn by then). */
-const MIN_MS = 1150;
+const MIN_MS = 790;
 /**
  * The gold's level, 0–1 of the vessel. Until hydration it rises to LEVEL_START by CSS alone
  * (molten-loader-rise-half in motion-molten.css); from there it follows the real progress and fills the
@@ -36,9 +36,9 @@ const LEVEL_START = 0.5;
 const LEVEL_WAITING = 0.92;
 /** How long the gold takes to a new level while loading, and to the brim at the end. */
 const RISE_MS = 700;
-const FILL_MS = 380;
+const FILL_MS = 260;
 /** The screen opening through the arch. */
-const EXIT_MS = 820;
+const EXIT_MS = 560;
 /** Reduced motion: a plain fade. */
 const REDUCED_EXIT_MS = 240;
 

@@ -238,7 +238,7 @@ async function CollectionContent({ params }: Pick<PageProps<"/[locale]/collectio
       </section>
 
       {others.length > 0 && (
-        <section aria-labelledby="other-collections" className="border-t border-line/60 bg-ink-2 py-24 sm:py-32">
+        <section aria-labelledby="other-collections" className="section-blend py-24 sm:py-32">
           <div className="shell">
             <CollectionRail
               heading={

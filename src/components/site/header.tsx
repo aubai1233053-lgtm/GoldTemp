@@ -174,6 +174,7 @@ export function Header({ whatsappHref, phone, phoneHref }: HeaderProps) {
       <motion.header
         ref={headerRef}
         className="chrome-header fixed inset-x-0 top-0 z-50"
+        data-tucked={tucked || undefined}
         data-surface={surface || undefined}
         data-dark={onDarkField || undefined}
         data-menu={menuOpen || undefined}

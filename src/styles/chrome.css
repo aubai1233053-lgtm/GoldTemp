@@ -488,19 +488,18 @@
      Footer
      ============================================================================================ */
   .chrome-footer {
-    background-color: var(--color-ink-2);
-    border-top: 1px solid color-mix(in oklab, var(--color-line) 70%, transparent);
+    background: linear-gradient(var(--section-edge), var(--color-ink-2) var(--section-fade));
   }
   /* Layout. Full finale: the invitation (heading, WhatsApp, phone) | links | address and follow.
      Compact finale (data-compact: home, about, contact already end on their own calls to action):
      no invitation; the links run as one line of display type, the address and follow beside them. */
   .chrome-footer__head {
-    padding-top: 5rem;
+    padding-top: clamp(3rem, 5vw, 5rem);
   }
   .chrome-footer__grid {
     display: grid;
     column-gap: 2.5rem;
-    row-gap: 3.5rem;
+    row-gap: 2.5rem;
   }
   .chrome-footer__visit {
     display: flex;
@@ -509,12 +508,12 @@
   }
   @media (min-width: 40rem) {
     .chrome-footer__head {
-      padding-top: 7rem;
+      padding-top: clamp(3rem, 5vw, 5rem);
     }
   }
   @media (min-width: 64rem) {
     .chrome-footer__head {
-      padding-top: 8rem;
+      padding-top: clamp(3rem, 5vw, 5rem);
     }
     .chrome-footer__grid {
       grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -546,7 +545,7 @@
   }
   @media (min-width: 40rem) {
     .chrome-footer[data-compact] .chrome-footer__head {
-      padding-top: 5rem;
+      padding-top: clamp(3rem, 5vw, 5rem);
     }
     .chrome-footer[data-compact] .chrome-footer__links {
       column-gap: 2.75rem;
@@ -572,6 +571,7 @@
 
   /* Warm light falling from above the invitation. */
   .chrome-footer__glow {
+    mask-image: linear-gradient(transparent, black var(--section-fade));
     background: radial-gradient(44rem 24rem at 16% 0%, color-mix(in oklab, var(--color-gold) 11%, transparent), transparent 70%);
   }
   [dir="rtl"] .chrome-footer__glow {
@@ -1233,3 +1233,5 @@ html.chrome-theme-vt::view-transition-new(*) {
 html.chrome-theme-vt::view-transition-old(site-header) {
   display: block;
 }
+
+.menu-jewel { width: 2.75rem; height: 2.75rem; object-fit: cover; border-radius: 50%; margin-inline-end: .75rem; }

@@ -2,10 +2,9 @@
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Search, X } from "lucide-react";
+import { Heart, Search, X } from "lucide-react";
 import { EmptyNiche } from "@/components/catalog/empty-niche";
 import { PieceCard } from "@/components/catalog/piece-card";
-import { wallAttrs, wallGridAttrs, wallSlots } from "@/components/catalog/wall";
 import { useI18n } from "@/components/providers";
 import { pick, type Locale } from "@/i18n/config";
 import { formatNumber, normalizeSearch, plural } from "@/i18n/format";
@@ -15,6 +14,15 @@ type CatalogBrowserProps = {
   pieces: PieceDTO[];
   collections: CollectionRef[];
 };
+
+
+const savedKey = "khafaji.saved";
+function loadSaved(): string[] {
+  try {
+    const ids = JSON.parse(localStorage.getItem(savedKey) ?? "[]");
+    return Array.isArray(ids) ? ids.filter(id => typeof id === "string") : [];
+  } catch { return []; }
+}
 
 const ALL = "all";
 const LUXE = [0.22, 1, 0.36, 1] as const;
@@ -29,24 +37,21 @@ const CARD_EXIT = { duration: 0.4, ease: [0.4, 0, 0.2, 1] } as const;
 /**
  * After the visitor filters or searches, the first two rows of results (the ones in front of them: the
  * grid starts just under the filter bar) arrive at once instead of waiting to be scrolled into view; the
- * rest keep the scroll reveal. One row is 1 / 2 / 3 pieces on phone / tablet / desktop.
+ * rest keep the scroll reveal.
  */
 const ARRIVE_ROWS = 2;
 /** How long a result must hold still (typing pauses) before light runs round the pieces in front. */
 const GILD_SETTLE_MS = 240;
 
-const COLUMN_QUERIES = ["(min-width: 40rem)", "(min-width: 64rem)"] as const;
+const DESKTOP = "(min-width: 64rem)";
 function subscribeColumns(onChange: () => void) {
-  const lists = COLUMN_QUERIES.map((q) => window.matchMedia(q));
-  for (const l of lists) l.addEventListener("change", onChange);
-  return () => {
-    for (const l of lists) l.removeEventListener("change", onChange);
-  };
+  const desktop = window.matchMedia(DESKTOP);
+  desktop.addEventListener("change", onChange);
+  return () => desktop.removeEventListener("change", onChange);
 }
 function readColumns() {
-  return 1 + COLUMN_QUERIES.filter((q) => window.matchMedia(q).matches).length;
+  return window.matchMedia(DESKTOP).matches ? 3 : 2;
 }
-/** Columns of the wall on this screen (catalog.css): 1 phone, 2 tablet, 3 desktop. */
 function useWallColumns() {
   return useSyncExternalStore(subscribeColumns, readColumns, () => 3);
 }
@@ -57,6 +62,19 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
   const { locale, t } = useI18n();
   const reduce = useReducedMotion();
   const [active, setActive] = useState<string>(ALL);
+  const [saved, setSaved] = useState<string[]>([]);
+  const [savedOnly, setSavedOnly] = useState(false);
+  useEffect(() => {
+    const sync = () => setSaved(loadSaved());
+    sync();
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
+  function toggleSaved(id: string) {
+    const next = saved.includes(id) ? saved.filter(value => value !== id) : [...saved, id];
+    setSaved(next);
+    try { localStorage.setItem(savedKey, JSON.stringify(next)); } catch { /* Session only. */ }
+  }
   const [query, setQuery] = useState("");
   /** True once the visitor has filtered or searched (not when the URL restored a filter on load). */
   const [interacted, setInteracted] = useState(false);
@@ -141,10 +159,11 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
   const results = useMemo(() => {
     const q = normalizeSearch(deferredQuery);
     return index
+      .filter(({ piece }) => !savedOnly || saved.includes(piece.id))
       .filter(({ piece }) => active === ALL || piece.collection?.slug === active)
       .filter(({ haystack }) => !q || q.split(" ").every((word) => haystack.includes(word)))
       .map(({ piece }) => piece);
-  }, [index, active, deferredQuery]);
+  }, [index, active, deferredQuery, savedOnly, saved]);
 
   const counts = useMemo(() => {
     const map = new Map<string, number>();
@@ -160,9 +179,7 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
   );
 
   const catalogEmpty = pieces.length === 0;
-  const filtered = active !== ALL || deferredQuery.trim().length > 0;
-
-  const slots = wallSlots(results.length);
+  const filtered = savedOnly || active !== ALL || deferredQuery.trim().length > 0;
 
   /*
    * Once a new result holds still (not on every keystroke while typing), one band of light runs round
@@ -181,6 +198,7 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
 
   const reset = () => {
     touch();
+    setSavedOnly(false);
     setActive(ALL);
     setQuery("");
   };
@@ -209,7 +227,7 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
   return (
     <div>
       {/* Filter bar — large touch targets */}
-      <div className="-mx-5 border-y border-line/70 px-5 sm:-mx-8 sm:px-8 lg:-mx-14 lg:px-14">
+      <div className="catalog-sticky -mx-5 border-y border-line/70 px-5 sm:-mx-8 sm:px-8 lg:-mx-14 lg:px-14">
         <motion.div
           layoutScroll
           role="group"
@@ -250,8 +268,8 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
         </motion.div>
       </div>
 
-      <div className="mt-9 flex flex-col gap-7 sm:mt-12 sm:flex-row sm:items-end sm:justify-between sm:gap-10">
-        <div className="flex min-h-12 items-end justify-between gap-6 sm:justify-start sm:gap-8">
+      <div className="catalog-tools">
+        <div className="catalog-summary">
           <ResultCount key={epoch} locale={locale} n={results.length} label={plural(locale, results.length, t.collections.count)} />
           <AnimatePresence initial={false}>
             {filtered && !catalogEmpty && results.length > 0 && (
@@ -271,6 +289,12 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
           </AnimatePresence>
         </div>
 
+        <button type="button" className="saved-filter" aria-pressed={savedOnly}
+          aria-label={t.collections.saved} title={t.collections.saved}
+          onClick={() => { touch(); setSavedOnly(!savedOnly); }}>
+          <Heart size={19} fill={savedOnly ? "currentColor" : "none"} />
+          {pieces.filter(piece => saved.includes(piece.id)).length}
+        </button>
         <div className="catalog-search w-full sm:w-72 lg:w-80" data-filled={query ? "" : undefined}>
           <label htmlFor={searchId} className="sr-only">
             {t.collections.searchLabel}
@@ -319,8 +343,8 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
         </div>
       </div>
 
-      <div className="catalog-wall mt-12 sm:mt-16">
-        <div key={epoch} className="catalog-grid" {...wallGridAttrs(slots)}>
+      <div className="catalog-wall mt-6 sm:mt-10">
+        <div key={epoch} className="catalog-grid catalog-grid--aligned">
           <AnimatePresence mode="popLayout" initial={false}>
             {results.map((piece, i) => {
               const arrive = interacted && i < arriveCount;
@@ -328,13 +352,13 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
                 <motion.div
                   key={piece.id}
                   layout="position"
-                  {...wallAttrs(slots[i])}
                   initial={{ opacity: 0, scale: 0.96 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.94, transition: reduce ? QUICK : CARD_EXIT }}
                   transition={reduce ? QUICK : CARD_TRANSITION}
                 >
                   <PieceCard
+                    sizes="(min-width: 1024px) 30vw, 46vw"
                     piece={piece}
                     locale={locale}
                     referenceLabel={t.piece.reference}
@@ -344,6 +368,11 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
                     entrance={arrive ? "arrive" : "reveal"}
                     gild={arrive ? gildRound : undefined}
                   />
+                  <button type="button" className="save-piece" aria-pressed={saved.includes(piece.id)}
+                    aria-label={t.collections.save + " " + pick(locale, piece.titleAr, piece.titleEn)}
+                    onClick={() => toggleSaved(piece.id)}>
+                    <Heart size={18} strokeWidth={1.5} fill={saved.includes(piece.id) ? "currentColor" : "none"} />
+                  </button>
                 </motion.div>
               );
             })}
@@ -361,10 +390,10 @@ export function CatalogBrowser({ pieces, collections }: CatalogBrowserProps) {
             >
               <EmptyNiche />
               <h2 className="display mt-10 text-4xl text-ivory sm:text-5xl">
-                {catalogEmpty ? t.collections.emptyCatalogTitle : t.collections.emptyTitle}
+                {catalogEmpty ? t.collections.emptyCatalogTitle : savedOnly ? t.collections.noSaved : t.collections.emptyTitle}
               </h2>
               <p className="mt-5 max-w-md text-mist [:lang(ar)_&]:mt-7 [:lang(ar)_&]:text-[1.0625rem] [:lang(ar)_&]:leading-[1.9]">
-                {catalogEmpty ? t.collections.emptyCatalogText : t.collections.emptyText}
+                {catalogEmpty ? t.collections.emptyCatalogText : savedOnly ? t.collections.savedHint : t.collections.emptyText}
               </p>
               {filtered && !catalogEmpty ? (
                 <button type="button" onClick={reset} className="btn btn-outline mt-10 min-h-11">

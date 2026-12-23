@@ -26,7 +26,7 @@
   /* Stage = the large viewport (no strip when mobile toolbars retract); content stays inside the small
      one (--hero-bar keeps it clear of the toolbar). Pinned for one screen of scrolling. */
   --hero-stage-h: 100vh;
-  --hero-pin: 100vh;
+  --hero-pin: 55vh;
   --hero-bar: 0px;
   /* The entrance starts this long after the page is uncovered (all its delays count from here). */
   --hero-base: 0.1s;
@@ -40,7 +40,7 @@
 @supports (height: 1lvh) {
   .hero {
     --hero-stage-h: 100lvh;
-    --hero-pin: 100svh;
+    --hero-pin: 55svh;
     --hero-bar: calc(100lvh - 100svh);
   }
 }
@@ -107,6 +107,7 @@ html.light .hero .text-molten {
 .hero-field {
   position: absolute;
   inset: 0;
+  filter: brightness(.7);
   transform-origin: 62% 42%;
 }
 
@@ -641,7 +642,7 @@ html.light .hero .text-molten {
     --hero-top: max(5.25rem, 14svh);
     --hero-gap: 14px;
     --hero-fade: 0;
-    --hero-arch-w: min(30vw, (var(--hero-stage-h) - var(--hero-top)) * 0.58, 36rem);
+    --hero-arch-w: min(35vw, (var(--hero-stage-h) - var(--hero-top)) * 0.65, 40rem);
     grid-template-columns: minmax(0, 1fr) var(--hero-arch-w);
     grid-template-rows: var(--hero-top) minmax(0, 1fr) var(--hero-bar);
     column-gap: clamp(1.5rem, 4vw, 5rem);
@@ -937,4 +938,19 @@ html.light .hero .text-molten {
   .hero-photo {
     will-change: auto;
   }
+}
+
+.hero-signature {
+  position: absolute;
+  bottom: calc(100% + .9rem);
+  color: var(--color-gold-light);
+  font-size: .94rem;
+  font-weight: 400;
+}
+[dir=rtl] .hero-signature { right: 0; }
+[dir=ltr] .hero-signature { left: 0; }
+.hero .hero-cta-chat { border-color: transparent; }
+:lang(ar) .hero-title { word-spacing: -.06em; }
+@media (max-width: 63.99rem), (max-height: 40rem), (orientation: portrait) {
+  .hero-signature { display: none; }
 }

@@ -94,6 +94,7 @@ export function PieceCard({
     <PieceCardArch
       slug={piece.slug}
       src={image?.url ?? null}
+      alternate={piece.images[1]?.url}
       alt={alt}
       sizes={sizes}
       eager={eager}

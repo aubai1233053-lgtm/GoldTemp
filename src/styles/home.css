@@ -53,10 +53,6 @@
     --cm-pour: linear-gradient(260deg, #7a5f30 0%, #9a7a3f 16%, #a8833f 30%, #c9a24f 40%, #e9c97a 45.5%, #c9a24f 47.5%, transparent 50%);
   }
 
-  .cm-rule {
-    opacity: 0.55;
-  }
-
   .cm-band {
     padding-block: clamp(1.75rem, 1rem + 2.4vw, 3.25rem);
   }
@@ -807,3 +803,44 @@
     transform: translateX(-36%);
   }
 }
+
+/* Anchor the fades to the section edges, not the pinned photo. */
+.editorial::before,
+.editorial::after,
+.story-intro::before,
+.story-intro::after,
+.hero-stage::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  z-index: 2;
+  height: var(--section-fade);
+  pointer-events: none;
+  background: linear-gradient(to bottom, var(--section-edge), transparent);
+}
+.editorial::before,
+.story-intro::before { top: 0; }
+.editorial::after,
+.story-intro::after,
+.hero-stage::after {
+  bottom: 0;
+  background: linear-gradient(to top, var(--section-edge), transparent);
+}
+.hero-stage::after { height: min(10svh, 6rem); }
+.editorial::after { height: clamp(8rem, 24svh, 18rem); }
+.story-intro > .shell,
+.editorial-copy { position: relative; z-index: 3; }
+
+/* Keep the ivory treatment exclusive to light mode. */
+html.light .story-intro.vitrine {
+  --color-ink: #f7f3eb;
+  --color-ink-2: #f0ebe0;
+  --color-ivory: #241922;
+  --color-mist: #62534b;
+  --color-line: #cdbfae;
+  --color-gold: #795927;
+  --color-gold-dark: #795927;
+  color: var(--color-ivory);
+  background: radial-gradient(ellipse at center, #fffcf6, #f3ebdf);
+}
+html.light .story-intro .btn-outline { color: #352724; border-color: #ad9370; }

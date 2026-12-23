@@ -120,7 +120,7 @@ export default async function AboutPage({ params }: PageProps<"/[locale]/about">
           (scroll-driven CSS, compositor only; at rest, without support or with reduced motion every
           title is plain, legible type and every rule is drawn). */}
       {values.length > 0 && (
-        <section aria-labelledby="values-title" className="about-values relative isolate overflow-clip border-t border-line/50 bg-ink-2 py-24 sm:py-32 lg:py-40">
+        <section aria-labelledby="values-title" className="about-values section-blend relative isolate overflow-clip py-24 sm:py-32 lg:py-40">
           <div aria-hidden="true" className="about-values-aura" />
           <div className="shell">
             <div className="max-w-3xl">

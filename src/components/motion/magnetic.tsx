@@ -33,7 +33,7 @@ const clampAbs = (v: number, max: number) => Math.max(-max, Math.min(max, v));
  * only transforms move, so clicks, focus and the focus ring behave as usual. Off on touch / coarse
  * pointers and with reduced motion.
  */
-export function Magnetic({ children, strength = 0.3, className, radius = 56, disabled = false }: MagneticProps) {
+export function Magnetic({ children, strength = 0.16, className, radius = 56, disabled = false }: MagneticProps) {
   const fine = useFinePointer();
   const active = fine && !disabled && strength > 0;
   const ref = useRef<HTMLSpanElement>(null);
